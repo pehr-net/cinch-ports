@@ -13,6 +13,8 @@ from portkit import strictjson
 
 STATUS = ('planned', 'started', 'conformant', 'complete')
 KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status'}
+# Optional: how a competitor is reached or what it lacks, where the names alone mislead.
+OPTIONAL = {'note'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
 
 
@@ -27,7 +29,7 @@ def faults(doc):
             out.append(f'{where} must be an object')
             continue
         where = e.get('name', where)
-        out += [f'{where}: unknown key {k!r}' for k in sorted(set(e) - KEYS)]
+        out += [f'{where}: unknown key {k!r}' for k in sorted(set(e) - KEYS - OPTIONAL)]
         out += [f'{where}: missing {k!r}' for k in sorted(KEYS - set(e))]
         if not NAME.fullmatch(str(e.get('name', ''))):
             out.append(f'{where}: name is REPO or REPO/PART, lower case')

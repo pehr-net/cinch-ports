@@ -14,18 +14,22 @@
    "url": null, "status": "started"},
   {"name": "cinch-compression/deflate", "repo": "cinch-compression", "part": "deflate", "cases": "deflate/",
    "library": "DEFLATE (zlib, gzip)", "competitors": {"rust": "flate2", "python": "zlib"},
+   "note": "flate2 on its zlib-rs backend; Python zlib, with gzip for framing",
    "url": null, "status": "started"},
   {"name": "cinch-compression/lz4", "repo": "cinch-compression", "part": "lz4", "cases": "lz4/",
    "library": "LZ4", "competitors": {"rust": "lz4_flex", "python": "lz4"},
+   "note": "lz4hc is compared with Python only",
    "url": null, "status": "planned"},
   {"name": "cinch-compression/snappy", "repo": "cinch-compression", "part": "snappy", "cases": "snappy/",
    "library": "Snappy", "competitors": {"rust": "snap", "python": "python-snappy"},
    "url": null, "status": "planned"},
   {"name": "cinch-compression/zstd", "repo": "cinch-compression", "part": "zstd", "cases": "zstd/",
-   "library": "Zstandard", "competitors": {"rust": "zstd", "python": "zstandard"},
+   "library": "Zstandard", "competitors": {"rust": "ruzstd", "python": "compression.zstd"},
+   "note": "ruzstd decompresses only (its compressor is unreachable, gap g7); zstd-c, the C-binding zstd crate, is a variant and the only Rust compressor reached; Python is the 3.14 standard library",
    "url": null, "status": "planned"},
   {"name": "cinch-compression/bzip2", "repo": "cinch-compression", "part": "bzip2", "cases": "bzip2/",
    "library": "bzip2", "competitors": {"rust": "bzip2", "python": "bz2"},
+   "note": "the bzip2 crate over libbz2-rs-sys",
    "url": null, "status": "planned"}
  ]
 }

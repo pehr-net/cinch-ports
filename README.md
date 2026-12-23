@@ -445,7 +445,7 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private) and `status` (`planned`, `started`, `conformant`, or `complete` once m10's checklist,
+private), `note` (optional: how a competitor is reached, or what it lacks) and `status` (`planned`, `started`, `conformant`, or `complete` once m10's checklist,
 g1 to g5, holds). `python3 -m portkit.registry ports.json` checks it.
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
