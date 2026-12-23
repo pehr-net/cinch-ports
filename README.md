@@ -5,7 +5,7 @@ The kit for making a Cinch Port: an independent implementation of a popular libr
 benchmarked against its Rust crate and its Python package, all three called in one Cinch
 process. This repository holds what every port shares: the practice ("Making a port" below),
 the driver that runs a port's steps through a runner you configure, `watch.py` for keeping up
-with upstream, and the formats a port declares itself in (`port.json`, `upstream.json`).
+with upstream, and the formats a port declares itself in (`port.json`, `upstream.json`, `upstream-ledger.json`).
 
 A new port is meant to be made from this README alone. If you are an agent given "port X to
 Cinch", read it top to bottom, then work through "Making a port" in order.
@@ -18,11 +18,12 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | Path | What it is |
 | --- | --- |
 | `run.py` | The driver: in a port's checkout, `python3 ../cinch-ports/run.py STEP` ships the port, runs the step through your runner, and brings back what the step names |
-| `watch.py` | What upstream has changed since a port's pins, module by module ("Keeping up with upstream") |
+| `watch.py` | What upstream has changed since a port's pins, module by module, appended to the port's ledger ("Keeping up with upstream") |
 | `portkit/port.py` | `port.json`: read strictly, checked, and the tree it ships |
 | `portkit/runner.py` | The runner interface, and the contract every runner must keep ("Runners") |
 | `portkit/systemd_ssh.py` | A runner for Linux machines over ssh, each step a sandboxed systemd unit, configured by your own runner file |
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
+| `portkit/ledger.py` | `upstream-ledger.json`: its check, the tally's figures, and its one byte form |
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 
@@ -130,11 +131,16 @@ format), by full commit, with its licence read at that commit:
   directory's README.md.
 - b5. `python3 ../cinch-ports/watch.py . --check` checks the file and every header; it runs
   nothing.
+- b6. Start the ledger: the first `python3 ../cinch-ports/watch.py .` writes
+  `upstream-ledger.json` with each followed upstream's `since` at its pin. Add under `at_pin`
+  what the followed implementation has at the pin that you have not taken yet (a technique, a
+  test, a fast path), each with its class and disposition, so a gap you start with is as
+  visible as a commit that arrives later. Commit both files.
 
 Never vendor what you can fetch: a suite, test data or a non-permissive file is fetched at its
 pin by a fetch step and read in place, and `reads` says so.
 
-Done: `watch.py . --check` passes.
+Done: `watch.py . --check` passes, with the ledger committed.
 
 ### m4. Declare the port: port.json and its steps
 
@@ -318,31 +324,60 @@ Done: README, NOTICE and LICENSE as above.
 
 ### m10. Keeping up with upstream
 
+A port never loses ground on speed, fixes or improvements once it has them. The practice is one
+loop, and the ledger is how its state is seen:
+
 ```bash
-python3 ../cinch-ports/watch.py .            # what changed since each pin
-python3 ../cinch-ports/watch.py . --to HEAD  # look past the newest release
-python3 ../cinch-ports/watch.py . --check    # the port's files only; runs nothing
+python3 ../cinch-ports/watch.py .            # report, and append new upstream commits to the ledger
+python3 ../cinch-ports/watch.py . --to HEAD  # look past the newest release; writes nothing
+python3 ../cinch-ports/watch.py . --check    # upstream.json, headers and ledger; runs nothing
 ```
 
-For each upstream it prints the pin, the newest stable release (or the branch head) and the
-commits between; then, for each of your modules, copies and reads, the upstream commits in that
-range touching its paths, with their subjects, and those nothing touched. Lines with `!` need
-attention: a tag that no longer names the pinned commit, a mapped path not at the pin, a path
-gone at the target. It runs in your runner's fetch sandbox, keeping bare clones in the
-`PORT_SRC` of the name `watch` (a marked cache; `watch.py --prune --target NAME` removes it).
+- k1. **Run watch.** For each upstream it prints the pin, the newest stable release (or the
+  branch head) and the commits between; for each of your modules, copies and reads, the
+  upstream commits in that range touching its paths; and lines with `!` that need attention (a
+  tag that no longer names the pinned commit, a mapped path not at the pin, a path gone at the
+  target, a pending commit the pin already contains). It runs in your runner's fetch sandbox,
+  keeping bare clones in the `PORT_SRC` of the name `watch` (a marked cache;
+  `watch.py --prune --target NAME` removes it).
+- k2. **Watch appends; it never decides.** Each upstream commit from `since` to the stable
+  target that touches a mapped path, and is not yet in `upstream-ledger.json`, is appended as
+  `pending` and untriaged (`class` null), with the mapped paths it touched, the files of yours
+  they map to, and a `hint` when a rule matches: a CVE, GHSA or "security" in the message says
+  security, "fix", "bug", "crash" or "overflow" in the subject says correctness, "perf",
+  "faster" or "SIMD" says speed. A hint is a lead from a word, never a class. Watch never
+  changes an entry already there. `--to` never writes: the ledger holds releases only.
+- k3. **Triage, by a person or by an agent deciding on a person's behalf.** For each untriaged
+  entry: read the commit (`git show` on the runner's clone, or the upstream's site), set
+  `class`, and either decide it now (`adopted` with `ours_commit` and `decided`, or
+  `not-applicable` with `why` and `decided`) or leave it `pending` with `why` saying what it
+  waits for. Work is taken in class order: security, correctness, speed, feature,
+  maintenance, so a fix never waits behind a feature.
+- k4. **Adopt.** Change the module, commit it, then write that commit in `ours_commit`.
+  `--check` confirms the commit exists in your repository. A gap under `at_pin` is adopted
+  the same way.
+- k5. **Move the pin**, only to a stable release (or a branch head, for an upstream without
+  releases), and only past commits already decided. In one commit: `commit` and `tag`; the
+  licence read again at the new commit (a pin move is a licence re-validation); each mapped
+  file's header; the fetch, suite and conformance steps run again. Then run watch: it
+  confirms that nothing the new pin contains is still pending and records that in
+  `pin_checked`. Until it has, `--check` fails ("the pin moved ... since watch confirmed"), and
+  if watch finds a pending commit behind the pin it marks the pin unconfirmed (`pin_checked`
+  null) until that commit is decided. A header therefore never claims a change the port has
+  not taken.
+- k6. **The measure** is the tally's two figures per port: pending entries, and the age in days
+  of the oldest, counted from `recorded`. Untriaged entries count as pending, and the report
+  lists them first, by hint.
 
-A pin moves when the report shows a change you take, and only to a stable release (or a branch
-head, for an upstream without releases). In one commit: `commit` and `tag`; the licence read
-again at the new commit; each mapped file's header; the module changes the report listed, or a
-line in the commit message saying why a listed commit needs none; and the fetch, suite and
-conformance steps run again. `--check` must pass. Its docstring says what it does not catch,
-chiefly a change outside the mapped paths that alters what they mean.
+Watch's docstring says what it does not catch, chiefly a change outside the mapped paths that
+alters what they mean. An archive upstream (a file pinned by SHA-256, no git) is not watched; see
+"upstream-ledger.json" for how its versions are kept.
 
-Done: the report runs, with no `!` lines.
+Done: the report runs with no `!` lines, `--check` passes, and nothing untriaged is left.
 
 ### A port is complete when
 
-- g1. `watch.py . --check` passes and the report has no `!` lines;
+- g1. `watch.py . --check` passes, the report has no `!` lines, and the ledger has nothing untriaged;
 - g2. `test`, `stage3` and `conformance` pass through the runner, and the conformance result is
   in the README;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
@@ -416,12 +451,10 @@ g1 to g5, holds). `python3 -m portkit.registry ports.json` checks it.
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
 date}`, written by the conformance step and brought back), the speed ratios from its newest
-record, and, once the upstream ledger lands, its upstream tracking: dispositions pending and the
-age of the oldest. Where each port is checked out is the tally user's own, in a local file
-given to the tally, `{name: {"checkout", "ref"}}`; it never goes in the registry. The tally
-scripts join this repository with portbench; the ledger, a disposition for every mapped upstream
-commit (adopted, not applicable or pending; security, correctness, speed or feature) that watch
-will report against, is designed and not built.
+record, and its upstream tracking from `upstream-ledger.json`: entries pending and the age of
+the oldest, from `portkit.ledger.figures`. Where each port is checked out is the tally user's
+own, in a local file given to the tally, `{name: {"checkout", "ref"}}`; it never goes in the
+registry. The tally scripts join this repository with portbench.
 
 ## port.json
 
@@ -464,6 +497,53 @@ Roles in full: `ported-from`, `format-spec`, `reference`, `conformance-suite`, `
 
 Fetch steps read their pins from this file rather than writing them again elsewhere, and each
 bench record copies `repo`, `tag`, `commit` and `roles`.
+
+## upstream-ledger.json
+
+A disposition for every upstream commit that touches a path the port follows, and for every gap
+at the pin, so nothing upstream gains is lost by not being looked at. One object, `upstreams`,
+with an entry per upstream in upstream.json that maps any content (`modules`, `copies` or
+`reads`); watch starts each one. Strictly parsed, and kept in one byte form (one-space indent,
+a list of strings on one line) that watch writes and a hand edit should keep, so a diff shows
+only what changed. `python3 -m portkit.ledger .` checks it, and `watch.py --check` runs that
+check too.
+
+| Key | What it says |
+| --- | --- |
+| `since` | the commit the ledger starts from, the first pin, so every commit after it is accounted for; never moves |
+| `pin_checked` | the pin watch last confirmed has no pending commit behind it; null while one is. `--check` fails unless it equals the pin |
+| `commits` | one entry per upstream commit touching a mapped path, oldest first |
+| `at_pin` | what the pinned implementation has that the port has not taken yet, or will not |
+
+Each entry:
+
+| Key | What it says |
+| --- | --- |
+| `commit`, `subject`, `date` | in `commits`: the full 40-character upstream commit, its subject and committer date |
+| `id`, `what` | in `at_pin`: a short name unique in that upstream, and the technique or test in a sentence, with the upstream function |
+| `paths` | the mapped upstream paths it touches (in `commits`: only the commit's files that lie under a mapped path) |
+| `ours` | a list of `"FILE"` or `"FILE: functions"`, our files it lands on; each file must exist in the port; empty for none |
+| `class` | `security`, `correctness`, `speed`, `feature` or `maintenance`; null while untriaged |
+| `hint` | watch's class lead, from a rule on the message's words; never read as the class |
+| `disposition` | `adopted`, `not-applicable` or `pending` |
+| `ours_commit` | for `adopted` only: our commit that took it, 9 to 40 hex digits, which must exist in the repository |
+| `why` | for `not-applicable`, why; for a triaged `pending` entry, what it waits for |
+| `recorded`, `decided` | when it entered the ledger, and when its disposition stopped being `pending` (absent until then) |
+| `note` | anything else a reader needs |
+
+Only watch appends, and only watch writes `pin_checked`; everything else is written by a
+person, or by an agent deciding on a person's behalf. A decided entry always has a class.
+
+**An archive upstream** (a file pinned by SHA-256) has no history for watch to read. Its entry
+is optional; when present, `since` is the first SHA-256, it has no `pin_checked`, and each
+entry in `commits` names a version by `id` (its release name) instead of `commit`, with
+`subject` and `date` from its release notes. Whoever notices a new version adds the entry by
+hand, as pending, and moves the pin (`url` and `sha256`) as k5 says. Watch never appends to it.
+
+**Figures for the tally**: `portkit.ledger.figures(ledger, today, prefix=None)` gives
+`{pending, untriaged, oldest_pending_days}` over `commits` and `at_pin`. For a repository with
+parts, `prefix` is the part's `cases` (`deflate/`): an entry counts toward a part when its
+`ours` names a file under that prefix, or names no file at all.
 
 ## Runners
 

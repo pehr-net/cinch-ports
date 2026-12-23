@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What upstream has changed, since a port's pins, in the code that port follows.
 
-    python3 ../cinch-ports/watch.py .                 # report, on the runner's default machine
+    python3 ../cinch-ports/watch.py .                 # report and keep the ledger, on the runner's default machine
     python3 ../cinch-ports/watch.py . --target any    # on the first free machine
     python3 ../cinch-ports/watch.py . --to HEAD       # look past the newest stable release
     python3 ../cinch-ports/watch.py . --check         # the port's files only; runs nothing
@@ -19,6 +19,13 @@ stable release"). An upstream with no releases names a `branch`, and its head is
 `--to REV` sets the target for every upstream instead (HEAD is the default branch's head), to
 see what is coming; the report says so.
 
+It keeps the port's upstream-ledger.json (README, "upstream-ledger.json"): every mapped commit
+from the ledger's `since` to the stable target that the ledger lacks is appended as pending and
+untriaged, with a class hint from a rule on its message, and nothing already there is changed.
+It confirms in `pin_checked` that the pin contains no pending commit, or sets it null when it
+does, which --check reports, so a pin cannot move past an undecided commit. --to never writes
+the ledger.
+
 It also says when a tag no longer names the pinned commit (a moved tag), when a mapped path
 does not exist at the pin (a typo in upstream.json) or is gone at the target (renamed or
 removed upstream), and, with a release target, how far the default branch has gone past it.
@@ -33,7 +40,13 @@ It does not catch:
 - commits reachable from the target but not from the pin's side in a way `git log PIN..TARGET`
   shows: a release cut from a branch the pin is not an ancestor of lists the target's side only;
 - whether a commit matters: a reformat touches a path as a fix does. The subject is the lead;
-  `git show` on the runner's clone, or the commit on the upstream's site, is the reading.
+  `git show` on the runner's clone, or the commit on the upstream's site, is the reading. The
+  ledger's hint is a word matched, not a judgement: "fix a typo" hints correctness, and a
+  security fix described in other words gets no hint;
+- a merge's own changes: git's path-limited history shows the commits a merge brought, not a
+  conflict resolution made in the merge;
+- a commit that leaves the upstream's history (a force-pushed branch): its ledger entry stays,
+  and nothing says it is gone.
 
 Where it runs: through the user's runner, in its fetch sandbox, as everything third-party does
 (README, "Runners"). It fetches git history only and runs nothing it fetches, so the workstation
@@ -51,12 +64,14 @@ repository, fetched again on each run, rebuildable from upstream.json alone, and
 runs nothing and writes nothing.
 """
 import argparse
+import datetime as dt
 import re
 import shlex
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this directory off the path
+from portkit import ledger
 from portkit import runner as runners
 from portkit.strictjson import load as strict_load
 
@@ -332,8 +347,151 @@ def report(name, u, branch, label, notes, ans):
         print(f"\nunchanged: {', '.join(quiet)}")
 
 
+def under(f, p):
+    """Whether the upstream file `f` lies at or under the mapped path `p`."""
+    return f == p.rstrip('/') or f.startswith(p.rstrip('/') + '/')
+
+
+def ours_for(port, u, files):
+    """Our files a commit lands on: each module or copy whose upstream paths it touched, and for
+    a read, the reader named first in its description, when that is a file of the port."""
+    out = [ours for ours, theirs in u.get('modules', {}).items() if any(under(f, t) for f in files for t in theirs)]
+    out += [ours for ours, theirs in u.get('copies', {}).items() if any(under(f, theirs) for f in files)]
+    for theirs, reader in u.get('reads', {}).items():
+        m = re.match(r'[\w./-]+', reader)
+        if m and (port / m[0]).is_file() and any(under(f, theirs) for f in files):
+            out.append(m[0])
+    return list(dict.fromkeys(out))
+
+
+def ledger_queries(watch, name, u, e, stable_rev):
+    """The git questions that keep one upstream's ledger: the mapped commits from `since` to the
+    stable target, with their files; those whose message mentions security; and the mapped
+    commits the pin already contains, which may not stay pending."""
+    d, paths = clone_dir(watch, u['repo']), [p.rstrip('/') for p in mapped_paths(u)]
+    since = e['since'] if e else u['commit']
+    qs = [('led-log', ['log', '--reverse', '--no-renames', '--format=@%H%x09%cs%x09%s', '--name-only',
+                       f'{since}..{stable_rev}', '--', *paths]),
+          ('led-sec', ['log', '--format=%H', '-i', '-E', f'--grep={ledger.SECURITY_GREP}',
+                       f'{since}..{stable_rev}', '--', *paths]),
+          ('led-pin', ['log', '--format=%H', f'{since}..{u["commit"]}', '--', *paths])]
+    return [(f'{name}\t{key}', d, args) for key, args in qs]
+
+
+def parse_log(lines):
+    """`led-log`'s answer: (commit, date, subject, files) per commit, oldest first."""
+    out = []
+    for line in lines:
+        if line.startswith('@') and len(line) > 41 and ledger.HEX40.fullmatch(line[1:41]):
+            commit, date, subject = line[1:].split('\t', 2)
+            out.append((commit, date, subject, []))
+        elif line.strip() and out:
+            out[-1][3].append(line.strip())
+    return out
+
+
+def fill(port, u, e, ans, today):
+    """Append each mapped commit the ledger lacks, as pending and untriaged, and confirm the pin
+    when nothing it contains is still pending. Returns (entry, appended, blocked commits)."""
+    e = e or {'since': u['commit'], 'pin_checked': u['commit'], 'commits': [], 'at_pin': []}
+    known = {c.get('commit') for c in e['commits']}
+    security = set(ans('led-sec'))
+    new = []
+    for commit, date, subject, files in parse_log(ans('led-log')):
+        if commit in known:
+            continue
+        paths = sorted({f for f in files if any(under(f, p) for p in mapped_paths(u))})
+        entry = {'commit': commit, 'subject': subject, 'date': date, 'paths': paths,
+                 'ours': ours_for(port, u, paths), 'class': None,
+                 'hint': ledger.hint(subject, commit in security), 'disposition': 'pending', 'recorded': today}
+        if entry['hint'] is None:
+            del entry['hint']
+        new.append(entry)
+    e['commits'] = sorted(e['commits'] + new, key=lambda c: c.get('date', ''))
+    in_pin = set(ans('led-pin'))
+    blocked = [c for c in e['commits'] if c.get('commit') in in_pin and c.get('disposition') == 'pending']
+    e['pin_checked'] = None if blocked else u['commit']
+    return e, new, blocked
+
+
+def ledger_report(name, e, new, blocked, today):
+    """One upstream's ledger lines: what was appended, what blocks the pin, what waits."""
+    pend = [x for k in ('commits', 'at_pin') for x in e[k] if x.get('disposition') == 'pending']
+    untriaged = [x for x in pend if x.get('class') is None]
+    oldest = min((x['recorded'] for x in pend), default=None)
+    age = f', oldest recorded {oldest} ({(today - dt.date.fromisoformat(oldest)).days} days)' if oldest else ''
+    print(f'\nledger {name}: {len(new)} appended; {len(pend)} pending, {len(untriaged)} untriaged{age}')
+    held = {c['commit'] for c in blocked}
+    if blocked:
+        print(f"! {len(blocked)} pending commits are already in the pin (* below): decide each and run watch "
+              f"again; until then the pin is unconfirmed and --check fails")
+    order = {c: i for i, c in enumerate(ledger.CLASSES)}
+    def rank(x):
+        return (order.get(x.get('class') or (x.get('hint') or 'z').split(':')[0], 9), x['recorded'])
+    for x in sorted(pend, key=rank):
+        if x.get('class') is not None and x.get('commit') not in held:
+            continue
+        label = x['commit'][:SHORT] if 'commit' in x else x.get('id', '')
+        state = 'untriaged' if x.get('class') is None else x['class']
+        print(f"  {'*' if x.get('commit') in held else ' '} {state} {label} {x.get('date', '')} "
+              f"{x.get('subject', x.get('what', ''))}{'  [' + x['hint'] + ']' if x.get('hint') else ''}")
+
+
 def watch_dir(r, target):
     return r.places(target, NAME)['PORT_SRC']
+
+
+def prune(args):
+    """Empty watch's cache on the target's machine, in the sandbox that wrote it, and exit."""
+    r = runners.load(args.runner)
+    target = r.pick(args.target)
+    code, _ = r.run(target, NAME, '', 'fetch', prune_script(watch_dir(r, target)), {})
+    sys.exit(code)
+
+
+def load_ledger(port, ups):
+    """The port's ledger, or a new one; a ledger with faults watch would not mend stops the run."""
+    path = port / ledger.NAME
+    if not path.is_file():
+        return {'upstreams': {}}
+    doc = strict_load(path)
+    bad = ledger.faults(doc, ups, port, pins=False)
+    if bad:
+        sys.exit(f'{path}: mend it first (watch only appends):\n  ' + '\n  '.join(bad))
+    return doc
+
+
+def write_ledger(port, led, today):
+    """Write the ledger in its one byte form, if it changed, and print the port's figures."""
+    path, text = port / ledger.NAME, ledger.dumps(led)
+    if not path.is_file() or path.read_text() != text:
+        path.write_text(text)
+    f = ledger.figures(led, today)
+    oldest = '-' if f['oldest_pending_days'] is None else f['oldest_pending_days']
+    print(f"\n{ledger.NAME}: {f['pending']} pending, {f['untriaged']} untriaged, oldest pending {oldest} days")
+
+
+def plan_queries(watch, ups, heads, tags, to, led, kept):
+    """Each upstream's target and notes, and every git question the report and ledger ask."""
+    plan, queries = {}, []
+    for name, u in ups.items():
+        rev, label, notes = target_of(name, u, heads[name], tags.get(name, {}), to)
+        plan[name] = (label, notes)
+        queries += queries_for(watch, name, u, rev, heads[name][1], past=not to and 'stable' in u)
+        if name in kept:
+            queries += ledger_queries(watch, name, u, led['upstreams'].get(name), rev)
+    return plan, queries
+
+
+def report_upstream(port, name, u, branch, plan, got, led, kept, today):
+    """One upstream's report, and its ledger kept if it is followed."""
+    def ans(key):
+        return [x for x in got.get(f'{name}\t{key}', []) if not x.startswith('!! ')]
+    report(name, u, branch, *plan, ans)
+    if name in kept:
+        e, new, blocked = fill(port, u, led['upstreams'].get(name), ans, today.isoformat())
+        led['upstreams'][name] = e
+        ledger_report(name, e, new, blocked, today)
 
 
 def main():
@@ -350,15 +508,12 @@ def main():
     runners.add_arguments(ap)
     args = ap.parse_args()
     if args.prune:
-        r = runners.load(args.runner)
-        target = r.pick(args.target)
-        code, _ = r.run(target, NAME, '', 'fetch', prune_script(watch_dir(r, target)), {})
-        sys.exit(code)
+        prune(args)
     if args.port is None:
         ap.error('a port is required, except with --prune')
     port = args.port.resolve()
     ups = validate(strict_load(port / 'upstream.json'), port / 'upstream.json')
-    bad = check_port(port, ups)
+    bad = check_port(port, ups) + [f'{ledger.NAME}: {f}' for f in ledger.check(port)]
     if args.check:
         print('\n'.join(bad) or f'{port.name}: upstream.json and every mapped file agree')
         sys.exit(1 if bad else 0)
@@ -369,25 +524,26 @@ def main():
     target = r.pick(args.target)
     watch = watch_dir(r, target)
     heads, tags = fetch_all(r, target, watch, ups) if ups else ({}, {})
-    plan, queries = {}, []
-    for name, u in ups.items():
-        rev, label, notes = target_of(name, u, heads[name], tags.get(name, {}), args.to)
-        plan[name] = (label, notes)
-        queries += queries_for(watch, name, u, rev, heads[name][1], past=not args.to and 'stable' in u)
+    led = load_ledger(port, ups)
+    kept = [n for n in ledger.followed(ups) if not args.to]
+    plan, queries = plan_queries(watch, ups, heads, tags, args.to, led, kept)
     got = blocks(run(r, target, query_script(queries))) if queries else {}
 
+    today = dt.datetime.now(tz=dt.UTC).date()
     print(f'# {port.name}: upstream changes since the pins in upstream.json')
     for line in bad:
         print(f'! {line}')
     for line in sorted({x[3:] for lines in got.values() for x in lines if x.startswith('!! ')}):
         print(f'! git: {line}')
     for name, u in ups.items():
-        def ans(key, name=name):
-            return [x for x in got.get(f'{name}\t{key}', []) if not x.startswith('!! ')]
-        report(name, u, heads[name][0], *plan[name], ans)
+        report_upstream(port, name, u, heads[name][0], plan[name], got, led, kept, today)
     for name, u in archives.items():
         print(f"\n## {name} ({', '.join(u['roles'])}): {u['url']}")
         print(f"archive pinned by SHA-256 {u['sha256'][:16]}...; not watched: a new version is found by hand")
+    if args.to:
+        print(f'\n{ledger.NAME} not written: --to looks past the stable target, and the ledger holds releases only')
+    elif kept:
+        write_ledger(port, led, today)
 
 
 if __name__ == '__main__':
