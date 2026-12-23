@@ -14,10 +14,12 @@ bench/results/ named by its date and machine (a product: commit it), a file into
 directory given. The workstation runs nothing it shipped.
 """
 import argparse
+import io
 import json
 import os
 import shlex
 import sys
+import tarfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this directory off the path
@@ -36,6 +38,12 @@ def bring_back(r, target, port, step, places):
             status = status or 1
             continue
         dest = port.root / b['to']
+        if b.get('as') == 'tar':  # a .tar.gz the step made, unpacked into the directory `to`
+            dest.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(fileobj=io.BytesIO(got), mode='r:gz') as tar:
+                tar.extractall(dest, filter='data')
+            print(f'brought back: {dest.relative_to(port.root)}/')
+            continue
         if b.get('as', 'file') == 'record':
             ctx = json.loads(got)['context']
             dest = dest / f"{ctx['date'][:16].replace(':', '')}-{ctx['machine']}.json"

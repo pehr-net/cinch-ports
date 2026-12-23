@@ -14,7 +14,7 @@ from pathlib import Path, PurePosixPath
 from portkit import strictjson
 
 SANDBOXES = ('build', 'fetch')
-KINDS = ('record', 'file')
+KINDS = ('record', 'file', 'tar')
 TOP = {'port', 'ship', 'sources', 'results', 'steps'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
