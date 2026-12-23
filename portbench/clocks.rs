@@ -2,9 +2,10 @@
 //! "Clocks"), behind the C ABI a Cinch program calls with `foreign import ccall`.
 //!
 //! Every port copies this file unchanged into the Rust crate its compare program already links
-//! (cinch-arrow's competitors/src/clocks.rs), under a first line naming the commit
-//! it was copied at, and declares it there with `mod clocks;`. Standard library only, plus
-//! the two C functions every Linux libc has. Own code because it is four system calls: no
+//! (cinch-arrow's competitors/src/clocks.rs), under a first line naming the commit it was
+//! copied at (`// Copied unchanged from portbench/clocks.rs at COMMIT; ...`), and declares it
+//! there with `mod clocks;`. Standard library only, plus the two C functions every Linux libc
+//! has. Own code because it is four system calls: no
 //! crate does less.
 //!
 //! - [`portbench_wall_ns`]: CLOCK_MONOTONIC, the wall time a caller waits.

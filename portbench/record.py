@@ -1,8 +1,8 @@
 """The results record a Cinch port's bench run writes on the VM (portbench/README.md).
 
 Standard library only, since it runs in the VM's build sandbox beside the port's compare.py.
-Every port carries this file at bench/record.py, copied unchanged from the kit's
-portbench/record.py; portbench/render.py warns when a port's copy differs from it.
+Every port carries this file at bench/record.py, copied unchanged from portbench/record.py
+with a first line naming the commit; portbench/render.py warns when a port's copy differs.
 
 A record is Google Benchmark's JSON: `context`, describing the run, and `benchmarks`, one
 entry per measured repetition (`run_type` "iteration"), so the raw samples are the record
@@ -66,9 +66,9 @@ def git(tree, *args):
 
 
 def upstreams(path):
-    """The port's upstream pins from its upstream.json (portbench/README.md, "Tracking
-    upstream"): {name: {"repo", "tag", "commit", "roles"}}, so a record says which upstream it
-    was measured against. {} when the port has no upstream.json."""
+    """The port's upstream pins from its upstream.json (the kit's README, "upstream.json"):
+    {name: {"repo", "tag", "commit", "roles"}}, so a record says which upstream it was measured
+    against. {} when the port has no upstream.json."""
     try:
         doc = json.loads(Path(path).read_text())
     except FileNotFoundError:
@@ -82,7 +82,8 @@ def compiler(tree, patches_dir=None, name="Cinch Stage 3"):
 
     The patches are the files in `patches_dir` (the series the tree was built with), each with
     its SHA-256, and the SHA-256 of the tree's diff from its revision, so two runs that claim the
-    same series can be checked to have built the same compiler."""
+    same series can be checked to have built the same compiler. The compiler is named by these
+    hashes alone, never by where its tree sits on a machine."""
     patches = []
     if patches_dir and Path(patches_dir).is_dir():
         for p in sorted(Path(patches_dir).glob("*.patch")):
@@ -90,7 +91,6 @@ def compiler(tree, patches_dir=None, name="Cinch Stage 3"):
     diff = git(tree, "diff", "HEAD")
     return {
         "name": name,
-        "tree": str(tree),
         "upstream_rev": git(tree, "rev-parse", "HEAD"),
         "upstream_date": git(tree, "log", "-1", "--format=%cs"),
         "patches": patches,
@@ -141,7 +141,7 @@ def _own():
 def place(host=None):
     """Where the run sits: what the machine is and what it lets a run control (README.md,
     "Integrity"). `host` is the physical machine a VM runs on, which the guest cannot see and
-    the infra script names. A field the machine does not show is None, never a guess."""
+    the runner names. A field the machine does not show is None, never a guess."""
     cpufreq = Path("/sys/devices/system/cpu/cpu0/cpufreq")
     microcode = None
     for line in (_read("/proc/cpuinfo") or "").splitlines():
@@ -172,7 +172,8 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
     "version", and optionally "variant" (a second way to the same library, left out of the
     tally), "via" (how the bench reaches it) and "build" ({"opt_level", "lto", "codegen_units"},
     each optional: how it was compiled, so a reader can check LTO parity)}. `host` goes to
-    place(). The context also holds /proc/stat at its making, from which write() takes the
+    place(), default the runner's PORT_HOST. `timing` is whether the runner ran the step as
+    timing, from PORT_TIMING (README.md, "Integrity"). The context also holds /proc/stat at its making, from which write() takes the
     run's own steal time."""
     for name, impl in implementations.items():
         if impl.get("role") not in ROLES:
@@ -180,7 +181,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
     return {
         "date": datetime.datetime.now(datetime.UTC).astimezone().isoformat(timespec="seconds"),
         "host_name": platform.node(),
-        "executable": str(executable),
+        "executable": Path(executable).name,  # the program's name; where it was built is the runner's
         "num_cpus": os.cpu_count(),
         "load_avg": list(os.getloadavg()),
         "library_build_type": "release",
@@ -190,6 +191,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "sources": sources or {},
         "upstreams": upstreams or {},
         "machine": machine,
+        "timing": os.environ.get("PORT_TIMING") == "1",
         "cpu_model": cpu_model(),
         "kernel": platform.release(),
         "python": platform.python_version(),
@@ -199,7 +201,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "warmup_rounds": warmup_rounds,
         "clock": clock,
         "notes": notes,
-        "place": place(host),
+        "place": place(host if host is not None else os.environ.get("PORT_HOST")),
         "stat_start": stat(),
         "own_start": _own(),
     }
@@ -281,9 +283,9 @@ METHOD = {
     "steal_share": 0.01,     # most of the machine's CPU ticks the hypervisor may take during the run
     "others": 1.0,           # most CPUs, on average, that anything but the bench may keep busy meanwhile
     "margin": 0.05,          # how far beyond 1 a ratio's interval must lie for a difference to be called
-    # The machines a published or compared figure may be timed on. cincha shares a laptop with a
-    # desktop session and is never quiet: it builds, tests and counts instructions, and times nothing.
-    "timing_machines": ("chatg",),
+    # A figure is timed only by a step the runner ran as timing: on a machine the user gave the
+    # timing role, inside a timing window (the kit's README, "Runners"). Which machines those are
+    # is the user's runner configuration, never a name here.
 }
 
 
@@ -304,8 +306,11 @@ def method_failures(record):
     write() before it stamps `review`, and again by every reader, so a record cannot claim it."""
     ctx, entries = record["context"], record["benchmarks"]
     failed = []
-    if ctx.get("machine") not in METHOD["timing_machines"]:
-        failed.append(f"timed on {ctx.get('machine')}, not a timing machine ({', '.join(METHOD['timing_machines'])})")
+    # A record written before records said `timing` was checked for its machine when written,
+    # so its review stands on that; write() drops any review before checking, so a new record
+    # must say it.
+    if not ctx.get("timing") and not ("timing" not in ctx and ctx.get("review")):
+        failed.append(f"timed on {ctx.get('machine')} by a step the runner did not run as timing")
     if ctx.get("warmup_rounds", 0) < 1:
         failed.append("no warm-up round")
     launches = {}

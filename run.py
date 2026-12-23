@@ -88,7 +88,8 @@ def main():
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
     env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
-           'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':'))}
+           'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':')),
+           'PORT_TIMING': '1' if timing else '0'}
     if (code := r.ship(target, port.name, lane, port.pack())) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])

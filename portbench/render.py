@@ -9,7 +9,7 @@
 # ///
 """Render a Cinch port's bench report from its result files.
 
-    uv run ../cinch-ports/portbench/render.py PORT_DIR
+    uv run ../cinch-ports/portbench/render.py PORT_DIR     # in the port's checkout
 
 Reads PORT_DIR/bench/results/*.json (records written by the port's bench run, portbench/
 README.md), and writes, newest record first:
@@ -25,6 +25,9 @@ README.md), and writes, newest record first:
 
 Nothing else is read, so a rerun on the same records writes the same bytes. Warns when the
 port's bench/record.py is not a copy of this directory's record.py.
+
+What it writes goes into the port's repository, which may be public, so it names this
+renderer as portbench and nothing else: no repository, no path.
 """
 
 import argparse
@@ -37,7 +40,7 @@ import analysis as an
 import record  # this directory's record.py: the method's checks
 
 HERE = Path(__file__).resolve().parent
-SOURCE = "portbench/render.py"
+SOURCE = "portbench render.py"
 BEGIN, END = "<!-- portbench:begin -->", "<!-- portbench:end -->"
 
 
@@ -46,9 +49,10 @@ def markers(bench):
     if bench == "compare":
         return BEGIN, END
     return f"<!-- portbench:begin {bench} -->", f"<!-- portbench:end {bench} -->"
-# The first line of a port's bench/record.py, naming what it is a copy of.
-COPY_PREFIX = "# Copied unchanged from portbench/record.py"
-COPY_HEADER = COPY_PREFIX + " at {commit}; copy it again rather than edit it here."
+# The first line of a port's bench/record.py: what it is a copy of, and the commit of this
+# directory's record.py it was copied at. Older copies name a repository before "portbench/".
+COPY_HEADER = "# Copied unchanged from portbench/record.py at {commit}; copy it again rather than edit it here."
+COPY_LINE = re.compile(r"# Copied unchanged from (?:\S+ )?portbench/record\.py at (\w+);")
 
 
 def header(edit, source=SOURCE):
@@ -296,7 +300,7 @@ def context_block(summary, record_name):
 
 
 def upstreams_line(ctx):
-    """The port's upstream pins, from the record (portbench/README.md, "Tracking upstream");
+    """The port's upstream pins, from the record (the kit's README, "upstream.json");
     nothing for a record written before records carried them."""
     ups = ctx.get("upstreams") or {}
     pins = [f"{n} {u.get('tag') or ''} `{u['commit'][:9]}`".replace("  ", " ") for n, u in ups.items()]
@@ -351,15 +355,16 @@ def check_copy(port_dir):
     if source.resolve() == copy.resolve() or not copy.exists():
         return
     first, _, body = copy.read_text().partition("\n")
-    if not first.startswith(COPY_PREFIX):
-        first, body = "", copy.read_text()
+    named = COPY_LINE.match(first)
+    if not named:
+        body = copy.read_text()
     if body != source.read_text():
         now = subprocess.run(["git", "-C", str(HERE), "log", "-1", "--format=%h", "--abbrev=9", "--", "record.py"],
                              capture_output=True, text=True, check=False).stdout.strip() or "unknown"
-        was = first.rsplit(" at ", 1)[-1].split(";")[0] if first else "an unnamed commit"
+        was = named.group(1) if named else "an unnamed commit"
         why = ("differs from it: it was edited here" if was == now
                else f"was copied at {was}, and the source has changed since (now {now})")
-        print(f"warning: {copy} {why}. Copy portbench/record.py again, its first line being:\n"
+        print(f"warning: {copy} {why}. Copy {source} again, its first line being:\n"
               f"  {COPY_HEADER.format(commit=now)}", file=sys.stderr)
 
 
