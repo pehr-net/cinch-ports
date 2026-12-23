@@ -61,7 +61,8 @@ COMMON = (
 class SystemdSsh(Runner):
     """`machines`: {target: {'machine': its name in records, 'ssh': ssh's arguments up to and
     including the destination, 'resolvers': addresses a fetch may reach, 'roles': a list from
-    'build' and 'timing', default ['build']}}. `default`: the target a build goes to when none
+    'build' and 'timing', default ['build'], 'env': what every step on that machine gets besides,
+    such as PORT_HOST}}. `default`: the target a build goes to when none
     is named; a timing step goes to the first machine with the timing role. `cinch`: the Cinch
     places (runner.PLACES from CINCH on) as paths on every machine. `env`: environment every
     step gets (a toolchain's homes, the compilers' caches, PATH). `window_file`: where a timing
@@ -169,7 +170,7 @@ class SystemdSsh(Runner):
             else:
                 prep += (f'{{ [ ! -e {w} ] || echo "a timing window is open: this build waits for it to close" >&2; '
                          f'while [ -e {w} ]; do sleep 20; done; }} && ')
-        full = {**self.env, **p, **env}
+        full = {**self.env, **self.machines[target].get('env', {}), **p, **env}
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
                  f'--unit={self.unit_name(port, lane)}', f'--working-directory={p["PORT_TREE"]}']
         words += [f'--setenv={k}={v}' for k, v in full.items()]

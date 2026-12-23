@@ -584,7 +584,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   `timing`), or both;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
-  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment;
+  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and
+  `PORT_HOST`, the physical machine a virtual one runs on (which it cannot see), for a record
+  to name;
 - h3. **ship**: replace `PORT_TREE` with the packed files;
 - h4. **run**, in one of two sandboxes it must actually enforce:
   `fetch` reaches the internet and none of your private networks, runs nothing it downloads,
