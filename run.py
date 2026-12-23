@@ -68,7 +68,8 @@ def main():
                          "(writes), or report it: 'open OWNER SINCE' and exit 0, or 'closed' and exit 1 (reads)")
     ap.add_argument('--for', dest='window_for', metavar='NAME', help='with --window open|close: the window\'s owner')
     ap.add_argument('--window-id', metavar='NAME', default=os.environ.get('CINCH_PORTS_WINDOW'),
-                    help='the window a timing step runs in (default: $CINCH_PORTS_WINDOW)')
+                    help='the window a timing step runs in, for a record that may be reviewed (default: $CINCH_PORTS_WINDOW); '
+                         'without one a timing step runs as a build on any machine, its record Preliminary')
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
                     help='where a source port.json names is checked out (default: beside the port)')
     runners.add_arguments(ap)
@@ -89,7 +90,10 @@ def main():
     else:
         ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
     r = runners.load(args.runner)
-    timing = bool(step.get('timing'))
+    # A timing step runs as timing only when it names a window: then it goes to a machine with
+    # the timing role, inside that window, and its record may be reviewed. Named none, it runs
+    # as a build on any machine, and its record is directional (Preliminary).
+    timing = bool(step.get('timing')) and bool(args.window_id)
     target = r.pick(args.target, timing=timing)
     machine, lane = r.machine(target), port.lane()
     places = r.places(target, port.name, lane)

@@ -161,8 +161,11 @@ from its environment (`$CINCH`, `$CINCH_PROJECT`, `$PORT_CACHE`, ...; "Runners")
 - c5. `compare` (build): the comparison, its record left in `$PORT_OUT` and brought back (m7).
 - c6. probes, such as `entry` (build any file and run it) or a profiler run.
 
-Mark every step whose output is a time, `compare` and any bench, `"timing": true`: the runner
-sends it only to a machine you gave the timing role, inside a timing window ("Runners").
+Mark every step whose output is a time, `compare` and any bench, `"timing": true`. Run as it
+is, it runs like any build, on any machine, and its record is directional: labelled
+Preliminary, good for seeing which way a change moves a figure. Named a timing window
+(`--window-id NAME`, "Runners"), it goes only to a machine you gave the timing role, inside
+that window, and its record can be reviewed.
 
 ```bash
 export CINCH_PORTS_RUNNER=PATH/TO/YOUR/runner.py     # "Runners"
@@ -608,10 +611,11 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   network at all and writes only `PORT_TREE`, `PORT_OUT`, `PORT_CACHE` and the compilers'
   caches;
 - h5. **take**: a file's bytes from the machine, then remove it;
-- h6. **timing windows**, where it keeps them. A window has an owner, a label of the run it is
+- h6. **timing windows**, where it keeps them, for the records that are to be reviewed; routine
+  timing needs none. A window has an owner, a label of the run it is
   for: `run.py --window open --for NAME --target T` waits for that machine's running builds to
-  finish and holds new ones. A timing step runs only when it names the open window
-  (`--window-id NAME` or `CINCH_PORTS_WINDOW=NAME`); one naming another waits for it to close,
+  finish and holds new ones. A timing step that names a window (`--window-id NAME` or
+  `CINCH_PORTS_WINDOW=NAME`) runs only inside it; one naming another waits for it to close,
   since two timing runs disturb each other as a build does. `--window close --for NAME` frees
   the machine. `--window status` prints `open OWNER SINCE` (exit 0) or `closed` (exit 1), so a
   measurement that does not go through run.py checks the window is its own before it starts.
