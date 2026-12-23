@@ -400,6 +400,26 @@ A port with an `infra/run.py` of its own (copied from another port) moves in one
   conformance result, a compare whose answers agree. Say the counts in the commit.
 - k5. Update the README's "Working here" and "Layout".
 
+## The registry
+
+`ports.json` lists every Cinch Port, the quick read of how the porting has gone and where more
+work is needed. Each entry holds identity and status only: `name` (the repository, or
+`REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
+prefix a part owns in the repository's records, so each part is its own row with its own
+mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
+private) and `status` (`planned`, `started`, `conformant`, or `complete` once m10's checklist,
+g1 to g5, holds). `python3 -m portkit.registry ports.json` checks it.
+
+Every figure is computed, never written by hand: the tally reads each port's committed files at
+its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
+date}`, written by the conformance step and brought back), the speed ratios from its newest
+record, and, once the upstream ledger lands, its upstream tracking: dispositions pending and the
+age of the oldest. Where each port is checked out is the tally user's own, in a local file
+given to the tally, `{name: {"checkout", "ref"}}`; it never goes in the registry. The tally
+scripts join this repository with portbench; the ledger, a disposition for every mapped upstream
+commit (adopted, not applicable or pending; security, correctness, speed or feature) that watch
+will report against, is designed and not built.
+
 ## port.json
 
 One object, strictly parsed (no duplicate keys):

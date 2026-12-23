@@ -1,0 +1,59 @@
+"""The ports registry, ports.json: every Cinch Port by name, what it ports, and how far it has got
+(README, "The registry"). Identity and status only: every figure (conformance passed and total,
+speed ratios, upstream dispositions pending) is computed when the tally runs, from each port's
+committed files at its ref, never written here by hand. Where each port is checked out is the
+tally user's own, in a local file the tally is given (`{name: {"checkout", "ref"}}`).
+
+    python3 -m portkit.registry ports.json        # check it (reads)
+"""
+import re
+import sys
+
+from portkit import strictjson
+
+STATUS = ('planned', 'started', 'conformant', 'complete')
+KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status'}
+NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
+
+
+def faults(doc):
+    """What is wrong with the registry, as sentences."""
+    if not isinstance(doc, dict) or set(doc) != {'ports'} or not isinstance(doc['ports'], list):
+        return ['the top level is one key, "ports", a list']
+    out, seen = [], set()
+    for i, e in enumerate(doc['ports']):
+        where = f'ports[{i}]'
+        if not isinstance(e, dict):
+            out.append(f'{where} must be an object')
+            continue
+        where = e.get('name', where)
+        out += [f'{where}: unknown key {k!r}' for k in sorted(set(e) - KEYS)]
+        out += [f'{where}: missing {k!r}' for k in sorted(KEYS - set(e))]
+        if not NAME.fullmatch(str(e.get('name', ''))):
+            out.append(f'{where}: name is REPO or REPO/PART, lower case')
+        if e.get('name') in seen:
+            out.append(f'{where}: listed twice')
+        seen.add(e.get('name'))
+        if (e.get('part') is None) != (e.get('cases') is None):
+            out.append(f'{where}: a part names the case prefix it owns (cases), and only a part does')
+        if e.get('status') not in STATUS:
+            out.append(f'{where}: status must be one of {STATUS}')
+        c = e.get('competitors')
+        if not isinstance(c, dict) or set(c) - {'rust', 'python'}:
+            out.append(f'{where}: competitors is {{"rust": crate, "python": package}}')
+        if e.get('url') is not None and not str(e['url']).startswith('https://'):
+            out.append(f'{where}: url is https, or null while the port is private')
+    return out
+
+
+def load(path):
+    doc = strictjson.load(path)
+    bad = faults(doc)
+    if bad:
+        sys.exit(f'{path}:\n  ' + '\n  '.join(bad))
+    return doc['ports']
+
+
+if __name__ == '__main__':
+    ports = load(sys.argv[1] if len(sys.argv) > 1 else 'ports.json')
+    print(f'{len(ports)} ports, registry sound')
