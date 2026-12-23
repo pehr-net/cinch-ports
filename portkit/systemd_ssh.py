@@ -186,7 +186,7 @@ class SystemdSsh(Runner):
     def window(self, target, action, owner=None):
         """Open, close or report the machine's timing window. Opening names its owner and waits
         until every build slot is free, so the builds already running finish and no new one
-        starts; it refuses while a window is open for another owner. Closing names the owner
+        starts; it refuses while a window is open for another owner (an empty window file has none). Closing names the owner
         too, and refuses another's. The status prints `open OWNER SINCE` or `closed`, and exits
         0 only when open, so a script outside the kit checks the window is its own."""
         if not self.window_file:
@@ -195,7 +195,7 @@ class SystemdSsh(Runner):
         if action in ('open', 'close') and (not owner or not WINDOW_ID.fullmatch(owner)):
             sys.exit(f'--window {action} names its owner: --for NAME (letters, digits, . _ -)')
         o = shlex.quote(owner or '')
-        held = (f'[ ! -e {w} ] || [ "$(head -1 {w})" = {o} ] || '
+        held = (f'[ ! -s {w} ] || [ "$(head -1 {w})" = {o} ] || '
                 f'{{ echo "the timing window is open for $(head -1 {w})" >&2; exit 75; }}')
         if action == 'open':
             drain = ''
