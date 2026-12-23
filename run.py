@@ -1,0 +1,91 @@
+#!/usr/bin/env python3
+"""Run a port's steps through the user's runner (README, "port.json" and "Runners").
+
+    python3 ../cinch-ports/run.py --list                  # the port's steps, from port.json
+    python3 ../cinch-ports/run.py test                    # one step
+    python3 ../cinch-ports/run.py compare --target any    # on the first free machine
+    python3 ../cinch-ports/run.py entry -- probe.cinch    # arguments after -- go to the step's script
+    python3 ../cinch-ports/run.py --sh 'ls bench'         # any shell line in the shipped tree (a probe)
+
+Run in a port's checkout (or name it with -C). Each run ships the files port.json names, and
+those of its sources, as one tree to the runner's machine, runs the step's script there in the
+step's sandbox, and brings back what the step's `bring_back` lists: a record into
+bench/results/ named by its date and machine (a product: commit it), a file into the
+directory given. The workstation runs nothing it shipped.
+"""
+import argparse
+import json
+import shlex
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this directory off the path
+from portkit import runner as runners
+from portkit.port import Port
+
+
+def bring_back(r, target, port, step, places):
+    """Take each of the step's `bring_back` files from PORT_OUT into the port; a status."""
+    status = 0
+    for b in step.get('bring_back', []):
+        remote = f"{places['PORT_OUT']}/{b['from']}"
+        got = r.take(target, remote)
+        if got is None:
+            print(f'{port.name}: nothing to bring back at {remote}', file=sys.stderr)
+            status = status or 1
+            continue
+        dest = port.root / b['to']
+        if b.get('as', 'file') == 'record':
+            ctx = json.loads(got)['context']
+            dest = dest / f"{ctx['date'][:16].replace(':', '')}-{ctx['machine']}.json"
+        elif b['to'].endswith('/'):
+            dest = dest / Path(b['from']).name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(got)
+        print(f'brought back: {dest.relative_to(port.root)}')
+    return status
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('step', nargs='?', help="a step port.json names")
+    ap.add_argument('args', nargs='*', help="after --, arguments to the step's script")
+    ap.add_argument('-C', dest='port', type=Path, default=Path('.'), help='the port checkout (default: here)')
+    ap.add_argument('--list', action='store_true', help="list the port's steps and exit (reads)")
+    ap.add_argument('--sh', metavar='LINE', help='run LINE in the shipped tree, in the build sandbox (a probe)')
+    ap.add_argument('--fetch-sandbox', action='store_true', help='with --sh: the fetch sandbox instead')
+    ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
+                    help='where a source port.json names is checked out (default: beside the port)')
+    runners.add_arguments(ap)
+    args = ap.parse_args()
+    sources = dict(s.split('=', 1) for s in args.source)
+    port = Port(args.port, sources)
+    if args.list:
+        for name, s in port.steps.items():
+            print(f"{name:14} {s['sandbox']:6} {s['help']}")
+        return 0
+    if args.sh:
+        step = {'sandbox': 'fetch' if args.fetch_sandbox else 'build', 'script': None}
+    elif args.step in port.steps:
+        step = port.steps[args.step]
+    else:
+        ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
+    r = runners.load(args.runner)
+    target = r.pick(args.target)
+    machine = r.machine(target)
+    places = r.places(target, port.name)
+    if (code := r.ship(target, port.name, port.pack())) != 0:
+        sys.exit(f'{machine}: shipping the tree failed ({code})')
+    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine,
+           'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':'))}
+    script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
+    code, _ = r.run(target, port.name, step['sandbox'], script, env)
+    if code == runners.SSH_LOST:
+        sys.exit(f'{machine}: the connection was lost')
+    if code == 0 and not args.sh:
+        code = bring_back(r, target, port, step, places)
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main())

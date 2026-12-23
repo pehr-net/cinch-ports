@@ -1,0 +1,12 @@
+# Python caches of the driver's and watch's modules.
+__pycache__/
+
+# Editor litter: vim swap files of every letter (.swp, .swo, .swn and on), backups. Not
+# caught: other editors' lock files.
+.*.sw?
+*~
+
+# This checkout's run leavings; only the README and the cache tag are tracked.
+scratch/*
+!scratch/README.md
+!scratch/CACHEDIR.TAG

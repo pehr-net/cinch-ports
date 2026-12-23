@@ -1,0 +1,111 @@
+"""The runner: where and how a port's steps run (README, "Runners").
+
+The kit decides WHAT runs (a port's steps, watch's git queries) and a runner decides WHERE and
+HOW: which machine, how it is reached, what sandbox holds a step, where the shipped tree and
+the caches live. The kit never runs third-party code itself; every step and every fetch goes
+through the runner the user names, so the same port runs unchanged on anyone's machines.
+
+A runner is a Python file defining `runner`, an object with the methods of `Runner` below.
+It is named by `--runner PATH` or the environment variable CINCH_PORTS_RUNNER; the kit
+puts its own directory on sys.path first, so the file may build on `portkit.systemd_ssh`.
+
+Places are the names a step script reads from its environment. The runner sets every one in
+PLACES, as absolute paths on the machine that runs the step, and makes sure each exists:
+
+    PORT_TREE     the shipped tree, replaced on every run; each step starts here
+    PORT_OUT      where a step leaves what the driver brings back (port.json `bring_back`)
+    PORT_CACHE    the port's own rebuildable outputs: a Rust target directory, built programs
+    PORT_SRC      the port's third-party sources at their pins; written only by a fetch step
+    CINCH         the Cinch seed compiler's command (Rust-built; `cinch run`, `cinch build`)
+    CINCH_STAGE3  the Stage 3 compiler's stage directory, which CINCH_PROJECT builds with
+    CINCH_STAGE3_TREE   the Cinch source tree that Stage 3 was built from (records read its
+                        upstream revision and diff)
+    CINCH_PROJECT the driver that builds a program of several modules with Stage 3
+    CINCH_PATCHES the directory of patches that tree was built with, for the record
+    CINCH_STAGE3_CACHE  Stage 3's shared build cache
+
+A runner may set more (a Rust toolchain's homes, its own cache paths); a step reads only these
+and what it set itself. The driver adds PORT_NAME, PORT_COMMIT, PORT_SOURCES (JSON, each
+source's commit) and PORT_MACHINE.
+
+The two sandboxes, which every runner must provide, and which are the reason a runner exists:
+
+    fetch   downloads. Reaches the internet; reaches none of the user's private networks;
+            runs none of what it downloads (git fetch, cargo fetch, pip download, and nothing
+            built). Writes only PORT_SRC, PORT_TREE and the runner's package caches.
+    build   compiles and runs: Cinch, build scripts, the port's code, its competitors. No
+            network at all. Writes only PORT_TREE, PORT_OUT, PORT_CACHE and the compiler's
+            caches; reads PORT_SRC and cannot change it.
+
+A runner that cannot hold these is not one; the kit ships none that runs on the workstation.
+"""
+import importlib.util
+import os
+import sys
+from pathlib import Path
+
+PLACES = ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC', 'CINCH', 'CINCH_STAGE3',
+          'CINCH_STAGE3_TREE', 'CINCH_PROJECT', 'CINCH_PATCHES', 'CINCH_STAGE3_CACHE')
+SSH_LOST = 255  # the status a runner returns when it could not reach its machine
+
+
+class Runner:
+    """The interface. Methods take `target`, one of `targets()` or `any`, resolved by `pick`."""
+
+    default = None
+
+    def targets(self):
+        """The names of the machines this runner can send a step to, such as ['vm1', 'vm2']."""
+        raise NotImplementedError
+
+    def pick(self, target):
+        """`target` itself, or for `any` the first machine that answers and is free."""
+        raise NotImplementedError
+
+    def machine(self, target):
+        """The machine's name, as records carry it (`context.machine`)."""
+        raise NotImplementedError
+
+    def places(self, target, port):
+        """{place: absolute path on the machine} for every name in PLACES, for port `port`."""
+        raise NotImplementedError
+
+    def ship(self, target, port, tar_gz):
+        """Replace PORT_TREE with the gzipped tar's contents. Returns a status, 0 for done."""
+        raise NotImplementedError
+
+    def run(self, target, port, sandbox, script, env, capture=False):
+        """Run `script` (bash) in `sandbox` ('fetch' or 'build') with PORT_TREE as its working
+        directory and the places and `env` set, its output streamed, or with `capture` returned.
+        Returns (status, stdout or None)."""
+        raise NotImplementedError
+
+    def take(self, target, path):
+        """The bytes of file `path` on the machine, which is then removed; None if absent."""
+        raise NotImplementedError
+
+
+def load(path=None):
+    """The runner the user named, by --runner PATH or CINCH_PORTS_RUNNER."""
+    path = path or os.environ.get('CINCH_PORTS_RUNNER')
+    if not path:
+        sys.exit('no runner: give --runner PATH or set CINCH_PORTS_RUNNER (cinch-ports README, "Runners")')
+    path = Path(path).expanduser().resolve()
+    kit = str(Path(__file__).resolve().parent.parent)
+    if kit not in sys.path:
+        sys.path.insert(0, kit)
+    spec = importlib.util.spec_from_file_location('cinch_ports_runner', path)
+    if spec is None or not path.is_file():
+        sys.exit(f'{path}: no runner file there')
+    mod = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(path.parent))
+    spec.loader.exec_module(mod)
+    r = getattr(mod, 'runner', None)
+    if r is None:
+        sys.exit(f'{path} defines no `runner`')
+    return r
+
+
+def add_arguments(ap):
+    ap.add_argument('--runner', metavar='PATH', help='the runner file (default: $CINCH_PORTS_RUNNER)')
+    ap.add_argument('--target', metavar='NAME', help="the runner's machine, or any (default: the runner's own)")
