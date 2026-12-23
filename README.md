@@ -358,6 +358,9 @@ Things a port meets early, each found the hard way once:
   machine, readable inside the sandbox: `run.py --sh 'ls "$CINCH_STAGE3_TREE/packages/stdlib"'`,
   then `cat` the module. Read it there rather than guessing a function's argument order.
 - n2. **Reading a file into Bytes**: `portlib/file`'s `slurp` ("portlib").
+- n5. **Entry files sit at the tree's root.** Cinch finds an imported module relative to the
+  entry file's directory, so `main.cinch`, `compare.cinch` and every other program a step builds
+  live at the top of the port, beside the directories they import from.
 - n3. **Parsing a number from a string**: the standard library exports none (String to Nat or
   I64), and its Nat to U32 and I64 conversions are private to their modules. Pass numbers as
   literals of each type, or parse digits by hand; a portlib module for it is Next.

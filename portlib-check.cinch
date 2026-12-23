@@ -1,5 +1,5 @@
 -- | portlib's check: each module used once, its outcome printed. Exit 0 when every check
--- passed, 1 otherwise. Run through the kit itself: `python3 run.py lib-check` in cinch-ports.
+-- passed, 1 otherwise. At the tree root, since Cinch finds modules beside the entry file. Run through the kit itself: `python3 run.py lib-check` in cinch-ports.
 
 import data/core
 import data/option
