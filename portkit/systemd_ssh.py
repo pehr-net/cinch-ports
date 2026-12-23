@@ -163,13 +163,13 @@ class SystemdSsh(Runner):
                 if not window or not WINDOW_ID.fullmatch(window):
                     sys.exit('a timing step names the window it runs in: --window-id NAME or CINCH_PORTS_WINDOW')
                 mine = shlex.quote(window)
-                prep += (f'{{ while [ -e {w} ] && [ "$(head -1 {w})" != {mine} ]; do '
-                         f'echo "the timing window is open for $(head -1 {w}), not {window}: waiting" >&2; sleep 30; done; '
-                         f'[ -e {w} ] || {{ echo "no timing window {window} is open on this machine '
+                prep += (f'{{ while sudo -u {u} test -e {w} && [ "$(sudo -u {u} head -1 {w})" != {mine} ]; do '
+                         f'echo "the timing window is open for $(sudo -u {u} head -1 {w}), not {window}: waiting" >&2; sleep 30; done; '
+                         f'sudo -u {u} test -e {w} || {{ echo "no timing window {window} is open on this machine '
                          f'(run.py --window open --for {window})" >&2; exit 75; }}; }} && ')
             else:
-                prep += (f'{{ [ ! -e {w} ] || echo "a timing window is open: this build waits for it to close" >&2; '
-                         f'while [ -e {w} ]; do sleep 20; done; }} && ')
+                prep += (f'{{ ! sudo -u {u} test -e {w} || echo "a timing window is open: this build waits for it to close" >&2; '
+                         f'while sudo -u {u} test -e {w}; do sleep 20; done; }} && ')
         full = {**self.env, **self.machines[target].get('env', {}), **p, **env}
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
                  f'--unit={self.unit_name(port, lane)}', f'--working-directory={p["PORT_TREE"]}']
@@ -187,7 +187,8 @@ class SystemdSsh(Runner):
     def window(self, target, action, owner=None):
         """Open, close or report the machine's timing window. Opening names its owner and waits
         until every build slot is free, so the builds already running finish and no new one
-        starts; it refuses while a window is open for another owner (an empty window file has none). Closing names the owner
+        starts; it refuses while a window is open for another owner (an empty window file has none).
+        Every read of the window file runs as `user`, whose home it is in. Closing names the owner
         too, and refuses another's. The status prints `open OWNER SINCE` or `closed`, and exits
         0 only when open, so a script outside the kit checks the window is its own."""
         if not self.window_file:
@@ -196,8 +197,8 @@ class SystemdSsh(Runner):
         if action in ('open', 'close') and (not owner or not WINDOW_ID.fullmatch(owner)):
             sys.exit(f'--window {action} names its owner: --for NAME (letters, digits, . _ -)')
         o = shlex.quote(owner or '')
-        held = (f'[ ! -s {w} ] || [ "$(head -1 {w})" = {o} ] || '
-                f'{{ echo "the timing window is open for $(head -1 {w})" >&2; exit 75; }}')
+        held = (f'! sudo -u {u} test -s {w} || [ "$(sudo -u {u} head -1 {w})" = {o} ] || '
+                f'{{ echo "the timing window is open for $(sudo -u {u} head -1 {w})" >&2; exit 75; }}')
         if action == 'open':
             drain = ''
             if self.slots_file:
@@ -209,7 +210,7 @@ class SystemdSsh(Runner):
         elif action == 'close':
             line = f'{held} && sudo rm -f {w} && echo "timing window {owner} closed"'
         else:
-            line = (f'if [ -e {w} ]; then echo "open $(head -1 {w}) $(stat -c %y {w} | cut -d. -f1)"; '
+            line = (f'if sudo -u {u} test -e {w}; then echo "open $(sudo -u {u} head -1 {w}) $(sudo -u {u} stat -c %y {w} | cut -d. -f1)"; '
                     f'else echo closed; exit 1; fi')
         return self.ssh(target, line).returncode
 
