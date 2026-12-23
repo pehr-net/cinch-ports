@@ -95,7 +95,9 @@ cinch-NAME/
 ```
 
 Its `.gitignore` stands alone: a clone travels to machines without your editor settings.
-Ignore Cinch's build output (`build/`, `*.ll`, `/main`), Rust's (`/competitors/target/`),
+The existing ports are fine to copy these files from (cinch-flatbuffers' `port.json`, `steps/`,
+`.gitignore`, `NOTICE` and `scratch/README.md` are the smallest): name the source in your
+commit, and change what is not yours. Ignore Cinch's build output (`build/`, `*.ll`, `/main`), Rust's (`/competitors/target/`),
 Python's (`__pycache__/`), editor litter (`.*.sw?` catches every vim swap letter, not only
 `.swp`; `*~`), and `scratch/*` but for `!scratch/README.md` and `!scratch/CACHEDIR.TAG`. Say in
 a comment what each pattern does not catch.
@@ -204,6 +206,23 @@ return the same answer. It reaches the competitors through cinch-bindings' route
   manifest; no shim.
 - e2. `pypi`: a `foreign import` whose symbol is `py:` and the dotted name, CPython embedded;
   no shim.
+
+Both pass values as `Held`, a reference into the other runtime (`import route/held`). The
+spellings, as the ports use them:
+
+```
+foreign import ccall "ml_dsa::ExpandedSigningKey::<ml_dsa::MlDsa44>::from_seed" rs-key44: Held -> [IO] Held
+foreign import ccall "py:cryptography.hazmat.primitives.asymmetric.mldsa.MLDSA44PrivateKey.from_seed_bytes" py-key44: Held -> [IO] Held
+foreign import ccall "py:.sign" py-sign: Held -> Held -> [IO] Held      -- a method: the receiver first
+foreign import ccall "py:len" py-len: Held -> [IO] I64                  -- a builtin
+```
+
+`with-bytes b (\h -> ...)` lends Bytes as a Held for one call; `held-bytes h` reads one back
+(`Option Bytes`), `held-ok h` says whether it holds a value rather than an error, and `release h`
+frees it. `import route/py (py-item)` reads one item of a Python sequence (`py-item pair 0`). A
+generic Rust item needs one import per instantiation (`Type::<Param>::method`), and a
+parameter whose type the routes cannot express yet (`&[&[u8]]` has no route type) is a gap to
+report (m8), not to shim.
 
 What the routes need in the tree:
 
@@ -396,6 +415,13 @@ Things a port meets early, each found the hard way once:
 - n5. **Entry files sit at the tree's root.** Cinch finds an imported module relative to the
   entry file's directory, so `main.cinch`, `compare.cinch` and every other program a step builds
   live at the top of the port, beside the directories they import from.
+- n6. **The program's arguments**: `import effect/process`, then `words <- process-args`, a
+  `Result` of the list of words.
+- n7. **Imperative code over buffers** (guarded byte writes with `put`, `slice` and `copy`, loops
+  over a buffer): the tutorial has no chapter on it yet; the standard library's
+  `crypto/ml-dsa.cinch` is the idiom to follow.
+- n8. **An identifier segment cannot start with a digit**: `kg-sha2-128f` is refused only as
+  "the parser cannot model this declaration". Put a letter first (`kg-sha2-f128`).
 - n3. **Parsing a number from a string**: the standard library exports none (String to Nat or
   I64), and its Nat to U32 and I64 conversions are private to their modules. Pass numbers as
   literals of each type, or parse digits by hand; a portlib module for it is Next.
@@ -486,10 +512,12 @@ One object, `upstreams`, an entry per upstream repository:
 | `copies` | our file to the upstream file it is copied from unchanged |
 | `reads` | upstream paths read in place (a suite, test data), each with what reads it |
 
-An upstream that is a file rather than a repository (a corpus's zip) is an **archive**: `url`
-(https), `sha256` (the full hash, its identity), `licence`, `licence_file` (null where none is
-stated, and `note` says so), `roles` (`test-data`, `bench-data` or `conformance-suite`), `note`
-and `reads`. No `repo`, `commit` or `tag`. watch lists it as pinned and does not watch it; a new
+An upstream that is a file rather than a repository (a corpus's zip, or a standard published
+as a document, such as FIPS 205's PDF) is an **archive**: `url` (https), `sha256` (the full
+hash, its identity), `licence`, `licence_file` (null where none is stated, and `note` says so),
+`roles` (`format-spec`, `test-data`, `bench-data` or `conformance-suite`), `note` and `reads`.
+An archive has no `modules`, so watch checks no header against it: a module that implements a
+standard names the document, its hash and the sections it follows in its header by hand. No `repo`, `commit` or `tag`. watch lists it as pinned and does not watch it; a new
 version is found by hand, and its fetch step checks the hash.
 
 Roles in full: `ported-from`, `format-spec`, `reference`, `conformance-suite`, `test-data`, and

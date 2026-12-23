@@ -102,9 +102,9 @@ def archive_faults(u):
     if not HEX64.fullmatch(str(u.get('sha256', ''))):
         faults.append('sha256 must be the full 64-character hash')
     roles = u.get('roles', [])
-    if not isinstance(roles, list) or not roles or any(r not in ('test-data', 'bench-data', 'conformance-suite')
+    if not isinstance(roles, list) or not roles or any(r not in ('format-spec', 'test-data', 'bench-data', 'conformance-suite')
                                                        for r in roles):
-        faults.append('an archive is read, not followed: roles from test-data, bench-data, conformance-suite')
+        faults.append('an archive is read, not followed: roles from format-spec, test-data, bench-data, conformance-suite')
     return faults
 
 
