@@ -601,7 +601,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   since two timing runs disturb each other as a build does. `--window close --for NAME` frees
   the machine. `--window status` prints `open OWNER SINCE` (exit 0) or `closed` (exit 1), so a
   measurement that does not go through run.py checks the window is its own before it starts.
-  Whoever owns the machine's quiet time opens and closes it. Builds already queued for a slot
+  Whoever owns the machine's quiet time opens and closes it. `python3 -m unittest discover -s
+  tests` checks the window logic here; `tests/test_windows_live.py` checks it on a machine,
+  through your runner, with a window file of its own. Builds already queued for a slot
   when the window opens may still start.
 
 Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
