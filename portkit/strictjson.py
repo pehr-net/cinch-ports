@@ -6,19 +6,24 @@ import sys
 from pathlib import Path
 
 
-def load(path):
-    """The document at `path`, or exit naming what is wrong with it."""
+def loads(text, origin=''):
+    """The document in `text`; ValueError, naming `origin`, for anything not strict JSON."""
     def pairs(items):
         seen = {}
         for k, v in items:
             if k in seen:
-                raise ValueError(f'{path}: duplicate key {k!r}')
+                raise ValueError(f'{origin}: duplicate key {k!r}')
             seen[k] = v
         return seen
 
     def constant(name):
-        raise ValueError(f'{path}: {name} is not JSON')
+        raise ValueError(f'{origin}: {name} is not JSON')
+    return json.loads(text, object_pairs_hook=pairs, parse_constant=constant)
+
+
+def load(path):
+    """The document at `path`, or exit naming what is wrong with it."""
     try:
-        return json.loads(Path(path).read_text(), object_pairs_hook=pairs, parse_constant=constant)
+        return loads(Path(path).read_text(), path)
     except (OSError, ValueError) as e:
         sys.exit(str(e))

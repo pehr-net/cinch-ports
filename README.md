@@ -25,14 +25,15 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
 | `portkit/ledger.py` | `upstream-ledger.json`: its check, the tally's figures, and its one byte form |
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
+| `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
+| `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
+| `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 
-The driver and watch need only Python 3.11 or newer on the workstation, standard library only.
-Nothing here writes a port's source: a port keeps its own code and configuration, and the kit
-reads them.
-
-The bench record and its reports (portbench) join this repository; "Benchmarks" describes the
-practice a port follows now.
+The driver and watch need only Python 3.11 or newer on the workstation, standard library only;
+portbench's render and tally run under `uv run`, which fetches the plotting and statistics
+packages their headers pin. Nothing here writes a port's source: a port keeps its own code and
+configuration, and the kit reads them.
 
 ## Where Cinch runs
 
@@ -281,8 +282,9 @@ program, parses its lines, and calls
 `record.context(port, machine, exe, record.compiler(...), build, implementations, warmup, clock,
 notes=..., port_commit=..., upstreams=record.upstreams("upstream.json"))` then
 `record.write(path, ctx, samples, rounds, inputs)`, with the machine, commit and compiler from
-the environment the driver and runner set (`$PORT_MACHINE`, `$PORT_COMMIT`, `$CINCH_STAGE3_TREE`,
-`$CINCH_PATCHES`). `implementations` names one entry per library: `{"role": "cinch"|"rust"|"python",
+the environment the driver and runner set (`$PORT_MACHINE`, `$PORT_HOST`, `$PORT_TIMING`,
+`$PORT_COMMIT`, `$CINCH_STAGE3_TREE`, `$CINCH_PATCHES`); a record is reviewed only from a step
+the runner ran as timing. `implementations` names one entry per library: `{"role": "cinch"|"rust"|"python",
 "package", "version", "via"}`, its version read with `record.crate_version(Cargo.lock, crate)`
 or `record.dist_version(dist)`. When cases call different libraries (a codec port: a crate
 per codec), each library is its own implementation and appears only in its cases; a case holds
@@ -477,10 +479,22 @@ g1 to g5, holds). `python3 -m portkit.registry ports.json` checks it.
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
 date}`, written by the conformance step and brought back), the speed ratios from its newest
-record, and its upstream tracking from `upstream-ledger.json`: entries pending and the age of
-the oldest, from `portkit.ledger.figures`. Where each port is checked out is the tally user's
-own, in a local file given to the tally, `{name: {"checkout", "ref"}}`; it never goes in the
-registry. The tally scripts join this repository with portbench.
+record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
+among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
+finds the ledger sound (a part counts the entries naming its files, or none). Where each port is
+checked out is the tally user's own, in a local file given to the tally, `{name: {"checkout",
+"ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
+and its speed is the cases under its prefix in the newest record holding any.
+
+```bash
+uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here
+uv run portbench/tally.py --local LOCAL.json --public OUT_DIR   # the speed figures alone
+```
+
+The first writes the tally beside the registry: every entry, its status, conformance, upstream
+tracking and newest run, then every case, with the machine and compiler on every row. The second
+is the form a public page takes: the speed figures of the entries with a record, naming no
+registry and no checkout.
 
 ## port.json
 
