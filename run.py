@@ -29,7 +29,7 @@ def bring_back(r, target, port, step, places):
     status = 0
     for b in step.get('bring_back', []):
         remote = f"{places['PORT_OUT']}/{b['from']}"
-        got = r.take(target, remote)
+        got = r.take(target, remote)  # PORT_OUT is this checkout's lane's alone
         if got is None:
             print(f'{port.name}: nothing to bring back at {remote}', file=sys.stderr)
             status = status or 1
@@ -54,15 +54,20 @@ def main():
     ap.add_argument('--list', action='store_true', help="list the port's steps and exit (reads)")
     ap.add_argument('--sh', metavar='LINE', help='run LINE in the shipped tree, in the build sandbox (a probe)')
     ap.add_argument('--fetch-sandbox', action='store_true', help='with --sh: the fetch sandbox instead')
+    ap.add_argument('--window', choices=['open', 'close', 'status'],
+                    help="open, close or report the target's timing window (writes: holds or frees its builds)")
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
                     help='where a source port.json names is checked out (default: beside the port)')
     runners.add_arguments(ap)
     args = ap.parse_args()
+    if args.window:
+        r = runners.load(args.runner)
+        return r.window(r.pick(args.target, timing=True), args.window)
     sources = dict(s.split('=', 1) for s in args.source)
     port = Port(args.port, sources)
     if args.list:
         for name, s in port.steps.items():
-            print(f"{name:14} {s['sandbox']:6} {s['help']}")
+            print(f"{name:14} {s['sandbox']:6}{' timing' if s.get('timing') else ''} {s['help']}")
         return 0
     if args.sh:
         step = {'sandbox': 'fetch' if args.fetch_sandbox else 'build', 'script': None}
@@ -71,15 +76,18 @@ def main():
     else:
         ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
     r = runners.load(args.runner)
-    target = r.pick(args.target)
-    machine = r.machine(target)
-    places = r.places(target, port.name)
-    if (code := r.ship(target, port.name, port.pack())) != 0:
-        sys.exit(f'{machine}: shipping the tree failed ({code})')
-    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine,
+    timing = bool(step.get('timing'))
+    target = r.pick(args.target, timing=timing)
+    machine, lane = r.machine(target), port.lane()
+    places = r.places(target, port.name, lane)
+    # The commit is read before the tree is packed, from the same checkout, and the tree goes to
+    # this checkout's lane only: the record names the commit that was built.
+    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
            'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':'))}
+    if (code := r.ship(target, port.name, lane, port.pack())) != 0:
+        sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
-    code, _ = r.run(target, port.name, step['sandbox'], script, env)
+    code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing)
     if code == runners.SSH_LOST:
         sys.exit(f'{machine}: the connection was lost')
     if code == 0 and not args.sh:

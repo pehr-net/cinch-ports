@@ -23,6 +23,8 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portkit/runner.py` | The runner interface, and the contract every runner must keep ("Runners") |
 | `portkit/systemd_ssh.py` | A runner for Linux machines over ssh, each step a sandboxed systemd unit, configured by your own runner file |
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
+| `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
+| `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 
 The driver and watch need only Python 3.11 or newer on the workstation, standard library only.
 Nothing here writes a port's source: a port keeps its own code and configuration, and the kit
@@ -150,6 +152,9 @@ from its environment (`$CINCH`, `$CINCH_PROJECT`, `$PORT_CACHE`, ...; "Runners")
 - c5. `compare` (build): the comparison, its record left in `$PORT_OUT` and brought back (m7).
 - c6. probes, such as `entry` (build any file and run it) or a profiler run.
 
+Mark every step whose output is a time, `compare` and any bench, `"timing": true`: the runner
+sends it only to a machine you gave the timing role, inside a timing window ("Runners").
+
 ```bash
 export CINCH_PORTS_RUNNER=PATH/TO/YOUR/runner.py     # "Runners"
 python3 ../cinch-ports/run.py --list
@@ -194,6 +199,23 @@ return the same answer. It reaches the competitors through cinch-bindings' route
 - e2. `pypi`: a `foreign import` whose symbol is `py:` and the dotted name, CPython embedded;
   no shim.
 
+What the routes need in the tree:
+
+- e3. cinch-bindings' `project/` (the driver's route sources), laid at the tree's root by
+  naming it as a source in port.json: `"sources": {"cinch-bindings": {"ship": ["project"]}}`.
+- e4. A crates manifest, `routes/crates/Cargo.toml`, configuration only: a `staticlib` whose
+  `path` is `../../project/route/bridge.rs`; dependencies `cinch-route` (path
+  `../../project/route`, `features = ["python"]` when you call PyPI) and `cinch-route-macros`
+  (path `../../project/route/macros`), each crate you call by exact version (`"=0.14.6"`), and
+  your `competitors/` crate by path if it holds helpers; an empty `[workspace]` so it stands
+  alone; and `[profile.release] panic = "abort"`, since a panic must never unwind into Cinch.
+  cinch-bindings' own `routes/crates/Cargo.toml` is the reference; copy it and name it as the
+  source. Commit its `Cargo.lock`; a fetch step runs `cargo fetch --locked` on it.
+- e5. The build: `"$CINCH_PROJECT" --stage "$CINCH_STAGE3" --root . --out "$PORT_CACHE/programs"
+  --opt 2 --route imports --crates routes/crates compare.cinch`.
+- e6. A foreign import passed as a value is refused ("foreign call must supply every checked ABI
+  argument"): wrap it in a lambda, `\x -> imported x` (friction item 24).
+
 Call each competitor the way its own users do: its public API, its default options, its
 documented fast path. Where a route cannot express a call yet (a callback, an output buffer,
 an iterator-bound generic), **report the gap rather than shim it**: write it up for the Patch
@@ -207,6 +229,12 @@ rounds and drop the first as warm-up: with 20 measured, the median's 95% interva
 than the range. Say for each case whether each implementation reads its input verified (checked
 first, or proved in bounds, as Cinch's readers are) or trusted (read as known good); where they
 differ the comparison is not like for like, and the report says so.
+
+Python competitors come as wheels: a fetch step downloads them (`pip download --only-binary=:all:
+--no-deps -d "$PORT_SRC/wheels" NAME==VERSION`), a build step makes a venv in `$PORT_CACHE` from
+them with `--no-index`. A package the machine itself must hold (an apt package, a C library) is
+the runner's machine's business: ask whoever keeps your runner, and say in the README which one
+it is.
 
 Done: `compare` runs every case on all three, and the answers agree.
 
@@ -222,6 +250,19 @@ commit it was copied at. The context carries the machine (`$PORT_MACHINE`), the 
 pins (from upstream.json), each competitor's version (from Cargo.lock and the installed
 distribution) and the compiler, identified by its upstream revision, each patch's hash and the
 hash of the tree's diff, never by where it sits on a machine.
+
+Shape of `bench/compare.py`: it takes the compare program's path and `--record PATH`, runs the
+program, parses its lines, and calls
+`record.context(port, machine, exe, record.compiler(...), build, implementations, warmup, clock,
+notes=..., port_commit=..., upstreams=record.upstreams("upstream.json"))` then
+`record.write(path, ctx, samples, rounds, inputs)`, with the machine, commit and compiler from
+the environment the driver and runner set (`$PORT_MACHINE`, `$PORT_COMMIT`, `$CINCH_STAGE3_TREE`,
+`$CINCH_PATCHES`). `implementations` names one entry per library: `{"role": "cinch"|"rust"|"python",
+"package", "version", "via"}`, its version read with `record.crate_version(Cargo.lock, crate)`
+or `record.dist_version(dist)`. When cases call different libraries (a codec port: a crate
+per codec), each library is its own implementation and appears only in its cases; a case holds
+at most one implementation per role, plus any `variant` (a shim beside a route), which
+comparisons leave out. cinch-flatbuffers' `bench/compare.py` is the shortest example.
 
 The driver brings the record back into `bench/results/`, named by its date and machine. It is a
 product: commit it. The report and the README's speed section (between `<!-- portbench:begin
@@ -309,6 +350,56 @@ Done: the report runs, with no `!` lines.
 - g4. friction items are filed with numbers, and the README cites them;
 - g5. README, NOTICE and LICENSE are as m9 says.
 
+## Working with Cinch
+
+Things a port meets early, each found the hard way once:
+
+- n1. **Reading the standard library's source.** It lives in the Stage 3 tree on the runner's
+  machine, readable inside the sandbox: `run.py --sh 'ls "$CINCH_STAGE3_TREE/packages/stdlib"'`,
+  then `cat` the module. Read it there rather than guessing a function's argument order.
+- n2. **Reading a file into Bytes**: `portlib/file`'s `slurp` ("portlib").
+- n3. **Parsing a number from a string**: the standard library exports none (String to Nat or
+  I64), and its Nat to U32 and I64 conversions are private to their modules. Pass numbers as
+  literals of each type, or parse digits by hand; a portlib module for it is Next.
+- n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
+  fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
+
+## portlib
+
+Cinch modules every port needs, so none is copied port to port. A port ships them by naming
+the kit as a source, `"sources": {"cinch-ports": {"ship": ["portlib"]}}`, and imports
+`portlib/NAME`. Each module says where it came from; `python3 run.py lib-check` in this
+repository checks them on both compilers through your runner.
+
+| Module | What it gives |
+| --- | --- |
+| `portlib/file` | `slurp: String -> [IO] Option Bytes`, a file read whole |
+
+## Lanes
+
+Two checkouts of one port must never share a tree, an executable or a record on the runner's
+machine: one run would overwrite the other's between build and use, and a record could name a
+commit it did not build. So the driver gives every checkout a **lane**, `-BRANCH-HASH` (its
+branch, made safe for a path, and six hex digits of the checkout's absolute path), and every
+place but `PORT_SRC` carries it. The commit is read from the same checkout just before its tree
+is packed, and reaches the step as `$PORT_COMMIT`; the record comes back from that lane's
+`PORT_OUT` only. Fetched sources are keyed by their pins and shared.
+
+## Moving a port onto the kit
+
+A port with an `infra/run.py` of its own (copied from another port) moves in one branch:
+
+- k1. Write `port.json`: `ship` is the old allowlist, plus `port.json` and `steps`; a source
+  for each repository the old script linked or copied in (cinch-bindings' `project/`, another
+  port's modules).
+- k2. Turn each mode of the old script into a step script in `steps/`, replacing every path the
+  old conf named on the machine with the place it was (`$PORT_TREE`, `$PORT_CACHE`,
+  `$CINCH_PROJECT`, ...). What came back by hand (a record, a report) becomes `bring_back`.
+- k3. Delete `infra/`: its machine names, addresses and sandbox properties are the runner's.
+- k4. Run every step through your runner, then compare: the same suite counts, the same
+  conformance result, a compare whose answers agree. Say the counts in the commit.
+- k5. Update the README's "Working here" and "Layout".
+
 ## port.json
 
 One object, strictly parsed (no duplicate keys):
@@ -319,7 +410,7 @@ One object, strictly parsed (no duplicate keys):
 | `ship` | the port's paths that go to the runner's machine, directories whole; build output, caches, `.git`, `scratch/` and editor litter never ship |
 | `sources` | optional: other repositories laid over the tree's root, each `{"ship": [paths]}` or `{"ship_file": "ship.json"}` (that repository's own list); found beside the port, or where `--source NAME=PATH` says. A path two repositories ship is refused. Each source's commit reaches the step as `$PORT_SOURCES` |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
-| `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record" or "file"}`; a record is named by its date and machine in the directory `to`) |
+| `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record" or "file"}`; a record is named by its date and machine in the directory `to`) |
 
 ## upstream.json
 
@@ -339,6 +430,15 @@ One object, `upstreams`, an entry per upstream repository:
 | `copies` | our file to the upstream file it is copied from unchanged |
 | `reads` | upstream paths read in place (a suite, test data), each with what reads it |
 
+An upstream that is a file rather than a repository (a corpus's zip) is an **archive**: `url`
+(https), `sha256` (the full hash, its identity), `licence`, `licence_file` (null where none is
+stated, and `note` says so), `roles` (`test-data`, `bench-data` or `conformance-suite`), `note`
+and `reads`. No `repo`, `commit` or `tag`. watch lists it as pinned and does not watch it; a new
+version is found by hand, and its fetch step checks the hash.
+
+Roles in full: `ported-from`, `format-spec`, `reference`, `conformance-suite`, `test-data`, and
+`bench-data` (we time on its files).
+
 Fetch steps read their pins from this file rather than writing them again elsewhere, and each
 bench record copies `repo`, `tag`, `commit` and `roles`.
 
@@ -348,7 +448,9 @@ A runner decides where and how a port's steps run. It is a Python file defining 
 object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
 `CINCH_PORTS_RUNNER`. Its contract, in full, is that module's docstring; in short:
 
-- h1. **targets**: the machines it can use, by name, and `any` for the first free one;
+- h1. **targets**: the machines it can use, by name, and `any` for the first free one, each with
+  the roles you give it: `build` (proving, tests, conformance) or `timing` (steps marked
+  `timing`), or both;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment;
@@ -358,7 +460,13 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   and writes only `PORT_SRC`, `PORT_TREE` and its package caches; `build` has no
   network at all and writes only `PORT_TREE`, `PORT_OUT`, `PORT_CACHE` and the compilers'
   caches;
-- h5. **take**: a file's bytes from the machine, then remove it.
+- h5. **take**: a file's bytes from the machine, then remove it;
+- h6. **timing windows**, where it keeps them: `run.py --window open --target NAME` waits for
+  that machine's running builds to finish and holds new ones; a timing step runs only inside a
+  window; `--window close` frees the builds. Whoever owns the machine's quiet time opens and
+  closes it. Builds already queued for a slot when the window opens may still start.
+
+Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
 
 `portkit/systemd_ssh.py` is one runner, for Linux machines you reach over ssh: each step a
 transient systemd unit as a user of its own, the sandboxes as systemd properties

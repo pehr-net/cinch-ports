@@ -1,0 +1,7 @@
+{
+ "port": "cinch-ports",
+ "ship": ["port.json", "portlib", "steps"],
+ "steps": {
+  "lib-check": {"help": "portlib's modules checked on the seed and on Stage 3", "sandbox": "build", "script": "steps/lib-check.sh"}
+ }
+}

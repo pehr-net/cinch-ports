@@ -50,7 +50,10 @@ SSH_LOST = 255  # the status a runner returns when it could not reach its machin
 
 
 class Runner:
-    """The interface. Methods take `target`, one of `targets()` or `any`, resolved by `pick`."""
+    """The interface. Methods take `target`, one of `targets()` or `any`, resolved by `pick`,
+    and `lane`, the suffix the driver derives from the port's checkout (README, "Lanes"): every
+    place but PORT_SRC carries it, so two checkouts of one port never share a tree, an
+    executable or an output."""
 
     default = None
 
@@ -58,26 +61,35 @@ class Runner:
         """The names of the machines this runner can send a step to, such as ['vm1', 'vm2']."""
         raise NotImplementedError
 
-    def pick(self, target):
-        """`target` itself, or for `any` the first machine that answers and is free."""
+    def pick(self, target, timing=False):
+        """`target` itself (None: the runner's default), or for `any` the first machine that
+        answers and is free; with `timing`, only among the machines the user gave that role, and
+        refusing one without it. Which machine builds and which times is the user's setting."""
         raise NotImplementedError
 
     def machine(self, target):
         """The machine's name, as records carry it (`context.machine`)."""
         raise NotImplementedError
 
-    def places(self, target, port):
+    def places(self, target, port, lane=''):
         """{place: absolute path on the machine} for every name in PLACES, for port `port`."""
         raise NotImplementedError
 
-    def ship(self, target, port, tar_gz):
+    def ship(self, target, port, lane, tar_gz):
         """Replace PORT_TREE with the gzipped tar's contents. Returns a status, 0 for done."""
         raise NotImplementedError
 
-    def run(self, target, port, sandbox, script, env, capture=False):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False):
         """Run `script` (bash) in `sandbox` ('fetch' or 'build') with PORT_TREE as its working
         directory and the places and `env` set, its output streamed, or with `capture` returned.
-        Returns (status, stdout or None)."""
+        Returns (status, stdout or None). A `timing` step runs only where the user allows timing,
+        and where the runner keeps timing windows, only inside one; other builds there wait while
+        a window is open. Interrupted, the runner stops what it started."""
+        raise NotImplementedError
+
+    def window(self, target, action):
+        """Open, close or report ('status') the target's timing window; a status. Optional: a
+        runner that keeps no windows exits saying so."""
         raise NotImplementedError
 
     def take(self, target, path):

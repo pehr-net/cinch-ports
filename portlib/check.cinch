@@ -1,0 +1,21 @@
+-- | portlib's check: each module used once, its outcome printed. Exit 0 when every check
+-- passed, 1 otherwise. Run through the kit itself: `python3 run.py lib-check` in cinch-ports.
+
+import data/core
+import data/option
+import data/string
+import portlib/file
+
+say: String -> [IO] Unit
+say s = ioWrite (string-to-bytes (string-concat s "\n"))
+
+main: [IO] Int
+main = do
+  got <- slurp "portlib/file.cinch"
+  case got of
+    None -> do
+      say "portlib/file: FAILED, slurp read nothing"
+      1
+    Some _ -> do
+      say "portlib/file: passed"
+      0

@@ -63,17 +63,42 @@ from portkit.strictjson import load as strict_load
 # The runner keys its places by a port's name; watch's own are keyed by this one, so its clones
 # are its PORT_SRC and it touches no port's directories.
 NAME = 'watch'
-ROLES = ('ported-from', 'format-spec', 'reference', 'conformance-suite', 'test-data')
+ROLES = ('ported-from', 'format-spec', 'reference', 'conformance-suite', 'test-data', 'bench-data')
 KEYS = {'repo', 'tag', 'commit', 'licence', 'licence_file', 'roles', 'stable', 'branch', 'note', 'modules', 'copies',
         'reads'}
+# An upstream that is a file, not a repository (a corpus's zip): pinned by its SHA-256, read in
+# place, never watched; a new version is found by hand.
+ARCHIVE_KEYS = {'url', 'sha256', 'licence', 'licence_file', 'roles', 'note', 'reads'}
+HEX64 = re.compile(r'[0-9a-f]{64}')
 HEX40 = re.compile(r'[0-9a-f]{40}')
 SHORT = 9
+
+
+def is_archive(u):
+    return 'url' in u
+
+
+def archive_faults(u):
+    """What is wrong with an archive's entry: a file pinned by its SHA-256."""
+    faults = [f'unknown key {k!r} (an archive holds {sorted(ARCHIVE_KEYS)})' for k in sorted(set(u) - ARCHIVE_KEYS)]
+    faults += [f'missing {k!r}' for k in ('url', 'sha256', 'licence', 'licence_file', 'roles') if k not in u]
+    if not str(u.get('url', '')).startswith('https://'):
+        faults.append('url must be https')
+    if not HEX64.fullmatch(str(u.get('sha256', ''))):
+        faults.append('sha256 must be the full 64-character hash')
+    roles = u.get('roles', [])
+    if not isinstance(roles, list) or not roles or any(r not in ('test-data', 'bench-data', 'conformance-suite')
+                                                       for r in roles):
+        faults.append('an archive is read, not followed: roles from test-data, bench-data, conformance-suite')
+    return faults
 
 
 def entry_faults(u):
     """What is wrong with one upstream's entry, as sentences; none when it is sound."""
     if not isinstance(u, dict):
         return ['not an object']
+    if is_archive(u):
+        return archive_faults(u)
     faults = [f'unknown key {k!r}' for k in sorted(set(u) - KEYS)]
     faults += [f'missing {k!r}' for k in ('repo', 'commit', 'licence', 'licence_file', 'roles') if k not in u]
     if not HEX40.fullmatch(str(u.get('commit', ''))):
@@ -123,6 +148,8 @@ def check_port(port, ups):
     commit in the file, or in its directory's README.md for a file that cannot carry a header."""
     bad = []
     for name, u in ups.items():
+        if is_archive(u):
+            continue
         short = u['commit'][:SHORT]
         for ours in [*u.get('modules', {}), *u.get('copies', {})]:
             f = port / ours
@@ -168,6 +195,8 @@ def fetch_script(watch, ups):
     """Fetch every upstream into its bare clone, then print what selecting a target needs."""
     lines = ['set -e', mark(watch)]
     for name, u in ups.items():
+        if is_archive(u):
+            continue
         d, r = clone_dir(watch, u['repo']), shlex.quote(u['repo'])
         lines += [
             f'[ -d {d} ] || {{ mkdir -p {d} && {GIT} init -q --bare {d}; }}',
@@ -191,7 +220,7 @@ def query_script(queries):
 
 def run(r, target, script):
     """`script`'s output, run in the runner's fetch sandbox."""
-    code, out = r.run(target, NAME, 'fetch', script, {}, capture=True)
+    code, out = r.run(target, NAME, '', 'fetch', script, {}, capture=True)
     if code:
         sys.exit(f'{r.machine(target)}: watch failed ({code})\n{out or ""}')
     return out
@@ -323,7 +352,7 @@ def main():
     if args.prune:
         r = runners.load(args.runner)
         target = r.pick(args.target)
-        code, _ = r.run(target, NAME, 'fetch', prune_script(watch_dir(r, target)), {})
+        code, _ = r.run(target, NAME, '', 'fetch', prune_script(watch_dir(r, target)), {})
         sys.exit(code)
     if args.port is None:
         ap.error('a port is required, except with --prune')
@@ -334,16 +363,18 @@ def main():
         print('\n'.join(bad) or f'{port.name}: upstream.json and every mapped file agree')
         sys.exit(1 if bad else 0)
 
+    archives = {n: u for n, u in ups.items() if is_archive(u)}
+    ups = {n: u for n, u in ups.items() if not is_archive(u)}
     r = runners.load(args.runner)
     target = r.pick(args.target)
     watch = watch_dir(r, target)
-    heads, tags = fetch_all(r, target, watch, ups)
+    heads, tags = fetch_all(r, target, watch, ups) if ups else ({}, {})
     plan, queries = {}, []
     for name, u in ups.items():
         rev, label, notes = target_of(name, u, heads[name], tags.get(name, {}), args.to)
         plan[name] = (label, notes)
         queries += queries_for(watch, name, u, rev, heads[name][1], past=not args.to and 'stable' in u)
-    got = blocks(run(r, target, query_script(queries)))
+    got = blocks(run(r, target, query_script(queries))) if queries else {}
 
     print(f'# {port.name}: upstream changes since the pins in upstream.json')
     for line in bad:
@@ -354,6 +385,9 @@ def main():
         def ans(key, name=name):
             return [x for x in got.get(f'{name}\t{key}', []) if not x.startswith('!! ')]
         report(name, u, heads[name][0], *plan[name], ans)
+    for name, u in archives.items():
+        print(f"\n## {name} ({', '.join(u['roles'])}): {u['url']}")
+        print(f"archive pinned by SHA-256 {u['sha256'][:16]}...; not watched: a new version is found by hand")
 
 
 if __name__ == '__main__':

@@ -22,11 +22,22 @@ clang, python3). The sandboxes are the module README's two, as systemd propertie
   holds one of the machine's build slots while it runs, when `slots_file` is given (a file
   holding how many builds may run at once), so a wait for one is normal.
 
-Where things live, under `home`: work/PORT-tree and work/PORT-out (working state, replaced
-each run), target/PORT (the port's cache) and src/PORT (its fetched sources).
-`lane`, a suffix such as `-NAME`, keeps two checkouts sharing a machine apart: trees, outputs
-and caches carry it; fetched sources, keyed by their pins, do not.
+Where things live, under `home`: work/PORT-tree-LANE and work/PORT-out-LANE (working state,
+replaced each run), target/PORT-LANE (the port's cache) and src/PORT (its fetched sources, keyed
+by their pins, shared by every checkout). The lane, which the driver derives from the port's
+checkout (README, "Lanes"), keeps two checkouts sharing a machine apart.
+
+Roles: each machine does builds, timing, or both (`roles`). A step port.json marks `timing`
+goes only to a machine with the timing role, and with `window_file` given, only while a timing
+window is open there (`run.py --window open`); while one is open, every other build step for
+that machine waits before it starts, and opening one waits for the builds already running to
+finish. So the machine is quiet for the timing and for nothing else, and which machine does what
+is the user's configuration, never the kit's.
+
+Each step's unit is named `cinch-ports-PORT-LANE-PID`, so one whose driver was killed is found
+with `systemctl list-units 'cinch-ports-*'`; the driver stops its own unit when interrupted.
 """
+import os
 import shlex
 import subprocess
 import sys
@@ -44,15 +55,18 @@ COMMON = (
 
 class SystemdSsh(Runner):
     """`machines`: {target: {'machine': its name in records, 'ssh': ssh's arguments up to and
-    including the destination, 'resolvers': addresses a fetch may reach}}. `cinch`: the Cinch
+    including the destination, 'resolvers': addresses a fetch may reach, 'roles': a list from
+    'build' and 'timing', default ['build']}}. `default`: the target a build goes to when none
+    is named; a timing step goes to the first machine with the timing role. `cinch`: the Cinch
     places (runner.PLACES from CINCH on) as paths on every machine. `env`: environment every
-    step gets (a toolchain's homes, the compilers' caches, PATH)."""
+    step gets (a toolchain's homes, the compilers' caches, PATH). `window_file`: where a timing
+    window is marked on a machine, a path the ssh login and `user` can both write."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
-                 lane='', fetch_writable=(), build_writable=()):
+                 window_file=None, fetch_writable=(), build_writable=()):
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
-        self.unit_slice, self.slots_file, self.lane = unit_slice, slots_file, lane
+        self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir = f'{home}/target'
         self.slot = None
@@ -69,19 +83,29 @@ class SystemdSsh(Runner):
     def targets(self):
         return list(self.machines)
 
+    def roles(self, target):
+        return self.machines[target].get('roles', ['build'])
+
     def ssh(self, target, line, **kw):
         """Run `line` on the target's machine; ssh's own status 255 when it cannot be reached."""
         return subprocess.run(['ssh', '-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes',
                                *self.machines[target]['ssh'], line], check=False, **kw)
 
-    def pick(self, target):
-        target = target or self.default
+    def pick(self, target, timing=False):
+        role = 'timing' if timing else 'build'
+        able = [t for t in self.machines if role in self.roles(t)]
+        if not able:
+            sys.exit(f'no machine has the {role} role')
+        if target is None:
+            target = self.default if self.default in able else able[0]
         if target != 'any':
             if target not in self.machines:
                 sys.exit(f'target {target}: not one of {", ".join(self.machines)} or any')
+            if target not in able:
+                sys.exit(f'target {target} does not have the {role} role (its roles: {", ".join(self.roles(target))})')
             return target
         answering = []
-        for t in self.machines:
+        for t in able:
             probe = f'sudo -u {self.user} bash -c {shlex.quote(self.slot)}' if self.slot else 'true'
             got = self.ssh(t, probe, capture_output=True)
             if got.returncode == 0:
@@ -90,27 +114,27 @@ class SystemdSsh(Runner):
             if got.returncode != SSH_LOST:
                 answering.append(t)
         if not answering:
-            sys.exit(f'no machine answers: {", ".join(self.machines)}')
+            sys.exit(f'no machine answers: {", ".join(able)}')
         print(f'target {answering[0]}: every machine busy, waiting for a slot', file=sys.stderr)
         return answering[0]
 
     def machine(self, target):
         return self.machines[target]['machine']
 
-    def places(self, target, port):
-        h, lane = self.home, self.lane
+    def places(self, target, port, lane=''):
+        h = self.home
         return {'PORT_TREE': f'{h}/work/{port}-tree{lane}', 'PORT_OUT': f'{h}/work/{port}-out{lane}',
                 'PORT_CACHE': f'{self.target_dir}/{port}{lane}', 'PORT_SRC': f'{h}/src/{port}', **self.cinch}
 
-    def ship(self, target, port, tar_gz):
-        tree = self.places(target, port)['PORT_TREE']
+    def ship(self, target, port, lane, tar_gz):
+        tree = self.places(target, port, lane)['PORT_TREE']
         u = self.user
         put = (f'sudo rm -rf {tree} && sudo install -d -o {u} -g {u} {tree} && '
                f'sudo -u {u} tar -xz --no-same-owner -C {tree}')
         return self.ssh(target, put, input=tar_gz).returncode
 
-    def properties(self, target, port, sandbox):
-        p = self.places(target, port)
+    def properties(self, target, port, lane, sandbox):
+        p = self.places(target, port, lane)
         props = [*COMMON, *([f'Slice={self.unit_slice}'] if self.unit_slice else [])]
         if sandbox == 'fetch':
             rw = [p['PORT_SRC'], p['PORT_TREE'], *self.fetch_writable]
@@ -119,20 +143,53 @@ class SystemdSsh(Runner):
         rw = [p['PORT_TREE'], p['PORT_OUT'], p['PORT_CACHE'], *self.build_writable]
         return [*props, 'ReadWritePaths=' + ' '.join(rw), 'PrivateNetwork=yes']
 
-    def run(self, target, port, sandbox, script, env, capture=False):
-        p = self.places(target, port)
+    def unit_name(self, port, lane):
+        return f'cinch-ports-{port}{lane}-{os.getpid()}'
+
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False):
+        p = self.places(target, port, lane)
         u = self.user
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
         prep = f'sudo install -d -o {u} -g {u} {dirs} && '
+        if self.window_file and sandbox == 'build':
+            w = shlex.quote(self.window_file)
+            if timing:
+                prep += f'{{ [ -e {w} ] || {{ echo "no timing window is open on this machine (run.py --window open)" >&2; exit 75; }}; }} && '
+            else:
+                prep += (f'{{ [ ! -e {w} ] || echo "a timing window is open: this build waits for it to close" >&2; '
+                         f'while [ -e {w} ]; do sleep 20; done; }} && ')
         full = {**self.env, **p, **env}
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
-                 f'--working-directory={p["PORT_TREE"]}']
+                 f'--unit={self.unit_name(port, lane)}', f'--working-directory={p["PORT_TREE"]}']
         words += [f'--setenv={k}={v}' for k, v in full.items()]
-        words += [f'--property={x}' for x in self.properties(target, port, sandbox)]
+        words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox)]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
         line = prep + shlex.join([*words, *lock, 'bash', '-c', script])
-        got = self.ssh(target, line, capture_output=capture, text=capture)
+        try:
+            got = self.ssh(target, line, capture_output=capture, text=capture)
+        except KeyboardInterrupt:
+            self.ssh(target, f'sudo systemctl stop {self.unit_name(port, lane)}.service', capture_output=True)
+            raise
         return got.returncode, (got.stdout if capture else None)
+
+    def window(self, target, action):
+        """Open, close or report the machine's timing window. Opening waits until every build
+        slot is free, so the builds already running finish and no new one starts."""
+        if not self.window_file:
+            sys.exit('this runner has no window_file: timing windows are not configured')
+        w, u = shlex.quote(self.window_file), self.user
+        if action == 'open':
+            drain = ''
+            if self.slots_file:
+                t = self.target_dir
+                drain = (f' && n=$(cat {self.slots_file} 2>/dev/null || echo 1); for s in $(seq 0 $((n - 1))); do '
+                         f'f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; sudo -u {u} flock "$f" true; done')
+            line = f'sudo -u {u} touch {w}{drain} && echo "timing window open"'
+        elif action == 'close':
+            line = f'sudo rm -f {w} && echo "timing window closed"'
+        else:
+            line = f'if [ -e {w} ]; then echo "timing window open since $(stat -c %y {w})"; else echo "no timing window"; fi'
+        return self.ssh(target, line).returncode
 
     def take(self, target, path):
         got = self.ssh(target, f'sudo -u {self.user} cat {shlex.quote(path)} && sudo rm -f {shlex.quote(path)}',

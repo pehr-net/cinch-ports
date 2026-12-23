@@ -3,6 +3,7 @@ its steps (README, "port.json").
 
 The port's own code and configuration stay in the port: port.json names its step scripts,
 which are files of the port, and nothing here writes any of them."""
+import hashlib
 import io
 import re
 import subprocess
@@ -15,7 +16,7 @@ from portkit import strictjson
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file')
 TOP = {'port', 'ship', 'sources', 'results', 'steps'}
-STEP = {'help', 'sandbox', 'script', 'args', 'bring_back'}
+STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
 NAME = re.compile(r'[a-z][a-z0-9-]*')
@@ -78,6 +79,8 @@ class Port:
                 out.append(f'{where}: sandbox must be one of {SANDBOXES}')
             if not isinstance(s.get('args', []), list) or not all(isinstance(a, str) for a in s.get('args', [])):
                 out.append(f'{where}: args must be a list of strings')
+            if not isinstance(s.get('timing', False), bool):
+                out.append(f'{where}: timing must be true or false')
             script = PurePosixPath(str(s.get('script', '')))
             if not any(script == p or p in script.parents for p in shipped):
                 out.append(f'{where}: its script {script} is not under anything ship names')
@@ -130,6 +133,15 @@ class Port:
             for key, path in sorted(self.overlay().items()):
                 tar.add(path, str(key))
         return out.getvalue()
+
+    def lane(self):
+        """This checkout's lane on the runner's machines: `-BRANCH-HASH`, the branch (or
+        `detached`) made safe for a path, and six hex digits of the checkout's absolute path, so
+        two checkouts never share one, even on the same branch name."""
+        branch = subprocess.run(['git', '-C', str(self.root), 'branch', '--show-current'], capture_output=True,
+                                text=True, check=False).stdout.strip() or 'detached'
+        slug = re.sub(r'[^a-z0-9]+', '-', branch.lower()).strip('-')[:24] or 'branch'
+        return f'-{slug}-{hashlib.sha1(str(self.root).encode()).hexdigest()[:6]}'
 
     def commit(self):
         """The port's short commit, `-dirty` when its tree differs from it (results aside)."""
