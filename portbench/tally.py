@@ -1,0 +1,357 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = [
+#   "matplotlib==3.11.2",  # Matplotlib licence (PSF-based, BSD-compatible): the chart, as SVG
+#   "scipy==1.18.1",       # BSD-3-Clause: intervals, the paired test, geometric means
+#   "numpy==2.5.5",        # BSD-3-Clause
+#   "jsonschema==4.26.0",  # MIT: checks each record against record.schema.json
+# ]
+# ///
+"""The tally of every Cinch Port: how far each has got, and Cinch's time against the Rust crate
+and the Python package.
+
+    uv run portbench/tally.py --local LOCAL.json .                    # the kit's results.md
+    uv run portbench/tally.py --local LOCAL.json --public OUT_DIR     # the public tally
+
+Reads the registry, ports.json beside this directory (identity and status, README "The
+registry"), and LOCAL.json, the tally user's own `{name: {"checkout", "ref"}}` saying where each
+port is checked out. Everything else is read from each port's files COMMITTED at its ref,
+through `git show`, never from a working tree:
+
+- the newest record of the port's compare bench (its other benches stay in its own report)
+  under bench/results/ holding the entry's cases (a part's: the cases whose names start with its
+  `cases` prefix), from which come, per case, Cinch's time over the Rust
+  crate's and over the Python package's, paired by round with a 95% interval (analysis.py), and
+  their geometric mean per entry; overall, the geometric mean of the entries' means, so an
+  entry with many cases counts once;
+- conformance/result.json (a part's: conformance/PART/result.json), `{suite, passed, total,
+  date}`, written by the port's conformance step;
+- upstream-ledger.json, checked against upstream.json by `portkit.ledger.faults`, and its
+  figures from `portkit.ledger.figures`: entries pending, the untriaged among them and the age
+  of the oldest (a part's: the entries naming its files, or none). A faulty ledger gives no
+  figures, and its faults are listed under Sources.
+
+Writes OUT_DIR/results.md and OUT_DIR/results.svg. The kit's own tally, beside the registry,
+has every entry with its status and conformance. `--public` writes only the speed figures of
+the entries that have a record, and names nothing private: no registry, no checkout.
+"""
+
+import argparse
+import json
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import analysis as an
+import render
+from scipy import stats
+
+HERE = Path(__file__).resolve().parent
+KIT = HERE.parent
+sys.path.insert(0, str(KIT))
+from portkit import ledger, registry, strictjson  # noqa: E402 - after the kit is on the path
+
+SOURCE = "portbench tally.py"
+ROLES = ("rust", "python")
+CONFORMANCE_KEYS = {"suite", "passed", "total", "date"}
+NONE = "-"  # a cell with nothing to show, such as a port without a ledger
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True, check=True).stdout
+
+
+@dataclass
+class Entry:
+    """One registry entry as the tally found it at its ref."""
+
+    port: dict
+    ref: str
+    repo: Path | None = None
+    commit: str = ""                 # the commit that last wrote the record
+    record: str = ""                 # its name under bench/results/
+    summary: an.Summary | None = None
+    cases: list = field(default_factory=list)
+    conformance: dict | None = None
+    upstream: dict | None = None     # portkit.ledger.figures: pending, untriaged, oldest_pending_days
+    problems: list = field(default_factory=list)
+
+    @property
+    def name(self):
+        return self.port["name"]
+
+
+def mine(port, case_name):
+    """Whether a case belongs to the entry: every case for a whole repository, a part's prefix
+    for a part."""
+    return port["cases"] is None or case_name.startswith(port["cases"])
+
+
+def find_record(entry):
+    """The newest committed record of the compare bench holding any of the entry's cases."""
+    repo, ref = entry.repo, entry.ref
+    names = [n for n in git(repo, "ls-tree", "--name-only", ref, "bench/results/").split() if n.endswith(".json")]
+    best = None
+    for name in names:
+        s = an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}"))
+        if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
+            continue
+        cases = [c for c in s.cases if mine(entry.port, c.name)]
+        if cases and (best is None or s.context["date"] > best[1].context["date"]):
+            best = (name, s, cases)
+    if best:
+        name, entry.summary, entry.cases = best
+        entry.record = Path(name).name
+        entry.commit = git(repo, "log", "-1", "--format=%h", "--abbrev=9", ref, "--", name).strip()
+
+
+def find_conformance(entry):
+    path = "conformance/" + (f"{entry.port['part']}/" if entry.port["part"] else "") + "result.json"
+    try:
+        text = git(entry.repo, "show", f"{entry.ref}:{path}")
+    except subprocess.CalledProcessError:
+        return
+    doc = json.loads(text)
+    if not isinstance(doc, dict) or set(doc) != CONFORMANCE_KEYS:
+        entry.problems.append(f"{path} is not {{suite, passed, total, date}}")
+        return
+    entry.conformance = doc
+
+
+def find_upstream(entry):
+    def show(path):
+        try:
+            return git(entry.repo, "show", f"{entry.ref}:{path}")
+        except subprocess.CalledProcessError:
+            return None
+    text = show(ledger.NAME)
+    if text is None:
+        return
+    try:
+        doc = strictjson.loads(text, ledger.NAME)
+        ups = strictjson.loads(show("upstream.json") or '{"upstreams": {}}', "upstream.json").get("upstreams", {})
+    except ValueError as e:
+        entry.problems.append(str(e))
+        return
+    if bad := ledger.faults(doc, ups):
+        entry.problems.append(f"{ledger.NAME} is not sound, so no upstream figures: " + "; ".join(bad))
+        return
+    entry.upstream = ledger.figures(doc, prefix=entry.port["cases"])
+
+
+def read(port, local, refs):
+    where = local.get(port["name"], {})
+    entry = Entry(port, refs.get(port["name"], where.get("ref", "main")))
+    if not where.get("checkout"):
+        return entry
+    repo = Path(where["checkout"]).expanduser()
+    try:
+        git(repo, "rev-parse", "--verify", f"{entry.ref}^{{commit}}")
+    except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
+        return entry
+    entry.repo = repo
+    find_record(entry)
+    find_conformance(entry)
+    find_upstream(entry)
+    return entry
+
+
+def headline(summary, case, role):
+    """The implementation of `role` this case compares against: the one without a variant
+    among those the case ran (a codec port calls a crate per codec)."""
+    impls = summary.implementations
+    return next((n for n in case.samples if impls[n]["role"] == role and not impls[n].get("variant")), None)
+
+
+def short_compiler(ctx, brief=False):
+    """The compiler as upstream's revision and our patches: their numbers, or with `brief` their count."""
+    c = ctx["compiler"]
+    n = len(c["patches"])
+    if not n:
+        return f"`{(c.get('upstream_rev') or '?')[:9]}`"
+    return f"`{(c.get('upstream_rev') or '?')[:9]}` + " + (f"{n} patches" if brief else render.patch_numbers(c["patches"]))
+
+
+def rounds_ratio(case, cinch, other):
+    """Cinch's time over `other`'s in each round both ran, for the chart."""
+    a, b = case.samples.get(cinch, {}), case.samples.get(other, {})
+    return [a[k] / b[k] for k in sorted(set(a) & set(b))]
+
+
+def gmean(values):
+    return float(stats.gmean(values)) if values else None
+
+
+def g(x):
+    return an.fmt_ratio(x) if x else ""
+
+
+@dataclass
+class Speed:
+    """The speed figures of the entries with a record."""
+
+    case_rows: list = field(default_factory=list)
+    chart_rows: list = field(default_factory=list)
+    comparisons: list = field(default_factory=list)
+    means: dict = field(default_factory=dict)    # entry name -> {role: geometric mean}
+    notes: dict = field(default_factory=dict)    # entry name -> [not like for like]
+
+
+def speed(entries):
+    out = Speed()
+    for e in entries:
+        s, ctx = e.summary, e.summary.context
+        ratios = {role: [] for role in ROLES}
+        notes = set()
+        for case in e.cases:
+            heads = {role: headline(s, case, role) for role in ROLES}
+            comps = {role: case.comparisons.get(heads[role]) if heads[role] else None for role in ROLES}
+            for role, c in comps.items():
+                if c:
+                    ratios[role].append(c.ratio.median)
+            trusting = [heads[r] for r in ROLES if heads[r] and render.input_note(s, case, heads[r])]
+            if trusting:
+                notes.add(f"{case.name}: Cinch reads {case.inputs[s.cinch()]} input, "
+                          f"{' and '.join(trusting)} {case.inputs[trusting[0]]}")
+            out.case_rows.append(
+                f"| {e.name} | {case.name} | {ctx['machine']}, {ctx['num_cpus']} cores | {short_compiler(ctx, brief=True)} | "
+                f"{an.fmt(case.times[s.cinch()].median)} | {render.ratio_cell(comps['rust'])} | {render.ratio_cell(comps['python'])} |")
+            out.comparisons += [comps[r] for r in ROLES]
+            points = [(c.ratio.median, c.ratio.low, c.ratio.high, an.ROLE_COLOUR[role], False,
+                       f"Cinch / {an.ROLE_LABEL[role]}", rounds_ratio(case, s.cinch(), heads[role]))
+                      for role in ROLES if (c := comps[role])]
+            out.chart_rows.append((f"{e.name}: {case.name}", points))
+        out.means[e.name] = {role: gmean(v) for role, v in ratios.items()}
+        out.notes[e.name] = sorted(notes)
+    return out
+
+
+def chart(sp, timed, path, edit):
+    an.setup()
+    fig, ax = an.plt.subplots(figsize=(7.5, 0.6 + 0.45 * len(sp.chart_rows)))
+    an.dot_rows(ax, sp.chart_rows, ref_line=1)
+    ax.set_xlabel("Cinch's time over the competitor's: each round a faint dot, the median a large one with its "
+                  "95% interval (log scale; below 1, Cinch is faster)")
+    unreviewed = any(render.preliminary(e.summary.context) for e in timed)
+    ax.set_title((f"{render.SHORT_LABEL}\n" if unreviewed else "") + "Cinch Ports: each port's newest run",
+                 loc="left", color=an.INK)
+    ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    an.save(fig, path)
+    render.stamp_svg(path, edit, SOURCE)
+
+
+def conformance_cell(e):
+    c = e.conformance
+    return f"{c['passed']} of {c['total']} ({c['suite']}, {c['date']})" if c else NONE
+
+
+def upstream_cell(e):
+    u = e.upstream
+    if not u:
+        return NONE
+    if not u["pending"]:
+        return "0 pending"
+    return (f"{u['pending']} pending ({u['untriaged']} untriaged), oldest {u['oldest_pending_days']} days")
+
+
+def overall_row(sp, timed, public):
+    """The all-ports row: the geometric mean of the entries' means, with every machine and compiler."""
+    overall = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
+    machines = ", ".join(sorted({e.summary.context["machine"] for e in timed}))
+    compilers = ", ".join(sorted({short_compiler(e.summary.context) for e in timed}))
+    run = f"{machines} | {compilers}" if public else f" | | | | {machines}; {compilers}"
+    return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
+
+
+def sources_lines(entries, public):
+    lines = []
+    for e in entries:
+        named = f"[{e.name}]({e.port['url']})" if e.port.get("url") else e.name
+        if e.summary:
+            lines.append(f"- {named} at `{e.commit}` ({e.ref}): `bench/results/{e.record}`, "
+                         f"{render.title(e.summary.context)}; its full report is the repository's bench/report/README.md")
+        elif not public:
+            lines.append(f"- {named}: " + ("no checkout given" if e.repo is None else f"no record committed at `{e.ref}` yet"))
+        if not public:
+            lines += [f"  - {p}" for p in e.problems]
+    return lines
+
+
+def write(out, entries, public):
+    timed = [e for e in entries if e.summary]
+    if not timed:
+        sys.exit("no port has a committed record")
+    sp = speed(timed)
+    edit = ("the ports' records in their repositories (by their bench runs)" if public
+            else "the ports' committed files (by their steps), or ports.json")
+    out.mkdir(parents=True, exist_ok=True)
+    chart(sp, timed, out / "results.svg", edit)
+    unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
+    note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + "."
+            if any(sp.notes.values()) else "")
+    if public:
+        rows = [f"| {e.name} | {e.summary.context['machine']} | {short_compiler(e.summary.context)} | "
+                f"{g(sp.means[e.name]['rust'])} | {g(sp.means[e.name]['python'])} |" for e in timed]
+        ports = ("Geometric mean over the port's cases:\n\n"
+                 "| port | machine | compiler | Cinch / Rust | Cinch / Python |\n|---|---|---|---|---|\n"
+                 + "\n".join(rows) + "\n" + overall_row(sp, timed, True) + "\n\n"
+                 "The all-ports row is the geometric mean of the ports' means, each port counted once.")
+        regen = "Regenerated by the Cinch Ports tally from each port's committed records."
+    else:
+        rows = []
+        for e in entries:
+            m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
+            run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
+            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
+                        f"{run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
+        ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
+                 "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
+                 "no one has decided on yet; untriaged: those not yet given a class), and the geometric mean "
+                 "over its cases of its newest run.\n\n"
+                 "| entry | library | status | conformance | upstream | newest run | Cinch / Rust | Cinch / Python |\n"
+                 "|---|---|---|---|---|---|---|---|\n"
+                 + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
+                 "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
+        regen = ("How a record is made and what it holds: portbench/README.md. Regenerate: "
+                 "`uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where "
+                 "each port is checked out (README, \"The registry\").")
+    sig = render.significance_line(sp.comparisons)
+    (out / "results.md").write_text(
+        f"<!-- {render.header(edit, SOURCE)} -->\n\n# Cinch Ports: results\n\n"
+        + (f"**Preliminary.** The figures of {', '.join(unreviewed)} are the wall-clock time of one call on a "
+           f"shared VM, each port's machine and load in its report, and have not been reviewed for integrity.\n\n"
+           if unreviewed else "") +
+        f"Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: "
+        f"below 1, Cinch is faster. It is the median over rounds of the two times measured in the same "
+        f"round of one process. The chart shows every round and each median's 95% interval; the line "
+        f"under the cases says which differences are significant. A figure holds for its machine and "
+        f"compiler, which every row names.\n\n"
+        f"![Cinch's time over the Rust crate's and the Python package's, per port and case](results.svg)\n\n"
+        f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
+        f"## Per case\n\n"
+        f"| port | case | machine | compiler | Cinch, ms | Cinch / Rust | Cinch / Python |\n"
+        f"|---|---|---|---|---|---|---|\n" + "\n".join(sp.case_rows) + "\n\n"
+        + (sig + "\n\n" if sig else "") +
+        f"## Sources\n\n" + "\n".join(sources_lines(entries, public)) + f"\n\n{regen}\n")
+    print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("out_dir", type=Path, help="where results.md and results.svg go")
+    ap.add_argument("--local", type=Path, required=True,
+                    help='{name: {"checkout", "ref"}}: where each registered port is checked out')
+    ap.add_argument("--ref", action="append", default=[], metavar="NAME=REF",
+                    help="read entry NAME at REF instead of the local file's ref (repeatable)")
+    ap.add_argument("--public", action="store_true",
+                    help="only the speed figures of entries with a record, naming nothing private")
+    args = ap.parse_args()
+    refs = dict(r.split("=", 1) for r in args.ref)
+    local = strictjson.load(args.local)
+    entries = [read(port, local, refs) for port in registry.load(KIT / "ports.json")]
+    write(args.out_dir, entries, args.public)
+
+
+if __name__ == "__main__":
+    main()

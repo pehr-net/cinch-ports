@@ -26,7 +26,9 @@ PLACES, as absolute paths on the machine that runs the step, and makes sure each
 
 A runner may set more (a Rust toolchain's homes, its own cache paths); a step reads only these
 and what it set itself. The driver adds PORT_NAME, PORT_COMMIT, PORT_SOURCES (JSON, each
-source's commit) and PORT_MACHINE.
+source's commit), PORT_MACHINE and PORT_TIMING: "1" for a step marked `timing` (so run on a
+machine with the timing role), "0" otherwise. A bench record takes both, and PORT_HOST where the
+runner gives it (the physical machine a VM runs on, which a guest cannot see).
 
 The two sandboxes, which every runner must provide, and which are the reason a runner exists:
 
