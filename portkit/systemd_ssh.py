@@ -28,8 +28,11 @@ by their pins, shared by every checkout). The lane, which the driver derives fro
 checkout (README, "Lanes"), keeps two checkouts sharing a machine apart.
 
 Roles: each machine does builds, timing, or both (`roles`). A step port.json marks `timing`
-goes only to a machine with the timing role, and with `window_file` given, only while a timing
-window is open there (`run.py --window open`); while one is open, every other build step for
+goes only to a machine with the timing role, and with `window_file` given, only inside a timing
+window opened for it: a window has an owner, a label given when it is opened (`run.py --window
+open --for NAME`), and admits only timing steps that name it (`--window-id NAME`, or
+CINCH_PORTS_WINDOW); a timing step naming another waits for that window to close. While one is
+open, every other build step for
 that machine waits before it starts, and opening one waits for the builds already running to
 finish. So the machine is quiet for the timing and for nothing else, and which machine does what
 is the user's configuration, never the kit's.
@@ -38,6 +41,7 @@ Each step's unit is named `cinch-ports-PORT-LANE-PID`, so one whose driver was k
 with `systemctl list-units 'cinch-ports-*'`; the driver stops its own unit when interrupted.
 """
 import os
+import re
 import shlex
 import subprocess
 import sys
@@ -45,6 +49,7 @@ import sys
 from portkit.runner import SSH_LOST, Runner
 
 PRIVATE = ('10.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10')
+WINDOW_ID = re.compile(r'[A-Za-z0-9._-]{1,64}')
 COMMON = (
     'NoNewPrivileges=yes', 'ProtectSystem=strict', 'ProtectHome=yes', 'PrivateTmp=yes', 'PrivateDevices=yes',
     'PrivatePIDs=yes', 'ProtectKernelTunables=yes', 'ProtectKernelModules=yes', 'ProtectControlGroups=yes',
@@ -146,7 +151,7 @@ class SystemdSsh(Runner):
     def unit_name(self, port, lane):
         return f'cinch-ports-{port}{lane}-{os.getpid()}'
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None):
         p = self.places(target, port, lane)
         u = self.user
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
@@ -154,7 +159,13 @@ class SystemdSsh(Runner):
         if self.window_file and sandbox == 'build':
             w = shlex.quote(self.window_file)
             if timing:
-                prep += f'{{ [ -e {w} ] || {{ echo "no timing window is open on this machine (run.py --window open)" >&2; exit 75; }}; }} && '
+                if not window or not WINDOW_ID.fullmatch(window):
+                    sys.exit('a timing step names the window it runs in: --window-id NAME or CINCH_PORTS_WINDOW')
+                mine = shlex.quote(window)
+                prep += (f'{{ while [ -e {w} ] && [ "$(head -1 {w})" != {mine} ]; do '
+                         f'echo "the timing window is open for $(head -1 {w}), not {window}: waiting" >&2; sleep 30; done; '
+                         f'[ -e {w} ] || {{ echo "no timing window {window} is open on this machine '
+                         f'(run.py --window open --for {window})" >&2; exit 75; }}; }} && ')
             else:
                 prep += (f'{{ [ ! -e {w} ] || echo "a timing window is open: this build waits for it to close" >&2; '
                          f'while [ -e {w} ]; do sleep 20; done; }} && ')
@@ -172,23 +183,33 @@ class SystemdSsh(Runner):
             raise
         return got.returncode, (got.stdout if capture else None)
 
-    def window(self, target, action):
-        """Open, close or report the machine's timing window. Opening waits until every build
-        slot is free, so the builds already running finish and no new one starts."""
+    def window(self, target, action, owner=None):
+        """Open, close or report the machine's timing window. Opening names its owner and waits
+        until every build slot is free, so the builds already running finish and no new one
+        starts; it refuses while a window is open for another owner. Closing names the owner
+        too, and refuses another's. The status prints `open OWNER SINCE` or `closed`, and exits
+        0 only when open, so a script outside the kit checks the window is its own."""
         if not self.window_file:
             sys.exit('this runner has no window_file: timing windows are not configured')
         w, u = shlex.quote(self.window_file), self.user
+        if action in ('open', 'close') and (not owner or not WINDOW_ID.fullmatch(owner)):
+            sys.exit(f'--window {action} names its owner: --for NAME (letters, digits, . _ -)')
+        o = shlex.quote(owner or '')
+        held = (f'[ ! -e {w} ] || [ "$(head -1 {w})" = {o} ] || '
+                f'{{ echo "the timing window is open for $(head -1 {w})" >&2; exit 75; }}')
         if action == 'open':
             drain = ''
             if self.slots_file:
                 t = self.target_dir
                 drain = (f' && n=$(cat {self.slots_file} 2>/dev/null || echo 1); for s in $(seq 0 $((n - 1))); do '
                          f'f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; sudo -u {u} flock "$f" true; done')
-            line = f'sudo -u {u} touch {w}{drain} && echo "timing window open"'
+            line = (f'{held} && printf "%s\\n" {o} | sudo -u {u} tee {w} >/dev/null{drain} && '
+                    f'echo "timing window open for {owner}"')
         elif action == 'close':
-            line = f'sudo rm -f {w} && echo "timing window closed"'
+            line = f'{held} && sudo rm -f {w} && echo "timing window {owner} closed"'
         else:
-            line = f'if [ -e {w} ]; then echo "timing window open since $(stat -c %y {w})"; else echo "no timing window"; fi'
+            line = (f'if [ -e {w} ]; then echo "open $(head -1 {w}) $(stat -c %y {w} | cut -d. -f1)"; '
+                    f'else echo closed; exit 1; fi')
         return self.ssh(target, line).returncode
 
     def take(self, target, path):

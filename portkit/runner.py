@@ -79,17 +79,18 @@ class Runner:
         """Replace PORT_TREE with the gzipped tar's contents. Returns a status, 0 for done."""
         raise NotImplementedError
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None):
         """Run `script` (bash) in `sandbox` ('fetch' or 'build') with PORT_TREE as its working
         directory and the places and `env` set, its output streamed, or with `capture` returned.
         Returns (status, stdout or None). A `timing` step runs only where the user allows timing,
-        and where the runner keeps timing windows, only inside one; other builds there wait while
-        a window is open. Interrupted, the runner stops what it started."""
+        and where the runner keeps timing windows, only inside the one named `window`, opened for
+        it; other builds and other timing steps there wait while it is open. Interrupted, the runner stops what it started."""
         raise NotImplementedError
 
-    def window(self, target, action):
-        """Open, close or report ('status') the target's timing window; a status. Optional: a
-        runner that keeps no windows exits saying so."""
+    def window(self, target, action, owner=None):
+        """Open or close (each naming its `owner`, a label of the run it is for) or report
+        ('status': `open OWNER SINCE`, exit 0; `closed`, exit 1) the target's timing window; a
+        status. Optional: a runner that keeps no windows exits saying so."""
         raise NotImplementedError
 
     def take(self, target, path):

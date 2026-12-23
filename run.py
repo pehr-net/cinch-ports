@@ -15,6 +15,7 @@ directory given. The workstation runs nothing it shipped.
 """
 import argparse
 import json
+import os
 import shlex
 import sys
 from pathlib import Path
@@ -55,14 +56,18 @@ def main():
     ap.add_argument('--sh', metavar='LINE', help='run LINE in the shipped tree, in the build sandbox (a probe)')
     ap.add_argument('--fetch-sandbox', action='store_true', help='with --sh: the fetch sandbox instead')
     ap.add_argument('--window', choices=['open', 'close', 'status'],
-                    help="open, close or report the target's timing window (writes: holds or frees its builds)")
+                    help="open or close (with --for) the target's timing window, holding or freeing its builds "
+                         "(writes), or report it: 'open OWNER SINCE' and exit 0, or 'closed' and exit 1 (reads)")
+    ap.add_argument('--for', dest='window_for', metavar='NAME', help='with --window open|close: the window\'s owner')
+    ap.add_argument('--window-id', metavar='NAME', default=os.environ.get('CINCH_PORTS_WINDOW'),
+                    help='the window a timing step runs in (default: $CINCH_PORTS_WINDOW)')
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
                     help='where a source port.json names is checked out (default: beside the port)')
     runners.add_arguments(ap)
     args = ap.parse_args()
     if args.window:
         r = runners.load(args.runner)
-        return r.window(r.pick(args.target, timing=True), args.window)
+        return r.window(r.pick(args.target, timing=True), args.window, args.window_for)
     sources = dict(s.split('=', 1) for s in args.source)
     port = Port(args.port, sources)
     if args.list:
@@ -87,7 +92,7 @@ def main():
     if (code := r.ship(target, port.name, lane, port.pack())) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
-    code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing)
+    code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing, window=args.window_id)
     if code == runners.SSH_LOST:
         sys.exit(f'{machine}: the connection was lost')
     if code == 0 and not args.sh:
