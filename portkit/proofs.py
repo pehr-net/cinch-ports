@@ -39,8 +39,12 @@ from pathlib import Path
 
 # What Stage 3 prints when it refuses a proof, as opposed to any other failed build (a typo,
 # a missing import). A false program counts as refused only on one of these.
+# A refusal is reported by the checker phase (`bootstrap.check:`) in the words of an obligation;
+# a type error in the same phase, or a name the resolver cannot find, is not one.
 REFUSALS = (
-    re.compile(r'PLACEHOLDER-UNTIL-THE-PILOT-SENDS-THE-MESSAGE'),
+    # An unmet precondition: "function precondition is not established at this call because the
+    # obligation `(q + 4) <= ...` needs `Dec` evidence or a branch fact at this use".
+    re.compile(r'^bootstrap\.check:\d+:\d+: .*precondition is not established.*\bobligation\b', re.M),
 )
 
 CLAIM = {'claim', 'check', 'proved', 'false'}

@@ -13,8 +13,15 @@ from portkit import port, proofs, strictjson  # noqa: E402
 
 SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
 # What Stage 3 printed refusing a false program, and what it printed for a typo in one.
-REFUSED = 'SAMPLE-REFUSAL'
-TYPO = 'probe.cinch:3:1: unknown name: gather-provd\n'
+# Stage 3 at e5cec2255, patched, on a bound one word too loose (held/0044-probes/gather-false.cinch)
+# and on the same file with a misspelt name, 2026-12-24.
+REFUSED = ('entry frontend: resident in 1.10 s\ncinch-project: the entry did not compile:\n'
+           'bootstrap.check:14:43: function precondition is not established at this call because the obligation '
+           '`(q + 4) <= (data/bytes.bytes-len idx)` needs `Dec` evidence or a branch fact at this use '
+           '(in gather-false.cinch:14:43)\n')
+TYPO = ('entry frontend: resident in 1.06 s\ncinch-project: the entry did not compile:\n'
+        'bootstrap.resolve:17:9: unknown name gather-provd (name is not in scope: gather-provd) (in gather-typo.cinch:17:9)\n')
+TYPE_ERROR = 'bootstrap.check:480:47: type mismatch: expected Int, found I64\n'
 KEY = 'parser/verify-implies-safe-read'
 CLAIM = {'claim': 'every read through a verified handle is in bounds', 'check': 'tests/verify.cinch',
          'proved': ['verify.cinch'], 'false': 'proofs/false/read'}
@@ -26,6 +33,9 @@ class Classify(unittest.TestCase):
 
     def test_a_typo_is_not_a_proof_refusal(self):
         self.assertEqual(proofs.classify(1, TYPO), 'not a proof refusal')
+
+    def test_a_type_error_in_the_checker_is_not_a_proof_refusal(self):
+        self.assertEqual(proofs.classify(1, TYPE_ERROR), 'not a proof refusal')
 
     def test_a_false_program_that_builds_is_accepted(self):
         self.assertEqual(proofs.classify(0, ''), 'accepted')
