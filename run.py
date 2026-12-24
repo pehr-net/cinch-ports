@@ -3,7 +3,7 @@
 
     python3 ../cinch-ports/run.py --list                  # the port's steps, from port.json
     python3 ../cinch-ports/run.py test                    # one step
-    python3 ../cinch-ports/run.py compare --target any    # on the first free machine
+    python3 ../cinch-ports/run.py compare --target vm1    # on that machine; with no target, placed by load
     python3 ../cinch-ports/run.py entry -- probe.cinch    # arguments after -- go to the step's script
     python3 ../cinch-ports/run.py --sh 'ls bench'         # any shell line in the shipped tree (a probe)
 
@@ -88,12 +88,15 @@ def main():
     port = Port(args.port, sources)
     if args.stop is not None:
         r = runners.load(args.runner)
-        target = r.pick(args.target)
-        try:
-            code, out = r.stop(target, port.name, port.lane(), args.stop or None)
-        except NotImplementedError:
-            sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
-        print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
+        # A run may be on any machine placement chose, so with no target every machine is asked.
+        code = 0
+        for target in [r.pick(args.target)] if args.target else r.targets():
+            try:
+                got, out = r.stop(target, port.name, port.lane(), args.stop or None)
+            except NotImplementedError:
+                sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
+            print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
+            code = code or (got if got != runners.SSH_LOST else 0)
         return code
     if args.list:
         for name, s in port.steps.items():
@@ -110,7 +113,7 @@ def main():
     # the timing role, inside that window, and its record may be reviewed. Named none, it runs
     # as a build on any machine, and its record is directional (Preliminary).
     timing = bool(step.get('timing')) and bool(args.window_id)
-    target = r.pick(args.target, timing=timing)
+    target = r.pick(args.target, timing=timing, place=True)
     machine, lane = r.machine(target), port.lane()
     # Each run ships to a tree and an output of its own, so runs of one checkout overlap safely;
     # what a build reuses stays in the lane's PORT_CACHE.

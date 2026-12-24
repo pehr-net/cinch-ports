@@ -66,10 +66,12 @@ class Runner:
         """The names of the machines this runner can send a step to, such as ['vm1', 'vm2']."""
         raise NotImplementedError
 
-    def pick(self, target, timing=False):
-        """`target` itself (None: the runner's default), or for `any` the first machine that
-        answers and is free; with `timing`, only among the machines the user gave that role, and
-        refusing one without it. Which machine builds and which times is the user's setting."""
+    def pick(self, target, timing=False, place=False):
+        """`target` itself; with none named, for a step's run (`place`) or for `any`, the
+        machine placement chooses (one that answers, has what the run needs, and is least
+        loaded, saying why), else the runner's default; with `timing`, only among the machines
+        the user gave that role, and refusing one without it. Which machine builds and which
+        times is the user's setting."""
         raise NotImplementedError
 
     def machine(self, target):

@@ -645,9 +645,15 @@ A runner decides where and how a port's steps run. It is a Python file defining 
 object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
 `CINCH_PORTS_RUNNER`. Its contract, in full, is that module's docstring; in short:
 
-- h1. **targets**: the machines it can use, by name, and `any` for the first free one, each with
-  the roles you give it: `build` (proving, tests, conformance) or `timing` (steps marked
-  `timing`), or both;
+- h1. **targets**: the machines it can use, by name, each with the roles you give it: `build`
+  (proving, tests, conformance) or `timing` (steps marked `timing`), or both; and **placement**:
+  with no `--target`, a step goes to the machine that answers, has the lane's compilers and,
+  for a build, no timing window open, preferring a free build slot, then the fewest units
+  running or waiting, then the runner's default, and the driver prints which and why. A run
+  only one machine can take goes there and says so; one no machine can take is refused,
+  naming what each lacks; a machine that does not answer is skipped. `--target` names one;
+  `run.py --stop` with no target asks every machine. A shared queue across hosts would replace
+  this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and

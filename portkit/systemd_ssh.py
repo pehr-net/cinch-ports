@@ -74,10 +74,12 @@ class SystemdSsh(Runner):
     removes it (a day)."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
-                 window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440):
+                 window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
+                 needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT')):
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
+        self.needs = needs
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
         self.slot = None
@@ -102,11 +104,15 @@ class SystemdSsh(Runner):
         return subprocess.run(['ssh', '-o', 'ConnectTimeout=10', '-o', 'BatchMode=yes',
                                *self.machines[target]['ssh'], line], check=False, **kw)
 
-    def pick(self, target, timing=False):
+    def pick(self, target, timing=False, place=False):
+        """The machine for `target`: named, or with `place` (a step's run, no target named) or
+        `any`, the one placement chooses; otherwise the default."""
         role = 'timing' if timing else 'build'
         able = [t for t in self.machines if role in self.roles(t)]
         if not able:
             sys.exit(f'no machine has the {role} role')
+        if target is None and place:
+            return self.place(able, timing)
         if target is None:
             target = self.default if self.default in able else able[0]
         if target != 'any':
@@ -115,19 +121,54 @@ class SystemdSsh(Runner):
             if target not in able:
                 sys.exit(f'target {target} does not have the {role} role (its roles: {", ".join(self.roles(target))})')
             return target
-        answering = []
+        return self.place(able, timing)
+
+    def load(self, target, timing):
+        """One read-only look at a machine: (a build slot free, units in the slice, a timing
+        window open, the lane's compilers it lacks); None when it does not answer."""
+        u = self.user
+        slot = f'sudo -u {u} bash -c {shlex.quote(self.slot)}' if self.slot else 'true'
+        units = f'/sys/fs/cgroup/{self.unit_slice}' if self.unit_slice else '/sys/fs/cgroup/system.slice'
+        window = (f'sudo -u {u} test -e {shlex.quote(self.window_file)} && echo window || echo none'
+                  if self.window_file and not timing else 'echo none')
+        lacks = ' '.join(f'sudo -u {u} test -e {shlex.quote(self.cinch[k])} || echo lacks {shlex.quote(self.cinch[k])};'
+                         for k in self.needs if k in self.cinch)
+        line = (f'if {slot} >/dev/null 2>&1; then echo free; else echo busy; fi; '
+                f'ls -d {units}/*.service 2>/dev/null | wc -l; {window}; {lacks} true')
+        got = self.ssh(target, line, capture_output=True, text=True)
+        if got.returncode == SSH_LOST:
+            return None
+        out = got.stdout.split('\n')
+        return out[0] == 'free', int(out[1] or 0), out[2] == 'window', [x[6:] for x in out[3:] if x.startswith('lacks ')]
+
+    def place(self, able, timing):
+        """The machine a step runs on when none is named: of those that answer, have the lane's
+        compilers and (for a build) no timing window open, one with a free build slot, else the
+        one with fewest units in the slice; the default breaks a tie. It says what it chose and
+        why. A machine that does not answer is skipped, so no machine's run needs another up."""
+        seen = {}
         for t in able:
-            probe = f'sudo -u {self.user} bash -c {shlex.quote(self.slot)}' if self.slot else 'true'
-            got = self.ssh(t, probe, capture_output=True)
-            if got.returncode == 0:
-                print(f'target {t}: a build slot is free', file=sys.stderr)
-                return t
-            if got.returncode != SSH_LOST:
-                answering.append(t)
-        if not answering:
+            got = self.load(t, timing)
+            if got is None:
+                print(f'target {t}: does not answer, skipped', file=sys.stderr)
+            else:
+                seen[t] = got
+        if not seen:
             sys.exit(f'no machine answers: {", ".join(able)}')
-        print(f'target {answering[0]}: every machine busy, waiting for a slot', file=sys.stderr)
-        return answering[0]
+        ok = {t: v for t, v in seen.items() if not v[3] and not v[2]}
+        if not ok:
+            lacking = {t: v[3] for t, v in seen.items() if v[3]}
+            if len(lacking) == len(seen):
+                sys.exit('no machine has the lane this run needs: ' + '; '.join(
+                    f'{t} lacks {", ".join(v)}' for t, v in lacking.items()))
+            ok = {t: v for t, v in seen.items() if not v[3]}   # every window open: wait in the shortest queue
+        best = min(ok, key=lambda t: (not ok[t][0], ok[t][1], t != self.default))
+        why = '; '.join(f"{t}: {'a slot free' if v[0] else 'slots busy'}, {v[1]} units"
+                        + (', a timing window open' if v[2] else '') + (f", lacks {', '.join(v[3])}" if v[3] else '')
+                        for t, v in seen.items())
+        only = ' (the only one with the lane)' if len([v for v in seen.values() if not v[3]]) == 1 < len(seen) else ''
+        print(f'target {best}{only}, chosen: {why}', file=sys.stderr)
+        return best
 
     def machine(self, target):
         return self.machines[target]['machine']
