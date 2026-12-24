@@ -459,8 +459,9 @@ are kept apart the same way, one level down: each invocation of `run.py` gets a 
 `PORT_TREE` and `PORT_OUT` carry it too, so a second ship never replaces the tree a running
 step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs. The
 driver removes the run's tree and output when its step ends and anything it brings back is
-back; `--keep` leaves them and prints where. A run killed before then leaves them, and the next
-ship of that lane removes those a day old.
+back; `--keep` leaves them and prints where. What a killed run leaves has no writer to remove
+it, so every ship of a port removes that port's trees and outputs a day old, in any lane: a
+single step that runs longer than a day would lose its tree.
 
 ## Moving a port onto the kit
 

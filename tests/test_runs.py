@@ -1,7 +1,7 @@
 """Two runs of one checkout at once, checked on this machine with the reference runner's shell
 lines run locally (tests/test_windows.py's Local): each run ships to a tree and an output of its
 own, a second ship leaves the first run's tree alone, clean removes only its own run's, and a
-ship removes this lane's run directories a day old. On a machine, two overlapping `run.py --sh`
+ship removes its port's trees and outputs a day old, in any lane. On a machine, two overlapping `run.py --sh`
 runs of one port show it: the first, sleeping, still finds its tree after the second ships.
 
     python3 -m unittest discover -s tests
@@ -68,16 +68,18 @@ class Runs(unittest.TestCase):
         self.assertFalse(a.exists())
         self.assertEqual((b / 'f').read_text(), 'second')
 
-    def test_ship_removes_day_old_runs_of_its_lane(self):
-        old = Path(self.r.places('vm', 'p', '-lane', 'old')['PORT_TREE'])
-        other = Path(self.r.places('vm', 'p', '-other', 'old')['PORT_TREE'])
-        for d in (old, other):
+    def test_ship_removes_day_old_trees_and_outputs_of_its_port(self):
+        w = Path(self.home.name) / 'work'
+        old = [w / n for n in ('p-tree-lane-old', 'p-out-other-old', 'p-tree-lane', 'p-out', 'p-tree')]
+        keep = [w / 'p-tree-lane-recent', w / 'q-tree-lane-old', w / 'tree-kit']
+        for d in old + keep:
             d.mkdir()
-            past = time.time() - 2 * 86400
+        past = time.time() - 2 * 86400
+        for d in old + keep[1:]:
             os.utime(d, (past, past))
         self.r.ship('vm', 'p', '-lane', tar_of('f', 'x'), run='new')
-        self.assertFalse(old.exists())
-        self.assertTrue(other.exists())
+        self.assertEqual([d.name for d in old if d.exists()], [])
+        self.assertEqual([d.name for d in keep if not d.exists()], [])
 
 
 if __name__ == '__main__':

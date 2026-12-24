@@ -66,15 +66,17 @@ class SystemdSsh(Runner):
     is named; a timing step goes to the first machine with the timing role. `cinch`: the Cinch
     places (runner.PLACES from CINCH on) as paths on every machine. `env`: environment every
     step gets (a toolchain's homes, the compilers' caches, PATH). `window_file`: where a timing
-    window is marked on a machine, a path the ssh login and `user` can both write."""
+    window is marked on a machine, a path the ssh login and `user` can both write.
+    `stale_minutes`: how old a tree or output with no run to clean it up must be before a ship
+    removes it (a day)."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
-                 window_file=None, fetch_writable=(), build_writable=()):
+                 window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440):
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
-        self.target_dir = f'{home}/target'
+        self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
         self.slot = None
         if slots_file:
             # Takes the first free slot (build.lock, build.lock.1, ...) and runs its arguments
@@ -135,10 +137,13 @@ class SystemdSsh(Runner):
     def ship(self, target, port, lane, tar_gz, run=''):
         tree = self.places(target, port, lane, run)['PORT_TREE']
         u, w = self.user, shlex.quote(f'{self.home}/work')
-        # A run's tree and output go when its step ends (clean); a run killed before then leaves
-        # them, so a ship also removes this lane's run directories a day old.
-        stale = (f'sudo find {w} -maxdepth 1 -mindepth 1 -type d -mmin +1440 '
-                 f'\\( -name {shlex.quote(f"{port}-tree{lane}-*")} -o -name {shlex.quote(f"{port}-out{lane}-*")} \\) '
+        # A run's tree and output go when its step ends (clean). What a killed run leaves, and the
+        # one tree and output per lane (or per port) that drivers wrote before runs had their own,
+        # has no writer to remove it, so a ship removes every tree and output of this port, in any
+        # lane, `stale_minutes` old. A single step running longer than that would lose its tree.
+        names = ' -o '.join(f'-name {shlex.quote(n)}' for n in
+                            (f'{port}-tree', f'{port}-tree-*', f'{port}-out', f'{port}-out-*'))
+        stale = (f'sudo find {w} -maxdepth 1 -mindepth 1 -type d -mmin +{int(self.stale_minutes)} \\( {names} \\) '
                  f'-exec rm -rf {{}} + ; ')
         put = (f'{stale}sudo rm -rf {tree} && sudo install -d -o {u} -g {u} {tree} && '
                f'sudo -u {u} tar -xz --no-same-owner -C {tree}')
