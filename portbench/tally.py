@@ -331,7 +331,8 @@ def write(out, entries, public):
     if public:
         rows = [f"| {e.name} | {e.summary.context['machine']} | {short_compiler(e.summary.context)} | "
                 f"{g(sp.means[e.name]['rust'])} | {g(sp.means[e.name]['python'])} |" for e in timed]
-        ports = ("Geometric mean over the port's cases:\n\n"
+        ports = (f"**Each port against its Rust crate and its Python package, `{reference(timed)}`: Cinch's time over "
+                 f"theirs, the geometric mean over the port's cases, as a time ratio.**\n\n"
                  "| port | machine | compiler | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, True) + "\n\n"
                  "The all-ports row is the geometric mean of the ports' means, each port counted once.")
@@ -347,6 +348,8 @@ def write(out, entries, public):
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), and the geometric mean "
                  "over its cases of its newest run.\n\n"
+                 f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
+                 f"Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**\n\n"
                  "| entry | library | status | conformance | upstream | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
                  "|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
@@ -368,6 +371,8 @@ def write(out, entries, public):
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
         f"## Per case\n\n"
+        f"**Each case's newest run, `{reference(timed)}`: Cinch's median time per call in milliseconds, and its time "
+        f"over the Rust crate's and the Python package's, as a time ratio.**\n\n"
         f"| port | case: what it times | machine | compiler | Cinch, median ms per call | "
         f"Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |\n"
         f"|---|---|---|---|---|---|---|\n" + "\n".join(sp.case_rows) + "\n\n"
