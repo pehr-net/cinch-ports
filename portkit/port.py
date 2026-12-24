@@ -41,6 +41,7 @@ PROVE = {'help': "check each claim of port.json's proofs: its check built, its f
 PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
                '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
                '.portkit/effects.py': KIT / 'portkit' / 'effects.py',
+               '.portkit/copies.py': KIT / 'portkit' / 'copies.py',
                '.portkit/record.py': KIT / 'portbench' / 'record.py'}
 
 
