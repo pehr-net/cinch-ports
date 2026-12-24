@@ -544,6 +544,11 @@ itself:
 - g3. The port's step then runs `cinch pkg install --locked`, which installs into `vendor/`
   from the store and fetches nothing, and refuses a `.cinchlock` that no longer matches
   `package.toml` or a package whose content changed.
+- g4. A git package that is also a source in `port.json` ships its files from the
+  workstation's working tree, while the store holds its pinned rev, so the two could differ
+  without a word. run.py refuses unless that checkout stands at the rev, clean, naming the
+  checkout's commit and the pin. `--unpinned NAME` compiles it anyway, and the record's
+  `sources` entry then says both: `ecb0fd1-dirty (unpinned: the git package pins 0bc0018)`.
 
 Stage 3 reads `[[dependencies]]`, installs a git source from the store and checks the lock
 with cinch-patch-series' stage3/0037 to 0039. The runner gives nothing for this beyond

@@ -83,6 +83,9 @@ def main():
                          "its step, running or queued, and nothing of anyone else's (writes)")
     ap.add_argument('--keep', action='store_true',
                     help="leave this run's tree and output on the machine, and print where (removed after a day)")
+    ap.add_argument('--unpinned', action='append', default=[], metavar='SOURCE',
+                    help='compile SOURCE from its checkout though it does not stand at the rev its git package '
+                         'pins, clean; the record says which commit was compiled (repeatable)')
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
                     help='where a source port.json names is checked out (default: beside the port)')
     runners.add_arguments(ap)
@@ -116,6 +119,8 @@ def main():
         step = port.steps[args.step]
     else:
         ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
+    # Read before any machine is picked: a source off its pin refuses the run here.
+    sources = json.dumps(port.source_commits(args.unpinned), separators=(',', ':'))
     r = runners.load(args.runner)
     # A timing step runs as timing only when it names a window: then it goes to a machine with
     # the timing role, inside that window, and its record may be reviewed. Named none, it runs
@@ -134,7 +139,7 @@ def main():
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
     env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
-           'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':')),
+           'PORT_SOURCES': sources,
            'PORT_TIMING': '1' if timing else '0'}
     if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
