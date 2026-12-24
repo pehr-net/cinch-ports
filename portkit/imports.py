@@ -7,7 +7,11 @@ Every `import` in a .cinch file under PATH (`git ls-files`) must be one of
 
     import data/bytes (len-i64, get)      -- a selection: those names bare (and data/bytes/len-i64)
     import data/bytes as bytes            -- qualified only: bytes/len-i64
-    import data/bytes (len-i64) as bytes  -- a parameterized module's instance, or both at once
+    import ordered (int-ord) as int-ordered  -- a parameterized module's instance, and only that
+
+A selection and an alias of an ordinary module go on two lines, `import data/bytes (len-i64)`
+then `import data/bytes as bytes`: on one line both compilers read the selection as a
+module's arguments and refuse it.
 
 and two forms are reported:
 
