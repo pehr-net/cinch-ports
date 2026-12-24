@@ -1,8 +1,17 @@
 # How to get a loop's bounds and termination proved
 
-For whoever writes a port's proofs. Everything under "works" was built on plain upstream Cinch
-dd48b4847, with no patch. The examples are from cinch-compression's DEFLATE, whose seven claims
-need none; friction numbers are cinch-patch-series' friction.md.
+For whoever writes a port's proofs. The examples are from cinch-compression's DEFLATE, whose claims
+need no patch; friction numbers are cinch-patch-series' friction.md.
+
+**An entry given as working names a build that passed.** Code that was only read goes under
+"Reported by other ports", whoever wrote it. The records, all on plain upstream Cinch dd48b4847:
+
+| Entries | Record |
+| --- | --- |
+| all but those below | cinch-compression, proofs/result.json |
+| c4's twin programs, d3, d7, g1 to g5 | single test programs run on their own, 2026-12-24; no result file yet |
+| c5, d8 | cinch-slh-dsa 035ad5c, proofs/result.json |
+| the nested measure, c6, g6 | cinch-protobuf 1093bc8, proofs/result.json |
 
 ## Bounds: a load or store the checker accepts
 
