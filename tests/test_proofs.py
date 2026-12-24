@@ -33,6 +33,13 @@ OTHER_REFUSALS = (
     'bootstrap.check:6:18: refinement predicate is not established for this value (undischarged refinement '
     'obligation) because the obligation `k < 5` needs `Dec` evidence or a branch fact at this use '
     '(in refine.cinch:6:18)\n',
+    # Stage 3 at dd48b4847, no patch, on cinchb, on cinch-compression
+    # proofs/false/lz4-bounded-output/cut-length.cinch, 2026-12-24.
+    'bootstrap.check:14:10: the source refinement does not flow to the target (undischarged refinement '
+    'obligation) because the obligation `(data/bytes.len b) <= most` needs `Dec` evidence or a branch fact at '
+    'this use (discharge it in the `Dec`/`decide` world: `case decide ((data/bytes.len b) <= most) of Yes w -> '
+    '...`, under a branch condition that implies it (`if ... then`, a guard, or the left operand of `&&`), or '
+    'pass an argument whose refinement implies it): no evidence for `(data/bytes.len b) <= most` is in scope here\n',
     'bootstrap.check:4:19: kernel refl requires definitionally equal operands; obligation disproved: 7 < 3 '
     '(in fin.cinch:4:19)\n',
     # cinch-patch-series refuse/false_lemma, the same Stage 3.
@@ -42,6 +49,12 @@ OTHER_REFUSALS = (
     'independently checked certificate for this actual Core goal: disproved (in pad.cinch:10:25)\n',
 )
 NOT_REFUSALS = (
+    # The same Stage 3, on a refined result passed where a plain one is wanted: a type error with
+    # a refinement in it and no obligation; and the refusal's words with none named.
+    'bootstrap.check:21:19: type mismatch: expected Bytes, found refine (cinch-result :: Bytes) with '
+    '(integer-index bytes-length-index cinch-result <= 2)\n',
+    'bootstrap.check:14:10: the source refinement does not flow to the target\n',
+    'bootstrap.check:14:10: undischarged refinement obligation\n',
     'bootstrap.resolve:4:11: unknown name lenght (name is not in scope: lenght) (in typo.cinch:4:11)\n',
     'bootstrap.resolve:1:34: resolved scheme needs dictionary, effect or dependent elaboration '
     '(in handle-cross.cinch:1:34)\n',
