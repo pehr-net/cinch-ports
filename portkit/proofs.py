@@ -68,6 +68,11 @@ REFUSALS = (
     # A refinement not established: "refinement predicate is not established for this value
     # (undischarged refinement obligation) because the obligation `k < 5` ...".
     re.compile(r'^bootstrap\.check:\d+:\d+: refinement predicate is not established\b', re.M),
+    # The same, where the value already carries a refinement that does not imply the one wanted:
+    # "the source refinement does not flow to the target (undischarged refinement obligation)
+    # because the obligation `len b <= most` ...". It counts only with its obligation named.
+    re.compile(r'^bootstrap\.check:\d+:\d+: the source refinement does not flow to the target '
+               r'\(undischarged refinement obligation\) because the obligation `', re.M),
     # An obligation the kernel disproves (a Fin bound): "kernel refl requires definitionally
     # equal operands; obligation disproved: 7 < 3".
     re.compile(r'^bootstrap\.check:\d+:\d+: kernel refl requires .*obligation disproved', re.M),
