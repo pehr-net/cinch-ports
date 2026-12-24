@@ -475,7 +475,8 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   whole-module one. The prelude, which every module sees unasked, is the language's choice.
   `python3 portkit/imports.py --stdlib DIR [PATH...]` checks a checkout: it reports each
   whole-module import with how many names it brings in and which the file uses bare (the
-  selection to write), and each `hiding` without its reason. DIR is the standard library's
+  selection to write), apart from names the prelude or a selection already supplies and names
+  another import exports differently, which it lists after, and each `hiding` without its reason. DIR is the standard library's
   sources at the pin (the file's docstring says how to fetch them through the runner). A port
   that fails it moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that

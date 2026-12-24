@@ -72,7 +72,77 @@ class Imports(unittest.TestCase):
         sys.path.insert(0, str(KIT / 'portkit'))
         import imports
         names = imports.Library([self.lib]).exports('data/core')
-        self.assertEqual(names, {'Option', 'None', 'Some', 'Result', 'Ok', 'Err', 'is-ok'})
+        self.assertEqual(set(names), {'Option', 'None', 'Some', 'Result', 'Ok', 'Err', 'is-ok'})
+        self.assertEqual(names['is-ok'], 'data/result')
+        self.assertEqual(names['Some'], 'data/core')
+
+
+# A prelude that gives Bool's `not` and hides algebra/bits' one, two modules exporting different
+# `concat`s, a facade passing on one declaration another import also gives, and a facade that
+# selected what it re-exports.
+PRELUDE_LIB = {
+    'prelude.cinch': 'import data/bool\nimport algebra/bits hiding (not)\n\nexport module data/bool\n'
+                     'export module algebra/bits\n',
+    'data/bool.cinch': 'export not, (&&)\n\nnot: Bool -> Bool\nnot b = b\n',
+    'algebra/bits.cinch': 'export not, popcount\n\nnot: U8 -> U8\nnot x = x\n\npopcount: U8 -> Int\npopcount x = 0\n',
+    'data/list.cinch': 'concat: List a -> List a\nconcat x = x\n\nmap: Int\nmap = 0\n',
+    'data/string.cinch': 'concat: String -> String\nconcat x = x\n\nlength: Int\nlength = 0\n',
+    'data/result.cinch': 'is-ok: Int\nis-ok = 0\n\nis-err: Int\nis-err = 0\n',
+    'data/core.cinch': 'import data/result\n\nexport module data/result\n',
+    'data/narrow.cinch': 'import data/result (is-ok)\n\nexport module data/result\n',
+}
+
+
+class Counting(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.lib = Path(self.dir.name) / 'stdlib'
+        for name, text in PRELUDE_LIB.items():
+            (self.lib / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.lib / name).write_text(text)
+        self.port = Path(self.dir.name) / 'main.cinch'
+        sys.path.insert(0, str(KIT / 'portkit'))
+        import imports
+        self.imports = imports
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def report(self, text):
+        self.port.write_text(text)
+        return [line.split(': ', 1)[1] for line in self.imports.check(self.port, self.imports.Library([self.lib]))]
+
+    def test_a_prelude_name_from_its_own_home_is_not_credited_to_the_import(self):
+        got = self.report('import data/bool\n\nmain: Bool\nmain = not True\n')
+        self.assertEqual(got, ['import data/bool: 2 names in scope bare; used bare: none; from the prelude too: not'])
+
+    def test_a_module_s_own_name_in_place_of_the_prelude_s_is_said(self):
+        got = self.report('import algebra/bits\n\nmain: Int\nmain = popcount (not 1)\n')
+        self.assertEqual(got, [("import algebra/bits: 2 names in scope bare; used bare: none; "
+                                "from the prelude too: popcount; not the prelude's: not")])
+
+    def test_one_name_from_two_modules_is_credited_to_neither(self):
+        got = self.report('import data/list\nimport data/string\n\nmain: Int\nmain = map + length + concat 0\n')
+        self.assertEqual(got, ['import data/list: 2 names in scope bare; used bare: map; also from: concat (data/string)',
+                               'import data/string: 2 names in scope bare; used bare: length; also from: concat (data/list)'])
+
+    def test_one_declaration_through_two_imports_is_credited_once(self):
+        got = self.report('import data/core\nimport data/result\n\nmain: Int\nmain = is-ok + is-err\n')
+        self.assertEqual(got, ['import data/core: 2 names in scope bare; used bare: is-err, is-ok',
+                               'import data/result: 2 names in scope bare; used bare: none'])
+
+    def test_a_selected_name_is_the_selection_s(self):
+        got = self.report('import data/list\nimport data/string (concat)\n\nmain: Int\nmain = map + concat 0\n')
+        self.assertEqual(got, ['import data/list: 2 names in scope bare; used bare: map'])
+
+    def test_a_facade_passes_on_only_what_it_imported(self):
+        self.assertEqual(set(self.imports.Library([self.lib]).exports('data/narrow')), {'is-ok'})
+
+    def test_an_open_list_continues_and_operators_are_names(self):
+        lines = ['import data/bool hiding (', '  (&&),', '  not)', 'import data/list (concat) -- one', 'import data/string']
+        self.assertEqual(self.imports.imports_of(lines), [(1, 'data/bool', 'hiding', {'(&&)', 'not'}),
+                                                          (4, 'data/list', 'select', {'concat'}),
+                                                          (5, 'data/string', 'whole', set())])
 
 
 if __name__ == '__main__':

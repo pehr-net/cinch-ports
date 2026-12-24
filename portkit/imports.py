@@ -30,11 +30,24 @@ which the kit fetches with
     python3 run.py --sh 'tar -C "$CINCH_STAGE3_TREE"/packages/stdlib -cz .' > scratch/stdlib.tgz
 
 An export list is its `export` lines (`T (..)` adds the constructors of T's data declaration,
-`export module X` all of X's exports, `export x/name` that name); a module without one exports
-every top-level declaration. A use is a name in code (outside strings and comments) not written
-behind a `/`. A local binding that shares an exported name is counted as a use too, so the used
-list can be longer than the selection needs; the compiler settles it. A module whose source is
-in neither place is reported with its count unknown.
+`export x/name` that name, and `export module X` the names of X its own import of X brought into
+scope: all of them, a selection's, or all but those it hides, as both compilers do); a module
+without one exports every top-level declaration. Each name is traced to the module that declares
+it, so two modules that pass on one declaration count as one source of it. A use is a name in
+code (outside strings and comments) not written behind a `/`. Of the names a file uses bare, a
+whole-module import is credited with those no other import of the file supplies:
+
+    FILE:LINE: import M: N names in scope bare; used bare: a, b; from the prelude too: c;
+        not the prelude's: d; also from M2: e
+
+`from the prelude too` names M exports with the declaration the prelude already gives (Bool's
+`not` through data/bool), so they need no import. `not the prelude's` names M exports in place of
+a prelude name (algebra/bits' `not`), which the selection must name only if that one is meant.
+`also from M2` names another whole-module import exporting a different declaration under the
+same name, which only a qualifier settles. A name a selection imports is credited to the
+selection. A local binding that shares an exported name is counted as a use too, so the used list
+can be longer than the selection needs; the compiler settles it. A module whose source is in
+neither place is reported with its count unknown.
 """
 import argparse
 import re
@@ -73,8 +86,32 @@ def constructors(lines):
     return found
 
 
+def imports_of(lines):
+    """[(line number, module, form, names)] for each import: form is 'whole', 'select', 'alias'
+    or 'hiding', and names the selected or hidden names (operators as `(&&)`). A list left open
+    continues on the following lines."""
+    found = []
+    for n, line in enumerate(lines, 1):
+        m = IMPORT.match(line)
+        if not m:
+            continue
+        module, rest = m.groups()
+        text, more = code_of(rest), n
+        while text.count('(') > text.count(')') and more < len(lines):
+            text += ' ' + code_of(lines[more])
+            more += 1
+        head = text.split('(', 1)[0].strip()
+        inner = text[text.find('(') + 1:text.rfind(')')] if '(' in text else ''
+        names = {w.strip() for w in inner.split(',') if w.strip()}
+        form = 'hiding' if head == 'hiding' else 'select' if '(' in text and not head \
+            else 'alias' if head.startswith('as') else 'whole'
+        found.append((n, module, form, names))
+    return found
+
+
 class Library:
-    """Export lists of modules, read from the checkout's and the standard library's sources."""
+    """Export lists of modules, read from the checkout's and the standard library's sources, as
+    {name: the module that declares it}."""
 
     def __init__(self, roots):
         self.roots = roots
@@ -87,16 +124,50 @@ class Library:
                 return path
         return None
 
-    def item(self, item, ctors, seen):
-        """The names one item of an export list exports."""
+    def reexported(self, module, forms, seen):
+        """What `export module X` passes on: X's exports as this module imported them."""
+        got = self.exports(module, seen) or {}
+        form, names = forms.get(module, ('whole', set()))
+        if form == 'select':
+            return {k: v for k, v in got.items() if k in names}
+        if form == 'hiding':
+            return {k: v for k, v in got.items() if k not in names}
+        return got
+
+    def home(self, name, here, own, forms, seen):
+        """The module declaring `name` as `here` sees it: here when declared there, else the first
+        import that brings it in, else here."""
+        if name in own:
+            return here
+        for module in forms:
+            got = self.reexported(module, forms, seen)
+            if name in got:
+                return got[name]
+        return here
+
+    def item(self, item, here, own, forms, seen):
+        """The names one item of an export list exports, with their declaring modules."""
         if item.startswith('module '):
-            return self.exports(item.split()[1], seen) or set()
+            return self.reexported(item.split()[1], forms, seen)
         if t := re.match(r'([A-Z]\w*)\s*\(\.\.\)', item):
-            return {t.group(1), *ctors.get(t.group(1), [])}
-        return {item.split('/')[-1].split()[0]} if item else set()
+            home = self.home(t.group(1), here, own, forms, seen)
+            return dict.fromkeys({t.group(1), *self.constructors(home).get(t.group(1), [])}, home)
+        if not item:
+            return {}
+        word = item.split()[0]
+        name = word.split('/')[-1]
+        if '/' in word:
+            home = word.rsplit('/', 1)[0]
+            return {name: (self.exports(home, seen) or {}).get(name, home)}
+        return {name: self.home(name, here, own, forms, seen)}
+
+    def constructors(self, module):
+        """{data type: its constructors} as `module` declares them."""
+        path = self.source(module)
+        return constructors(path.read_text(errors='replace').splitlines()) if path else {}
 
     def exports(self, module, seen=()):
-        """The names `module` exports, or None when its source is not found."""
+        """{name: declaring module} for what `module` exports, or None when its source is not found."""
         if module in self.memo:
             return self.memo[module]
         path = self.source(module)
@@ -104,18 +175,20 @@ class Library:
             return None
         lines = path.read_text(errors='replace').splitlines()
         ctors = constructors(lines)
-        listed, names = False, set()
+        own = defined(lines) | {c for cs in ctors.values() for c in cs}
+        forms = {mod: (form, names) for _, mod, form, names in imports_of(lines) if form != 'alias'}
+        listed, names = False, {}
         for line in lines:
             if m := EXPORT.match(line):
                 listed = True
                 for item in re.split(r',\s*(?![^()]*\))', m.group(1)):
-                    names |= self.item(item.strip(), ctors, (*seen, module))
+                    names.update(self.item(item.strip(), module, own, forms, (*seen, module)))
         if not listed:
             for line in lines:
                 if m := TOP.match(line):
-                    names.add(m.group(1) or m.group(2))
+                    names[m.group(1) or m.group(2)] = module
             for cs in ctors.values():
-                names |= set(cs)
+                names.update(dict.fromkeys(cs, module))
         self.memo[module] = names
         return names
 
@@ -125,29 +198,53 @@ def defined(lines):
     return {m.group(1) or m.group(2) for line in lines if (m := TOP.match(line))}
 
 
+def credited(module, whole, names, prelude):
+    """The used-bare part of a whole-module import's line: of NAMES, used bare and exported by
+    `module`, those the import supplies, then those the prelude or another import also does."""
+    bare, too, unlike, others = [], [], [], []
+    for name in names:
+        home = whole[module][name]
+        rivals = sorted(m for m, got in whole.items() if m != module and got and name in got and got[name] != home)
+        first = next(m for m, got in whole.items() if got and got.get(name) == home)
+        if rivals:
+            others.append(f'{name} ({", ".join(rivals)})')
+        elif prelude.get(name) == home:
+            too.append(name)
+        elif name in prelude:
+            unlike.append(name)
+        elif first == module:
+            bare.append(name)
+    text = ', '.join(bare) or 'none'
+    for label, got in (('from the prelude too', too), ("not the prelude's", unlike), ('also from', others)):
+        if got:
+            text += f'; {label}: {", ".join(got)}'
+    return text
+
+
 def check(path, library):
     """The report's lines for one .cinch file."""
     lines = path.read_text(errors='replace').splitlines()
     own = defined(lines)
     used = {w for line in lines if not IMPORT.match(line) for w in WORD.findall(code_of(line))} - own
+    imports = imports_of(lines)
+    selected = set().union(*(names for _, _, form, names in imports if form == 'select'))
+    prelude = library.exports('prelude') or {}
+    whole = {module: library.exports(module) for _, module, form, _ in imports if form == 'whole'}
     out = []
-    for n, line in enumerate(lines, 1):
-        m = IMPORT.match(line)
-        if not m:
-            continue
-        module, rest = m.groups()
-        if rest.startswith('hiding'):
-            said = '--' in line or (n > 1 and lines[n - 2].lstrip().startswith('--'))
+    for n, module, form, _ in imports:
+        if form == 'hiding':
+            said = '--' in lines[n - 1] or (n > 1 and lines[n - 2].lstrip().startswith('--'))
             if not said:
                 out.append(f'{path}:{n}: import {module} hiding: say why in a comment, or select or alias instead')
-        elif not rest:
-            names = library.exports(module)
-            if names is None:
-                out.append(f'{path}:{n}: import {module}: whole module in scope bare (its exports not found)')
-            else:
-                bare = sorted(names & used)
-                out.append(f'{path}:{n}: import {module}: {len(names)} names in scope bare; '
-                           f'used bare: {", ".join(bare) or "none"}')
+            continue
+        if form != 'whole':
+            continue
+        names = whole[module]
+        if names is None:
+            out.append(f'{path}:{n}: import {module}: whole module in scope bare (its exports not found)')
+            continue
+        line = f'{path}:{n}: import {module}: {len(names)} names in scope bare; used bare: '
+        out.append(line + credited(module, whole, sorted(set(names) & used - selected), prelude))
     return out
 
 
