@@ -26,7 +26,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this directory off the path
 from portkit import runner as runners
-from portkit.port import Port
+from portkit.port import DEPS, Port
 
 
 def bring_back(r, target, port, step, places):
@@ -128,6 +128,8 @@ def main():
     if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
+    if step['sandbox'] == 'build' and port.git_deps():
+        script = f'bash {DEPS}/git-deps.sh && {script}'  # the store holds the git packages package.toml and .cinchlock name (README, "Git dependencies")
     try:
         code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing,
                         window=args.window_id, run=run_id)

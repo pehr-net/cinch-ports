@@ -5,10 +5,13 @@ The port's own code and configuration stay in the port: port.json names its step
 which are files of the port, and nothing here writes any of them."""
 import hashlib
 import io
+import json
 import re
 import subprocess
 import sys
 import tarfile
+import tempfile
+import tomllib
 from pathlib import Path, PurePosixPath
 
 from portkit import strictjson
@@ -24,6 +27,9 @@ NAME = re.compile(r'[a-z][a-z0-9-]*')
 RESULTS = ['bench/results/', 'bench/report/']
 # Never shipped, wherever they sit: build output, caches, git, editor swap files and backups.
 LITTER = {'target', '__pycache__', '.cargo', '.git', 'scratch'}
+# Where the packed tree holds the git packages its .cinchlock names (README, "Git dependencies").
+DEPS = '.cinch-deps'
+GIT_DEPS = Path(__file__).resolve().parent / 'git-deps.sh'
 
 
 def _litter(rel):
@@ -130,12 +136,45 @@ class Port:
                 tree[key], owner[key] = top / rel, name
         return tree
 
+    def git_deps(self, tree=None):
+        """[(name, url, rev)] of the git packages the shipped package.toml and .cinchlock name,
+        each once: the manifest's for a first `cinch pkg install`, the lock's for `--locked`
+        (which refuses a lock and manifest that disagree, before it fetches anything)."""
+        tree = tree if tree is not None else self.overlay()
+        manifest, lock = tree.get(PurePosixPath('package.toml')), tree.get(PurePosixPath('.cinchlock'))
+        out = [*(_manifest_git(manifest) if manifest else []), *(_lock_git(lock) if lock else [])]
+        seen, deps = set(), []
+        for name, url, rev, where in out:
+            if not url or not rev:
+                sys.exit(f'{where}: git package {name} needs a url and a rev')
+            if (url, rev) not in seen:
+                seen.add((url, rev))
+                deps.append((name, url, rev))
+        return deps
+
+    def dep_checkout(self, url):
+        """The workstation checkout of the git package at `url`: as given by --source REPO=PATH,
+        else beside the port, REPO being the url's last part (`.../cinch-flatbuffers.git`)."""
+        return self.source(url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git'))
+
     def pack(self):
-        """The overlay as a gzipped tar."""
+        """The overlay as a gzipped tar, and under .cinch-deps/ a git bundle of each git
+        package package.toml or .cinchlock names, at its rev, with the script that seeds the
+        store from them."""
+        tree = self.overlay()
         out = io.BytesIO()
         with tarfile.open(fileobj=out, mode='w:gz') as tar:
-            for key, path in sorted(self.overlay().items()):
+            for key, path in sorted(tree.items()):
                 tar.add(path, str(key))
+            deps = self.git_deps(tree)
+            if deps:
+                listing = ''
+                for name, url, rev in deps:
+                    k = store_key(url, rev)
+                    _add(tar, f'{DEPS}/{k}.bundle', bundle(name, self.dep_checkout(url), rev))
+                    listing += f'{k} {url} {rev}\n'
+                _add(tar, f'{DEPS}/list', listing.encode())
+                _add(tar, f'{DEPS}/git-deps.sh', GIT_DEPS.read_bytes())
         return out.getvalue()
 
     def lane(self):
@@ -154,6 +193,60 @@ class Port:
     def source_commits(self):
         """{source name: its commit}, read the same way, for the record."""
         return {name: commit(self.source(name)) for name in self.doc.get('sources') or {}}
+
+
+def _manifest_git(manifest):
+    """(name, url, rev, manifest) for each git row of package.toml, either form."""
+    try:
+        deps = tomllib.loads(manifest.read_text()).get('dependencies', [])
+    except tomllib.TOMLDecodeError as e:
+        sys.exit(f'{manifest}: {e}')
+    rows = deps if isinstance(deps, list) else [{'name': k, **(v if isinstance(v, dict) else {})}
+                                                for k, v in deps.items()]
+    return [(r.get('name'), r.get('url') if r.get('source') == 'git' else r.get('git'), r.get('rev'), manifest)
+            for r in rows if r.get('source') == 'git' or r.get('git')]
+
+
+def _lock_git(lock):
+    """(name, url, rev, lock) for each git package of .cinchlock."""
+    try:
+        packages = json.loads(lock.read_text())['packages']
+    except (ValueError, KeyError, TypeError) as e:
+        sys.exit(f'{lock}: not a .cinchlock with a packages array ({e})')
+    return [(p.get('name'), (p.get('source') or {}).get('url'), (p.get('source') or {}).get('rev'), lock)
+            for p in packages if (p.get('source') or {}).get('kind') == 'git']
+
+
+def store_key(url, rev):
+    """The directory Cinch's `pkg install` looks for a git source in under
+    $CINCH_STORE/git-packages/: sha256 of `url`, a newline and `rev`, its first 32 hex digits."""
+    return hashlib.sha256(f'{url}\n{rev}'.encode()).hexdigest()[:32]
+
+
+def bundle(name, repo, rev):
+    """A git bundle of `rev` and its history from the checkout `repo`, as bytes; `repo` is
+    not changed. Refuses when the checkout lacks the rev."""
+    if not (repo / '.git').exists():
+        sys.exit(f'git package {name}: no checkout at {repo} (give --source {repo.name}=PATH)')
+    have = subprocess.run(['git', '-C', str(repo), 'cat-file', '-e', f'{rev}^{{commit}}'],
+                          capture_output=True, check=False)
+    if have.returncode:
+        sys.exit(f'git package {name}: {repo} has no commit {rev}, which .cinchlock names; fetch it there')
+    with tempfile.TemporaryDirectory() as tmp:
+        clone = Path(tmp) / 'clone'
+
+        def git(*a):
+            subprocess.run(['git', *a], check=True, capture_output=True)
+        git('clone', '--quiet', '--no-checkout', '--shared', str(repo), str(clone))
+        git('-C', str(clone), 'branch', 'cinch-dep', rev)
+        git('-C', str(clone), 'bundle', 'create', '--quiet', f'{tmp}/b', 'refs/heads/cinch-dep')
+        return Path(f'{tmp}/b').read_bytes()
+
+
+def _add(tar, name, data):
+    info = tarfile.TarInfo(name)
+    info.size, info.mode = len(data), 0o644
+    tar.addfile(info, io.BytesIO(data))
 
 
 def _paths(v):
