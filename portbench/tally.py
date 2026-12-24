@@ -232,19 +232,28 @@ def reference(timed):
     return f"ports/tally/{max((e.summary.context['date'][:10] for e in timed), default='none')}"
 
 
-TITLE = ("Cinch Ports: Cinch's time over the Rust crate's and the Python package's, "
-         "time ratio, each port's newest run")
+def title(sp):
+    """The tally chart's title: the finding, the geometric means over the ports, in words."""
+    means = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
+    said = [f"{render.times_word(means[r])} than the {an.ROLE_LABEL[r]}" for r in ROLES if means[r]]
+    return (f"Cinch Ports: Cinch is {' and '.join(said)}, geometric mean over {len(sp.means)} ports "
+            f"(time ratio, lower is faster)")
+
+
+def subtitle(timed):
+    """The one line under it: what a row is, the reference, and Preliminary where any run is."""
+    parts = ["each port's newest run, one row per case", reference(timed)]
+    if any(render.preliminary(e.summary.context) for e in timed):
+        parts.append("Preliminary: not every run reviewed for integrity")
+    return " · ".join(parts)
 
 
 def chart(sp, timed, path, edit):
     an.setup()
     fig, ax = an.plt.subplots(figsize=(7.5, 0.6 + 0.45 * len(sp.chart_rows)))
     an.dot_rows(ax, sp.chart_rows, ref_line=1)
-    ax.set_xlabel("time ratio, Cinch's time over the competitor's (log scale; below 1, Cinch is faster): "
-                  "each round a faint dot, the median a large one with its 95% interval")
-    unreviewed = any(render.preliminary(e.summary.context) for e in timed)
-    ax.set_title((f"{render.SHORT_LABEL}\n" if unreviewed else "") + f"{TITLE}\n{reference(timed)}",
-                 loc="left", color=an.INK)
+    ax.set_xlabel("time ratio, Cinch's time over the competitor's (log scale; below 1, Cinch is faster)")
+    ax.set_title(f"{title(sp)}\n{subtitle(timed)}", loc="left", color=an.INK)
     ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
     an.save(fig, path)
     render.stamp_svg(path, edit, SOURCE)
@@ -336,7 +345,7 @@ def write(out, entries, public):
         f"round of one process. The chart shows every round and each median's 95% interval; the line "
         f"under the cases says which differences are significant. A figure holds for its machine and "
         f"compiler, which every row names.\n\n"
-        f"![{TITLE}, {reference(timed)}](results.svg)\n\n{TITLE}, reference `{reference(timed)}`.\n\n"
+        f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
         f"## Per case\n\n"
         f"| port | case: what it times | machine | compiler | Cinch, median ms per call | "

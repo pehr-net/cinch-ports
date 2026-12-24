@@ -148,6 +148,53 @@ def title(ctx):
 # What a record lacks the words for shows as this, so the gap is seen rather than papered over.
 NO_DESCRIPTION = "(no description)"
 UNIT = "milliseconds per call"
+DIRECTION = "time per call, lower is faster"
+# How to read a chart's marks: said under it, since the title and subtitle carry what it shows.
+READING = ("Each round is a faint dot and each median a large one with its 95% interval; "
+           "the axis is logarithmic.")
+
+
+def times_word(r):
+    """A time ratio, Cinch's over another's, as words: '3.1x slower', '13x faster', 'as fast'."""
+    if r is None:
+        return None
+    if abs(r - 1) < 0.05:
+        return "about as fast"
+    return f"{an.fmt_speed(r)}x slower" if r > 1 else f"{an.fmt_speed(1 / r)}x faster"
+
+
+def headline_impl(summary, case):
+    """The library a case's finding names: its Rust crate, else the first other library it ran,
+    never a variant (a second way to the same library)."""
+    impls, ours = summary.implementations, summary.cinch()
+    ran = [n for n in case.samples if n != ours and not impls[n].get("variant") and case.comparisons.get(n)]
+    return next((n for n in ran if impls[n]["role"] == "rust"), ran[0] if ran else None)
+
+
+def finding(summary):
+    """The chart's title: the comparison it shows, in words, with its unit and direction. One
+    case: Cinch's time against its headline library's; several: the range, each end named."""
+    ctx, port = summary.context, summary.context["port"]
+    found = [(case, n, case.comparisons[n].ratio.median) for case in summary.cases
+             if (n := headline_impl(summary, case))]
+    if not found:
+        return f"{port}: {subject(ctx)} ({DIRECTION})"
+    libs = sorted({n for _, n, _ in found})
+    against = libs[0] if len(libs) == 1 else " and ".join(libs)
+    if len(found) == 1:
+        return f"{port} is {times_word(found[0][2])} than {against} ({DIRECTION})"
+    lo, hi = min(found, key=lambda f: f[2]), max(found, key=lambda f: f[2])
+    return (f"{port} against {against}: from {times_word(lo[2])} ({lo[0].name}) "
+            f"to {times_word(hi[2])} ({hi[0].name}) ({DIRECTION})")
+
+
+def subtitle(summary):
+    """The one line under the title: the key operation and its input (`subject`), the run's
+    reference, and Preliminary where the record is unreviewed."""
+    parts = [subject(summary.context), reference(summary)]
+    if preliminary(summary.context):
+        parts.append("Preliminary: not reviewed for integrity")
+    return " · ".join(parts)
 
 
 def subject(ctx):
@@ -164,15 +211,14 @@ def reference(summary):
 
 
 def full_title(summary):
-    """What was measured, in its unit, and the run: the title of a port's chart and section."""
-    ctx = summary.context
-    return f"{ctx['port']}: {subject(ctx)}, {UNIT} ({ctx['date'][:10]}, {ctx['machine']})"
+    """A chart's title and subtitle as one line of text, for a section heading or an image's alt."""
+    return f"{finding(summary)}: {subtitle(summary)}"
 
 
 def case_label(summary, case):
     """A case's short name with the line the record gives it (`cases`)."""
     desc = (summary.context.get("cases") or {}).get(case.name)
-    return f"{case.name}: {desc}" if desc else f"{case.name} {NO_DESCRIPTION}"
+    return f"{desc} ({case.name})" if desc else f"{NO_DESCRIPTION} ({case.name})"
 
 
 # A record is preliminary until a review of its integrity writes `review` into it (README.md,
@@ -189,10 +235,6 @@ def preliminary(ctx):
     return (f"**Preliminary.** These figures are the wall-clock time of one call on a shared VM "
             f"({ctx['machine']}, load {load} at the start of the run; clock: {ctx['clock']}), "
             f"and have not been reviewed for integrity.")
-
-
-def chart_title(ctx, text):
-    return f"{SHORT_LABEL}\n{text}" if preliminary(ctx) else text
 
 
 def impl_version(ctx, impl):
@@ -298,9 +340,8 @@ def chart(summary, path):
     per_row = max(len(p) for _, p in rows)
     fig, ax = an.plt.subplots(figsize=(7.5, 0.5 + len(rows) * (0.25 + 0.17 * per_row)))
     an.dot_rows(ax, rows)
-    ax.set_xlabel(f"time, {UNIT} (log scale; lower is faster): each round a faint dot, "
-                  "the median a large one with its 95% interval")
-    ax.set_title(chart_title(summary.context, f"{full_title(summary)}\n{reference(summary)}"), loc="left", color=an.INK)
+    ax.set_xlabel(f"time, {UNIT} (log scale; lower is faster)")
+    ax.set_title(f"{finding(summary)}\n{subtitle(summary)}", loc="left", color=an.INK)
     ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
     an.save(fig, path)
     stamp_svg(path, "the records in bench/results/ (by a bench run)")
@@ -362,7 +403,7 @@ def label_line(ctx):
 def section(summary, record_name, svg, level="##", svg_dir="."):
     return (f"{level} {full_title(summary)}\n\n{label_line(summary.context)}Reference: `{reference(summary)}`.\n\n"
             f"{context_block(summary, record_name)}\n\n"
-            f"![{full_title(summary)}, {reference(summary)}]({svg_dir}/{svg})\n\n"
+            f"![{full_title(summary)}]({svg_dir}/{svg})\n\n{READING}\n\n"
             f"Milliseconds per call, {unit_words(summary)[0]}:\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
             f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n")
 
@@ -377,8 +418,7 @@ def readme_section(summary, record_name, svg):
                else f"Median of {rounds} rounds after a warm-up, milliseconds")
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
             f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
-            f"![{full_title(summary)}, {reference(summary)}](bench/report/{svg})\n\n"
-            f"{full_title(summary)}, reference `{reference(summary)}`.\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
+            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
             f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n"
             f"{end}")
 

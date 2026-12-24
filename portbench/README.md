@@ -163,6 +163,32 @@ table.
 Proved code that is slower is not a win, and a comparison has to say which kind of read it
 measured.
 
+## Reading a chart without its paragraph
+
+A casual reader takes in a chart's title and the one line under it, and the row labels, and
+reads nothing else. So those carry the chart alone, and everything else goes below it:
+
+- c1. **The title states the finding, with its unit and direction**: what the chart compares
+  and how it came out, such as "cinch-flatbuffers against flatbuffers-rs: from 10x faster
+  (read) to 11x slower (build) (time per call, lower is faster)". render.py computes it from the
+  record, against each case's Rust crate (else its first other library). Where a record has no
+  comparison, the title says what was measured, its unit and direction.
+- c2. **One subtitle line**: the key operation and its input (the record's `subject`, such as
+  "verify and read one 1.2 KB Arrow footer"), the chart's reference
+  (`PORT/BENCH/DATETIME-MACHINE`, by which it is cited and found again), and "Preliminary" where
+  the record is unreviewed.
+- c3. **Each row label reads alone**: the case's description first (the record's `cases`), its
+  short name after in brackets.
+- c4. **Below the chart, never needed to read it**: how to read the marks, the machine and its
+  load, the compiler and its patches, the method, the tables. Every column header there names
+  its unit, and every ratio column its direction.
+
+A port supplies the words, `subject` and `cases`, through `record.context`; render.py and
+tally.py hold no port's text. A record without them shows "(no description)" where they go,
+so the gap is seen. The tally follows the same rules: its title is the finding over the ports
+(the geometric means against the Rust crates and the Python packages), its subtitle what a row
+is, its reference `ports/tally/DATE` and Preliminary where any run is.
+
 ## Preliminary figures
 
 Figures may be published at any time, and every one is marked **preliminary** unless its record
@@ -170,10 +196,10 @@ meets the reviewed method ("Integrity"). Where it does not:
 
 - render.py puts a plain "Preliminary" label at the top of the port's report and of each
   record's section in it, at the top of the README's speed section, and in every chart's
-  title. The label names the record's machine, its `load_avg` at the start of the run and its
+  subtitle. The label names the record's machine, its `load_avg` at the start of the run and its
   `clock`, and says the figures have not been reviewed for integrity.
 - tally.py does the same at the top of results.md, naming each entry whose newest record is
-  unreviewed, and in the title of results.svg.
+  unreviewed, and in the subtitle of results.svg.
 
 The label is driven by the records alone. record.py checks the record against the method as it
 writes it (`record.method_failures`) and writes `context.review` only when nothing is unmet,

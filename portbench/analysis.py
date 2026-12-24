@@ -218,6 +218,11 @@ def fmt_ratio(x):
     return f"{x:#.3g}" if x < 100 else f"{x:.0f}"
 
 
+def fmt_speed(x):
+    """A speed-up or slow-down factor for a title: two significant figures, whole above 10."""
+    return f"{x:.0f}" if x >= 10 else f"{x:.1f}"
+
+
 def setup():
     plt.rcParams.update({
         "svg.hashsalt": "portbench",       # stable element ids, so a rerun writes the same bytes

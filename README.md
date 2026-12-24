@@ -269,6 +269,11 @@ Done: `compare` runs every case on all three, and the answers agree.
 
 ### m7. Benchmarks: the record, and the Preliminary label
 
+A chart is read by its title and one subtitle line, so a record says in words what its bench
+measures (`subject`: the key operation and its input) and what each case times (`cases`);
+render.py makes the title the finding, with its unit and direction (portbench/README.md,
+"Reading a chart without its paragraph"). Give them from the first record.
+
 A comparison writes one **record**: Google Benchmark's JSON, a `context` describing the run
 and one `benchmarks` entry per measured round per implementation, so every summary is computed
 later from the raw samples. The port's `bench/compare.py` collects
