@@ -456,6 +456,16 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
     short name the file uses (`concat`, `map`, `from-i64`, `new` from several modules, as Arrow
     found): a selection can bring in only one of them bare, and the qualifier says which.
 
+  A file that wants some names bare and the rest through an alias writes the two on separate
+  lines, `import data/string (String)` then `import data/string as string`. The one-line
+  `import data/string (String) as string` is refused, by the seed with "module data/string takes
+  no parameters" and by Stage 3 with "applied imports require module-argument elaboration":
+  `import M (args) as m` is the form that instantiates a parameterized module with `args`. A
+  name a module passes on with `export module X` is selected from X itself, `import
+  slh-dsa/params (SlhParams)` rather than through `slh-dsa/dsa`, which re-exports it: both
+  compilers re-export only the names of X that the re-exporting module imported, though the
+  reference says the whole surface (the Patch Series' friction log, item 93).
+
   A whole-module `import data/bytes` brings every export in bare, as Python's `from x import *`
   does (qualified uses, `bytes/len-i64`, work under it too, on both compilers), so a port never
   writes one. `import M hiding (x)` is the same with exceptions, so it is
