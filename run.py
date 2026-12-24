@@ -17,6 +17,7 @@ import argparse
 import io
 import json
 import os
+import secrets
 import shlex
 import sys
 import tarfile
@@ -70,6 +71,8 @@ def main():
     ap.add_argument('--window-id', metavar='NAME', default=os.environ.get('CINCH_PORTS_WINDOW'),
                     help='the window a timing step runs in, for a record that may be reviewed (default: $CINCH_PORTS_WINDOW); '
                          'without one a timing step runs as a build on any machine, its record Preliminary')
+    ap.add_argument('--keep', action='store_true',
+                    help="leave this run's tree and output on the machine, and print where (removed after a day)")
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
                     help='where a source port.json names is checked out (default: beside the port)')
     runners.add_arguments(ap)
@@ -96,20 +99,30 @@ def main():
     timing = bool(step.get('timing')) and bool(args.window_id)
     target = r.pick(args.target, timing=timing)
     machine, lane = r.machine(target), port.lane()
-    places = r.places(target, port.name, lane)
+    # Each run ships to a tree and an output of its own, so runs of one checkout overlap safely;
+    # what a build reuses stays in the lane's PORT_CACHE.
+    run_id = f'{os.getpid()}{secrets.token_hex(2)}'
+    places = r.places(target, port.name, lane, run_id)
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
     env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
            'PORT_SOURCES': json.dumps(port.source_commits(), separators=(',', ':')),
            'PORT_TIMING': '1' if timing else '0'}
-    if (code := r.ship(target, port.name, lane, port.pack())) != 0:
+    if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
-    code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing, window=args.window_id)
-    if code == runners.SSH_LOST:
-        sys.exit(f'{machine}: the connection was lost')
-    if code == 0 and not args.sh:
-        code = bring_back(r, target, port, step, places)
+    try:
+        code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing,
+                        window=args.window_id, run=run_id)
+        if code == runners.SSH_LOST:
+            sys.exit(f'{machine}: the connection was lost')
+        if code == 0 and not args.sh:
+            code = bring_back(r, target, port, step, places)
+    finally:
+        if args.keep:
+            print(f"kept on {machine}: {places['PORT_TREE']} {places['PORT_OUT']}", file=sys.stderr)
+        else:
+            r.clean(target, port.name, lane, run_id)
     return code
 
 

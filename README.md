@@ -454,6 +454,14 @@ place but `PORT_SRC` carries it. The commit is read from the same checkout just 
 is packed, and reaches the step as `$PORT_COMMIT`; the record comes back from that lane's
 `PORT_OUT` only. Fetched sources are keyed by their pins and shared.
 
+Two runs of one checkout at once (a probe while a compare runs, a chain of steps started twice)
+are kept apart the same way, one level down: each invocation of `run.py` gets a run id, and
+`PORT_TREE` and `PORT_OUT` carry it too, so a second ship never replaces the tree a running
+step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs. The
+driver removes the run's tree and output when its step ends and anything it brings back is
+back; `--keep` leaves them and prints where. A run killed before then leaves them, and the next
+ship of that lane removes those a day old.
+
 ## Moving a port onto the kit
 
 A port with an `infra/run.py` of its own (copied from another port) moves in one branch:
@@ -604,7 +612,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and
   `PORT_HOST`, the physical machine a virtual one runs on (which it cannot see), for a record
   to name;
-- h3. **ship**: replace `PORT_TREE` with the packed files;
+- h3. **ship**: put the packed files in this run's `PORT_TREE`, made new; and optionally
+  **clean**: remove this run's `PORT_TREE` and `PORT_OUT` when the driver is done with them
+  ("Lanes");
 - h4. **run**, in one of two sandboxes it must actually enforce:
   `fetch` reaches the internet and none of your private networks, runs nothing it downloads,
   and writes only `PORT_SRC`, `PORT_TREE` and its package caches; `build` has no
@@ -630,7 +640,8 @@ Interrupted, a runner stops what it started: a step outlives a dropped connectio
 transient systemd unit as a user of its own, the sandboxes as systemd properties
 (`PrivateNetwork=yes` for build; `IPAddressDeny=` every private range, `IPAddressAllow=` the
 resolver, for fetch), optional build slots so a machine runs no more builds than its memory
-holds, and lanes so two checkouts sharing a machine never replace each other's tree. Your
+holds, and lanes and run ids so two checkouts, or two runs of one, sharing a machine never
+replace each other's tree. Your
 runner file configures it, with your machines, paths and compilers; it is not edited. Its
 docstring lists what the machine needs.
 

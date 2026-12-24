@@ -127,20 +127,31 @@ class SystemdSsh(Runner):
     def machine(self, target):
         return self.machines[target]['machine']
 
-    def places(self, target, port, lane=''):
-        h = self.home
-        return {'PORT_TREE': f'{h}/work/{port}-tree{lane}', 'PORT_OUT': f'{h}/work/{port}-out{lane}',
+    def places(self, target, port, lane='', run=''):
+        h, r = self.home, f'-{run}' if run else ''
+        return {'PORT_TREE': f'{h}/work/{port}-tree{lane}{r}', 'PORT_OUT': f'{h}/work/{port}-out{lane}{r}',
                 'PORT_CACHE': f'{self.target_dir}/{port}{lane}', 'PORT_SRC': f'{h}/src/{port}', **self.cinch}
 
-    def ship(self, target, port, lane, tar_gz):
-        tree = self.places(target, port, lane)['PORT_TREE']
-        u = self.user
-        put = (f'sudo rm -rf {tree} && sudo install -d -o {u} -g {u} {tree} && '
+    def ship(self, target, port, lane, tar_gz, run=''):
+        tree = self.places(target, port, lane, run)['PORT_TREE']
+        u, w = self.user, shlex.quote(f'{self.home}/work')
+        # A run's tree and output go when its step ends (clean); a run killed before then leaves
+        # them, so a ship also removes this lane's run directories a day old.
+        stale = (f'sudo find {w} -maxdepth 1 -mindepth 1 -type d -mmin +1440 '
+                 f'\\( -name {shlex.quote(f"{port}-tree{lane}-*")} -o -name {shlex.quote(f"{port}-out{lane}-*")} \\) '
+                 f'-exec rm -rf {{}} + ; ')
+        put = (f'{stale}sudo rm -rf {tree} && sudo install -d -o {u} -g {u} {tree} && '
                f'sudo -u {u} tar -xz --no-same-owner -C {tree}')
         return self.ssh(target, put, input=tar_gz).returncode
 
-    def properties(self, target, port, lane, sandbox):
-        p = self.places(target, port, lane)
+    def clean(self, target, port, lane, run):
+        if not run:
+            return 0
+        p = self.places(target, port, lane, run)
+        return self.ssh(target, f"sudo rm -rf {shlex.quote(p['PORT_TREE'])} {shlex.quote(p['PORT_OUT'])}").returncode
+
+    def properties(self, target, port, lane, sandbox, run=''):
+        p = self.places(target, port, lane, run)
         props = [*COMMON, *([f'Slice={self.unit_slice}'] if self.unit_slice else [])]
         if sandbox == 'fetch':
             rw = [p['PORT_SRC'], p['PORT_TREE'], *self.fetch_writable]
@@ -152,8 +163,8 @@ class SystemdSsh(Runner):
     def unit_name(self, port, lane):
         return f'cinch-ports-{port}{lane}-{os.getpid()}'
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None):
-        p = self.places(target, port, lane)
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run=''):
+        p = self.places(target, port, lane, run)
         u = self.user
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
         prep = f'sudo install -d -o {u} -g {u} {dirs} && '
@@ -174,7 +185,7 @@ class SystemdSsh(Runner):
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
                  f'--unit={self.unit_name(port, lane)}', f'--working-directory={p["PORT_TREE"]}']
         words += [f'--setenv={k}={v}' for k, v in full.items()]
-        words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox)]
+        words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox, run)]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
         line = prep + shlex.join([*words, *lock, 'bash', '-c', script])
         try:

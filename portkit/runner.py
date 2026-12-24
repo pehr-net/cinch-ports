@@ -55,7 +55,9 @@ class Runner:
     """The interface. Methods take `target`, one of `targets()` or `any`, resolved by `pick`,
     and `lane`, the suffix the driver derives from the port's checkout (README, "Lanes"): every
     place but PORT_SRC carries it, so two checkouts of one port never share a tree, an
-    executable or an output."""
+    executable or an output. `run` names one invocation of the driver: PORT_TREE and PORT_OUT
+    carry it too, so two runs of one checkout at once never replace each other's tree or
+    output, while PORT_CACHE, what a build reuses, stays the lane's."""
 
     default = None
 
@@ -73,15 +75,16 @@ class Runner:
         """The machine's name, as records carry it (`context.machine`)."""
         raise NotImplementedError
 
-    def places(self, target, port, lane=''):
+    def places(self, target, port, lane='', run=''):
         """{place: absolute path on the machine} for every name in PLACES, for port `port`."""
         raise NotImplementedError
 
-    def ship(self, target, port, lane, tar_gz):
-        """Replace PORT_TREE with the gzipped tar's contents. Returns a status, 0 for done."""
+    def ship(self, target, port, lane, tar_gz, run=''):
+        """Put the gzipped tar's contents in this run's PORT_TREE, which is made new. Returns a
+        status, 0 for done."""
         raise NotImplementedError
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run=''):
         """Run `script` (bash) in `sandbox` ('fetch' or 'build') with PORT_TREE as its working
         directory and the places and `env` set, its output streamed, or with `capture` returned.
         Returns (status, stdout or None). A `timing` step runs only where the user allows timing,
@@ -98,6 +101,11 @@ class Runner:
     def take(self, target, path):
         """The bytes of file `path` on the machine, which is then removed; None if absent."""
         raise NotImplementedError
+
+    def clean(self, target, port, lane, run):
+        """Remove this run's PORT_TREE and PORT_OUT once its step is done and brought back.
+        Optional: a runner that keeps them does nothing."""
+        return 0
 
 
 def load(path=None):
