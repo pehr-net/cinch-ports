@@ -55,8 +55,11 @@ a prelude name (algebra/bits' `not`), which the selection must name only if that
 `also from M2` names another whole-module import exporting a different declaration under the
 same name, which only a qualifier settles. A name a selection imports is credited to the
 selection. A local binding that shares an exported name is counted as a use too, so the used list
-can be longer than the selection needs; the compiler settles it. A module whose source is in
-neither place is reported with its count unknown. An explicit constructor list, `export T (A,
+can be longer than the selection needs; the compiler settles it. A field projection is not
+traced: `b.columns` needs its record type (arrow/array's `Batch`) in scope though the file never
+names it, and the checker does not know the type of `b`. So the used list can also be shorter than
+the selection needs, and a clean report still needs a compile to say the selection is whole.
+A module whose source is in neither place is reported with its count unknown. An explicit constructor list, `export T (A,
 B)`, is not read: the checker counts T alone and says so on stderr, once for each module it
 reads (`note: MODULE: export T (A, B): ...`), without changing the exit status.
 """

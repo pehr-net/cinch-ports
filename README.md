@@ -477,9 +477,12 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   `python3 portkit/imports.py --stdlib DIR [PATH...]` checks a checkout: it reports each
   whole-module import with how many names it brings in and which the file uses bare (the
   selection to write), apart from names the prelude or a selection already supplies and names
-  another import exports differently, which it lists after, and each `hiding` without its reason. DIR is the standard library's
-  sources at the pin (the file's docstring says how to fetch them through the runner). A port
-  that fails it moves at its next migration touch, not in a sweep.
+  another import exports differently, which it lists after, each `hiding` without its reason,
+  and each one-line selection with an alias of a module that takes no parameters. DIR is the
+  standard library's sources at the pin (the file's docstring says how to fetch them through the
+  runner). It does not trace field projections (`b.columns` needs `b`'s record type in scope, a
+  name the file never writes), so a clean report still needs a compile. A port that fails it
+  moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
 
