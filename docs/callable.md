@@ -82,7 +82,7 @@ port. b1 moves the copy into the shared module.
   do not collide. The loader and the macro copy the bytes into `bytes` or `Vec<u8>` and release
   the handle. That is one run of the call and one copy, and the d pair stays for callers who
   lend their own memory. A `String` result is still refused: an export returns
-  `string-to-bytes` of it.
+  `string/to-bytes` of it.
 
 **A structure out** is bytes the caller already reads, or several scalar exports: no route
 should invent a record type before a port needs one. For FlatBuffers that means verify (a
@@ -108,7 +108,7 @@ build as cross-language.md asks:
   calls `from-bytes` itself, so the UTF-8 check is Cinch code the port's proofs cover, and
   refuses invalid text with one of its own codes. The loader and the macro pass a Python `str`
   or a Rust `&str` to a `Bytes` parameter as its UTF-8 bytes; both are valid by type, so the
-  module's check matters only to a caller from C. A text result is `string-to-bytes` of it,
+  module's check matters only to a caller from C. A text result is `string/to-bytes` of it,
   which the caller decodes.
 - i. **`Result E (Bytes)` as an export result**: a status, a pointer and a length, so an
   error is a value across the boundary and not a code the port invents. It waits for h and a
