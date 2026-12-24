@@ -468,6 +468,13 @@ back; `--keep` leaves them and prints where. What a killed run leaves has no wri
 it, so every ship of a port removes that port's trees and outputs a day old, in any lane: a
 single step that runs longer than a day would lose its tree.
 
+The driver prints the run id as it starts (`cincha: run 80157... (run.py --stop 80157... stops
+it)`). `run.py --stop RUN` stops that run's step on the machine, running or still waiting for a
+build slot, and `run.py --stop` stops every run of this checkout's lane; neither touches
+another checkout's runs or anyone else's. Ctrl-C, SIGTERM and SIGHUP to the driver stop its
+run's step the same way before it exits, so a session that ends its own driver leaves nothing
+running on the machine.
+
 ## Moving a port onto the kit
 
 A port with an `infra/run.py` of its own (copied from another port) moves in one branch:
@@ -622,6 +629,10 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
 - h3. **ship**: put the packed files in this run's `PORT_TREE`, made new; and optionally
   **clean**: remove this run's `PORT_TREE` and `PORT_OUT` when the driver is done with them
   ("Lanes");
+  optionally **stop**: end what the driver started for one run, or for every run of the
+  lane, running or queued, through the same privilege it starts steps with, and nothing else
+  (`run.py --stop`, "Lanes"); without it, `--stop` says the runner cannot, and an interrupted
+  driver leaves its step to finish;
 - h4. **run**, in one of two sandboxes it must actually enforce:
   `fetch` reaches the internet and none of your private networks, runs nothing it downloads,
   and writes only `PORT_SRC`, `PORT_TREE` and its package caches; `build` has no
