@@ -26,8 +26,8 @@ every port to offer one without copying the boundary code.
     inputs. They are data; the port writes no Rust or Python to run them.
 - b. **cinch-bindings** owns everything about crossing: the driver, the loader, the macro, the
   type mapping, packaging, the route checks and gaps. New here:
-  - b1. A Cinch module the ports ship as a source, as they ship `project/` today (`route/lend`,
-    say): the boundary's only unsafe code. It turns a lent pointer and length into `Bytes` and
+  - b1. A Cinch module, `route/lent`, beside `route/held` in `project/route/cinch/route/`,
+    which ports already receive as the cinch-bindings source: the boundary's only unsafe code. It turns a lent pointer and length into `Bytes` and
     writes a result into a lent buffer, bounds checked once. Today cinch-arrow and
     `routes/exports` each carry their own copy of `lent-u8` and `lent-null`, "kept small until
     a library module holds them".
@@ -70,7 +70,10 @@ port. b1 moves the copy into the shared module.
   The loader and the macro recognise the pair by its names, as they already recognise a
   byte-string argument, and hide it: Python returns `bytes` and raises on d3, Rust returns
   `Result<Vec<u8>, Error>`. Each sizes the buffer from a hint and calls again on d2. The cost
-  is a second run of the whole call when the first buffer was too small. For inflate a
+  is a second run of the whole call when the first buffer was too small. Writing into `out`
+  needs a store prim beside the read one: whether Stage 3 admits it as it admits `lent-u8`
+  is the first thing the pilot checks (nobody has built either result shape yet; the routes'
+  owner, 2026-12-23). For inflate a
   `max_out` argument bounds that, and the record (c2) shows it.
 - e. **Later, with a compiler patch: `Bytes` as a result.** The generated C wrapper returns a
   `#[repr(C)]` pair, pointer and length, of a copy the runtime allocates, and the runtime
@@ -128,7 +131,10 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
   serves requests, and safe to call from several threads. The manifest already carries each
   export's Cinch type. port.json's `exports` says which effects are allowed (`"effects":
   "pure"` for a decoder; cinch-arrow's `sum` reads a path, so `"io"`), and c1 refuses an export
-  whose type exceeds that. The loader shows the type in `help()` and the macro in the item's
+  whose type exceeds that. A write into the caller's memory is an effect, so a d export's
+  own type carries `[IO]`: until h, its purity rests on review of its wrapper, a few lines
+  of a1 calling one function of the port's API whose type has no `[IO]`. With h the export
+  returns its bytes and its own type says pure. The loader shows the type in `help()` and the macro in the item's
   documentation, so a caller sees the claim where they call.
 - m. **Failure is a value or a stopped process, never a wrong answer.** A decoder returns its
   errors (d3). What the runtime cannot return (allocation failure, an internal assertion) stops
