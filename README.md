@@ -457,6 +457,13 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
     short name the file uses (`concat`, `map`, `from-i64`, `new` from several modules, as Arrow
     found): a selection can bring in only one of them bare, and the qualifier says which.
 
+  A selection also claims its module's last segment as a qualifier: `import parquet/bytes
+  (set-u8)` binds `bytes/set-u8` as well as `set-u8`. So no alias may be the last segment of
+  another module the file selects from when both modules export a selected name; Stage 3 refuses
+  the program ("ambiguous qualified import: bytes/set-u8") though nothing in it writes that name,
+  and the seed accepts it (the Patch Series' friction log, item 99). Give the aliased module
+  another alias, `import data/bytes as data-bytes`, with a comment saying why.
+
   A file that wants some names bare and the rest through an alias writes the two on separate
   lines, `import data/string (String)` then `import data/string as string`. The one-line
   `import data/string (String) as string` is refused, by the seed with "module data/string takes
@@ -478,9 +485,10 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   whole-module import with how many names it brings in and which the file uses bare (the
   selection to write), apart from names the prelude or a selection already supplies and names
   another import exports differently, which it lists after, each `hiding` without its reason,
-  and each one-line selection with an alias of a module that takes no parameters. DIR is the
-  standard library's sources at the pin (the file's docstring says how to fetch them through the
-  runner). It does not trace field projections (`b.columns` needs `b`'s record type in scope, a
+  each one-line selection with an alias of a module that takes no parameters, and each alias that
+  a selection's last segment also claims. DIR is the standard library's sources at the pin (the
+  file's docstring says how to fetch them through the runner); a port built with other
+  repositories' modules names each with `--source DIR`. It does not trace field projections (`b.columns` needs `b`'s record type in scope, a
   name the file never writes), so a clean report still needs a compile. A port that fails it
   moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that

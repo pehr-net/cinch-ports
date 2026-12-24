@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hold a port's imports to the kit's rule: a module's exports never enter a port's scope unasked.
 
-    python3 portkit/imports.py --stdlib scratch/stdlib [PATH...]   # PATH: default .
+    python3 portkit/imports.py --stdlib scratch/stdlib [--source DIR]... [PATH...]   # PATH: default .
 
 Every `import` in a .cinch file under PATH (`git ls-files`) must be one of
 
@@ -13,7 +13,7 @@ A selection and an alias of an ordinary module go on two lines, `import data/byt
 then `import data/bytes as bytes`: on one line both compilers read the selection as a
 module's arguments and refuse it.
 
-and three forms are reported:
+and four things are reported:
 
 - a whole-module import, `import M` alone, which brings every name M exports into scope bare,
   as Python's `from M import *` does. Each is printed with the names the file uses bare from it,
@@ -29,11 +29,18 @@ and three forms are reported:
 
       FILE:LINE: import M (...) as ALIAS: M takes no parameters; write the selection and the alias on two lines
 
+- an alias that a selection's module also claims. `import n/x (f)` binds `x/f` as well as `f`, by
+  n/x's last segment, so beside `import m/x as x`, where m/x exports an `f` of its own, Stage 3
+  refuses the program ("ambiguous qualified import: x/f") though nothing in it writes `x/f`:
+
+      FILE:LINE: import M as ALIAS: ALIAS/f is also bound by `import S (f)`; give M another alias
+
 The prelude, which every module sees without an import, is the language's and is not reported.
 Exit 0 when nothing is reported, 1 otherwise, 2 for a bad command line.
 
-What M exports is read from source: the checkout's own modules (`a/b` is a/b.cinch under PATH)
-and the standard library's, under --stdlib, the stdlib package of the Stage 3 tree at the pin,
+What M exports is read from source: the checkout's own modules (`a/b` is a/b.cinch under PATH),
+those of other repositories it ships (`--source DIR`, repeated: the directory `a/b.cinch` is
+under, such as ../cinch-arrow or ../cinch-bindings/project/route/cinch) and the standard library's, under --stdlib, the stdlib package of the Stage 3 tree at the pin,
 which the kit fetches with
 
     python3 run.py --sh 'tar -C "$CINCH_STAGE3_TREE"/packages/stdlib -cz .' > scratch/stdlib.tgz
@@ -263,6 +270,27 @@ def parameterized(path):
     return any(re.match(r'module\s*\(', line) for line in path.read_text(errors='replace').splitlines())
 
 
+def last_segment_clashes(imports, lines, library):
+    """{line number of `import M as a`: (a, {name: selecting module})} for each name M exports that a
+    selection from another module whose last segment is `a` binds as `a/name` too. A selection from
+    a module not found counts by name alone."""
+    selections = [(module, names) for _, module, form, names in imports if form == 'select']
+    found = {}
+    for n, module, form, _ in imports:
+        alias = re.search(r'^import\s+\S+\s+as\s+([\w-]+)', code_of(lines[n - 1])) if form == 'alias' else None
+        if not alias:
+            continue
+        ours, clash = library.exports(module) or {}, {}
+        for other, names in selections:
+            if other == module or other.split('/')[-1] != alias.group(1):
+                continue
+            theirs = library.exports(other) or {}
+            clash.update({name: other for name in names if name in ours and ours[name] != theirs.get(name)})
+        if clash:
+            found[n] = (alias.group(1), clash)
+    return found
+
+
 def check(path, library):
     """The report's lines for one .cinch file."""
     lines = path.read_text(errors='replace').splitlines()
@@ -272,8 +300,16 @@ def check(path, library):
     selected = set().union(*(names for _, _, form, names in imports if form == 'select'))
     prelude = library.exports('prelude') or {}
     whole = {module: library.exports(module) for _, module, form, _ in imports if form == 'whole'}
+    clashes = last_segment_clashes(imports, lines, library)
     out = []
     for n, module, form, _ in imports:
+        if n in clashes:
+            alias, names = clashes[n]
+            for other in sorted(set(names.values())):
+                shared = sorted(name for name, m in names.items() if m == other)
+                bound = ', '.join(f'{alias}/{name}' for name in shared)
+                out.append(f'{path}:{n}: import {module} as {alias}: {bound} is also bound by '
+                           f'`import {other} ({", ".join(shared)})`; give {module} another alias')
         if form == 'hiding':
             said = '--' in lines[n - 1] or (n > 1 and lines[n - 2].lstrip().startswith('--'))
             if not said:
@@ -311,10 +347,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('paths', nargs='*', default=[Path('.')], type=Path, help='checkouts or directories (default .)')
     ap.add_argument('--stdlib', type=Path, help="the standard library's sources (its stdlib package)")
+    ap.add_argument('--source', type=Path, action='append', default=[], metavar='DIR',
+                    help="another repository's modules the checkout is built with (may repeat)")
     args = ap.parse_args()
     report, notes = [], []
     for root in args.paths:
-        roots = [root, *([args.stdlib] if args.stdlib else [])]
+        roots = [root, *args.source, *([args.stdlib] if args.stdlib else [])]
         library = Library(roots)
         for path in tracked(root):
             report += check(path, library)

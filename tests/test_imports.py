@@ -86,6 +86,31 @@ class Imports(unittest.TestCase):
         self.assertEqual(imports.imports_of(['import data/bytes (len-i64) as bytes', 'import data/bytes (get)']),
                          [(1, 'data/bytes', 'instance', {'len-i64'}), (2, 'data/bytes', 'select', {'get'})])
 
+    def clash(self, text, *options):
+        (self.repo / 'port').mkdir(exist_ok=True)
+        (self.repo / 'port/bytes.cinch').write_text('export get, put\n\nget: Int\nget = 0\n\nput: Int\nput = 0\n')
+        (self.repo / 'main.cinch').write_text(text + '\nmain: Int\nmain = 0\n')
+        argv = [sys.executable, str(KIT / 'portkit/imports.py'), '--stdlib', str(self.lib), *options, str(self.repo)]
+        return subprocess.run(argv, capture_output=True, text=True, check=False).stdout.splitlines()  # noqa: S603
+
+    def test_an_alias_a_selection_s_last_segment_also_claims_is_reported(self):
+        self.assertEqual(self.clash('import data/bytes as bytes\nimport port/bytes (get, put)\n'),
+                         [(f'{self.repo}/main.cinch:1: import data/bytes as bytes: bytes/get is also bound by '
+                          '`import port/bytes (get)`; give data/bytes another alias')])
+
+    def test_a_shared_last_segment_without_a_shared_name_passes(self):
+        self.assertEqual(self.clash('import data/bytes as bytes\nimport port/bytes (put)\n'), [])
+        self.assertEqual(self.clash('import data/bytes as data-bytes\nimport port/bytes (get)\n'), [])
+        self.assertEqual(self.clash('import data/bytes as bytes\nimport data/bytes (get)\n'), [])
+
+    def test_a_source_s_modules_are_read(self):
+        other = Path(self.dir.name) / 'other'
+        (other / 'arrow').mkdir(parents=True)
+        (other / 'arrow/buf.cinch').write_text('export wide\n\nwide: Int\nwide = 0\n')
+        text = 'import arrow/buf\n'
+        self.assertIn('its exports not found', self.clash(text)[0])
+        self.assertIn('1 names in scope bare; used bare: none', self.clash(text, '--source', str(other))[0])
+
     def test_a_copy_untracked_inside_a_checkout_is_still_read(self):
         subprocess.run(['git', 'init', '-q', self.dir.name], check=True)  # noqa: S603, S607
         self.assertIn('import data/bytes: 3 names in scope bare; used bare: len-i64', self.lines())
