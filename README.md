@@ -475,6 +475,32 @@ another checkout's runs or anyone else's. Ctrl-C, SIGTERM and SIGHUP to the driv
 run's step the same way before it exits, so a session that ends its own driver leaves nothing
 running on the machine.
 
+## Git dependencies
+
+A port that depends on another Cinch package names it in `package.toml` as a `[[dependencies]]`
+row with `source = "git"`, the package's public `url`, and the `rev` it pins, then commits the
+`.cinchlock` that `cinch pkg install` writes and ships both. The first lock is made by a
+build step that runs `cinch pkg install` and brings `.cinchlock` back: the manifest's revs are
+in the store already. A build step has no network, so the driver carries each package across
+itself:
+
+- g1. Packing the tree, it reads the shipped `package.toml` and `.cinchlock` and, for each git
+  package either names, makes a git bundle of its `rev` from the workstation's checkout of it:
+  beside the port, named as the url's last part (`.../cinch-flatbuffers.git` is `../cinch-flatbuffers`), or where
+  `--source cinch-flatbuffers=PATH` says. The checkout's history must hold the rev; its
+  working tree is never read. The bundles, `list` and `git-deps.sh` go under `.cinch-deps/`.
+- g2. Before every build step it runs `.cinch-deps/git-deps.sh`, which clones each bundle at
+  its rev into `$CINCH_STORE/git-packages/KEY`, where `cinch pkg install` looks for a git source
+  (KEY is the first 32 hex digits of the sha256 of the url, a newline and the rev), with
+  `origin` set to the url. An entry already there at the rev with a clean status is kept.
+- g3. The port's step then runs `cinch pkg install --locked`, which installs into `vendor/`
+  from the store and fetches nothing, and refuses a `.cinchlock` that no longer matches
+  `package.toml` or a package whose content changed.
+
+Stage 3 reads `[[dependencies]]`, installs a git source from the store and checks the lock
+with cinch-patch-series' stage3/0037 to 0039. The runner gives nothing for this beyond
+`CINCH_STORE`, a store the build sandbox writes.
+
 ## Moving a port onto the kit
 
 A port with an `infra/run.py` of its own (copied from another port) moves in one branch:
@@ -529,6 +555,7 @@ One object, strictly parsed (no duplicate keys):
 | `port` | the port's name, lower case, such as `cinch-flatbuffers`; the runner keys its directories by it |
 | `ship` | the port's paths that go to the runner's machine, directories whole; build output, caches, `.git`, `scratch/` and editor litter never ship |
 | `sources` | optional: other repositories laid over the tree's root, each `{"ship": [paths]}` or `{"ship_file": "ship.json"}` (that repository's own list); found beside the port, or where `--source NAME=PATH` says. A path two repositories ship is refused. Each source's commit reaches the step as `$PORT_SOURCES` |
+| `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
@@ -625,7 +652,8 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and
   `PORT_HOST`, the physical machine a virtual one runs on (which it cannot see), for a record
-  to name;
+  to name; and `CINCH_STORE`, a Cinch package store the build sandbox writes, for a port with
+  git dependencies ("Git dependencies");
 - h3. **ship**: put the packed files in this run's `PORT_TREE`, made new; and optionally
   **clean**: remove this run's `PORT_TREE` and `PORT_OUT` when the driver is done with them
   ("Lanes");

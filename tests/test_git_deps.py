@@ -1,0 +1,118 @@
+"""A port whose package.toml or .cinchlock names a git package: the packed tree holds a bundle of its rev and
+.cinch-deps/git-deps.sh, which lays it into a store as Cinch's `pkg install` looks for it. Run
+here with git and bash alone; that Cinch then installs from the store only a machine shows.
+
+    python3 -m unittest discover -s tests
+"""
+import io
+import json
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from portkit.port import DEPS, Port, store_key  # noqa: E402
+
+URL = 'https://example.org/pkgs/greet.git'
+
+
+def git(*a, cwd=None):
+    env = {**os.environ, 'GIT_AUTHOR_NAME': 't', 'GIT_AUTHOR_EMAIL': 't@example.org',
+           'GIT_COMMITTER_NAME': 't', 'GIT_COMMITTER_EMAIL': 't@example.org'}
+    return subprocess.run(['git', '-c', 'init.defaultBranch=main', *a], cwd=cwd, env=env, check=True,
+                          capture_output=True, text=True).stdout.strip()
+
+
+class GitDeps(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        top = Path(self.tmp.name)
+        self.dep = top / 'greet'
+        self.dep.mkdir()
+        git('init', '-q', cwd=self.dep)
+        (self.dep / 'greet.cinch').write_text('one\n')
+        git('add', '.', cwd=self.dep)
+        git('commit', '-qm', 'one', cwd=self.dep)
+        self.rev = git('rev-parse', 'HEAD', cwd=self.dep)
+        (self.dep / 'greet.cinch').write_text('two\n')
+        git('commit', '-qam', 'two', cwd=self.dep)  # the checkout is past the locked rev
+        self.port = top / 'app'
+        (self.port / 'steps').mkdir(parents=True)
+        (self.port / 'steps' / 'build.sh').write_text('true\n')
+        (self.port / 'port.json').write_text(json.dumps({
+            'port': 'app', 'ship': ['port.json', 'steps', '.cinchlock'],
+            'steps': {'build': {'help': 'h', 'sandbox': 'build', 'script': 'steps/build.sh'}}}))
+        self.lock(self.rev)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def lock(self, rev):
+        (self.port / '.cinchlock').write_text(json.dumps({'schema': 1, 'packages': [
+            {'name': 'acme/greet', 'package_id': 'x', 'source_dir': 'vendor/acme/greet/0.1.0',
+             'version': '0.1.0', 'source': {'kind': 'git', 'url': URL, 'rev': rev}},
+            {'name': 'acme/local', 'package_id': 'y', 'source_dir': 'vendor/acme/local/0.1.0',
+             'version': '0.1.0', 'source': {'kind': 'path', 'path': '../local'}}]}))
+
+    def unpack(self):
+        tree = Path(self.tmp.name) / 'tree'
+        with tarfile.open(fileobj=io.BytesIO(Port(self.port).pack()), mode='r:gz') as tar:
+            tar.extractall(tree, filter='data')
+        return tree
+
+    def seed(self, tree, store):
+        return subprocess.run(['bash', f'{tree}/{DEPS}/git-deps.sh'], env={**os.environ, 'CINCH_STORE': str(store)},
+                              capture_output=True, text=True, check=False)
+
+    def test_the_locked_rev_is_seeded_with_the_lock_url_as_origin(self):
+        tree, store = self.unpack(), Path(self.tmp.name) / 'store'
+        self.assertEqual((tree / DEPS / 'list').read_text(), f'{store_key(URL, self.rev)} {URL} {self.rev}\n')
+        got = self.seed(tree, store)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        entry = store / 'git-packages' / store_key(URL, self.rev)
+        self.assertEqual(git('rev-parse', 'HEAD', cwd=entry), self.rev)
+        self.assertEqual(git('remote', 'get-url', 'origin', cwd=entry), URL)
+        self.assertEqual((entry / 'greet.cinch').read_text(), 'one\n')
+        self.assertEqual(git('status', '--porcelain', cwd=entry), '')
+
+    def test_a_clean_entry_is_kept_and_a_changed_one_replaced(self):
+        tree, store = self.unpack(), Path(self.tmp.name) / 'store'
+        self.seed(tree, store)
+        entry = store / 'git-packages' / store_key(URL, self.rev)
+        got = self.seed(tree, store)
+        self.assertEqual((got.returncode, got.stderr), (0, ''))
+        (entry / 'greet.cinch').write_text('edited\n')
+        got = self.seed(tree, store)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        self.assertIn('not a clean checkout', got.stderr)
+        self.assertEqual((entry / 'greet.cinch').read_text(), 'one\n')
+
+    def test_a_rev_the_checkout_lacks_is_refused(self):
+        self.lock('0' * 40)
+        with self.assertRaises(SystemExit) as e:
+            Port(self.port).pack()
+        self.assertIn('has no commit', str(e.exception))
+
+    def test_without_a_lock_the_manifest_revs_ship(self):
+        (self.port / '.cinchlock').unlink()
+        (self.port / 'package.toml').write_text(
+            f'[package]\nname = "acme/app"\nversion = "0.1.0"\n\n[[dependencies]]\nname = "acme/greet"\n'
+            f'source = "git"\nurl = "{URL}"\nrev = "{self.rev}"\nversion = "0.1.0"\n')
+        doc = json.loads((self.port / 'port.json').read_text())
+        doc['ship'] = ['port.json', 'steps', 'package.toml']
+        (self.port / 'port.json').write_text(json.dumps(doc))
+        tree = self.unpack()
+        self.assertEqual((tree / DEPS / 'list').read_text(), f'{store_key(URL, self.rev)} {URL} {self.rev}\n')
+
+    def test_a_port_without_a_lock_ships_no_deps(self):
+        (self.port / '.cinchlock').unlink()
+        (self.port / 'port.json').write_text((self.port / 'port.json').read_text().replace(', ".cinchlock"', ''))
+        self.assertFalse((self.unpack() / DEPS).exists())
+
+
+if __name__ == '__main__':
+    unittest.main()
