@@ -65,6 +65,21 @@ class Place(unittest.TestCase):
             self.assertEqual(Seen({'a': (False, 99, False, []), 'b': (True, 0, False, [])}).pick('a', place=True), 'a')
 
 
+class Refusal(unittest.TestCase):
+    """What a machine named with --target is asked before anything ships."""
+
+    LOADS = {'a': (True, 0, False, ['/driver']), 'b': (False, 9, True, []), 'c': None}  # noqa: RUF012
+
+    def test_a_named_machine_without_the_compilers_is_refused_and_says_what_makes_them(self):
+        r = Seen(self.LOADS)
+        self.assertEqual(r.refusal('a'), 'a lacks /driver')
+        r.absent = lambda target, lacking: f'on {target} make {lacking[0]}'
+        self.assertEqual(r.refusal('a'), 'a lacks /driver\non a make /driver')
+
+    def test_a_busy_machine_with_them_is_not_and_a_silent_one_is(self):
+        self.assertEqual([Seen(self.LOADS).refusal(t) for t in 'bc'], ['', 'c does not answer'])
+
+
 class Load(unittest.TestCase):
     """What a machine is asked, the line run here: no slots file, so one slot, held or not."""
 

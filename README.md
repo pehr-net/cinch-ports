@@ -866,10 +866,12 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   slot, or its scheduler's word), then the fewest units running or waiting, then the
   runner's default, and the driver prints which and why. A run
   only one machine can take goes there and says so; one no machine can take is refused,
-  naming what each lacks; a machine that does not answer is skipped. `--target` names one;
-  `run.py --stop` with no target asks every machine. Placement sees only the compilers the
-  runner is configured with, so a run whose own script reads another tree by path names its
-  `--target`. A shared queue across hosts would replace this;
+  naming what each lacks; a machine that does not answer is skipped. `--target` names one,
+  and a build step is refused there too, before anything ships or waits, when it lacks the
+  compilers or does not answer (`--sh` always goes); a site's runner may set `absent` to add what
+  the machine has and the command that makes the rest. `run.py --stop` with no target asks every
+  machine. The runner sees only the compilers it is configured with, so a run whose own script
+  reads another tree by path names its `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, with

@@ -107,7 +107,9 @@ class SystemdSsh(Runner):
     (glob) giving the shell line that cancels the jobs still waiting for units of that name.
     `room`: a function giving a read-only shell line by which placement asks a machine's
     scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
-    waiting for room, and nothing on a machine without one, whose build slots are asked instead."""
+    waiting for room, and nothing on a machine without one, whose build slots are asked instead.
+    `absent`, an attribute a site may set: a function (target, paths lacking) giving what more a
+    refusal says, such as what is there and the command that makes the rest."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
@@ -122,6 +124,7 @@ class SystemdSsh(Runner):
         self.needs = needs
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
+        self.absent = None
         self.slot = None
         if slots_file:
             self.slot = slot_script(slots_file, self.target_dir)
@@ -196,8 +199,10 @@ class SystemdSsh(Runner):
         if not ok:
             lacking = {t: v[3] for t, v in seen.items() if v[3]}
             if len(lacking) == len(seen):
+                t = self.default if self.default in lacking else next(iter(lacking))
+                more = self.absent(t, lacking[t]) if self.absent else ''
                 sys.exit('no machine has the lane this run needs: ' + '; '.join(
-                    f'{t} lacks {", ".join(v)}' for t, v in lacking.items()))
+                    f'{t} lacks {", ".join(v)}' for t, v in lacking.items()) + (f'\n{more}' if more else ''))
             ok = {t: v for t, v in seen.items() if not v[3]}   # every window open: wait in the shortest queue
         best = min(ok, key=lambda t: (not ok[t][0], ok[t][1], t != self.default))
         why = '; '.join(f"{t}: {'room now' if v[0] else 'no room now'}, {v[1]} running or waiting"
@@ -206,6 +211,15 @@ class SystemdSsh(Runner):
         only = ' (the only one with the lane)' if len([v for v in seen.values() if not v[3]]) == 1 < len(seen) else ''
         print(f'target {best}{only}, chosen: {why}', file=sys.stderr)
         return best
+
+    def refusal(self, target, timing=False):
+        got = self.load(target, timing)
+        if got is None:
+            return f'{target} does not answer'
+        if not got[3]:
+            return ''
+        more = self.absent(target, got[3]) if self.absent else ''
+        return f'{target} lacks {", ".join(got[3])}' + (f'\n{more}' if more else '')
 
     def machine(self, target):
         return self.machines[target]['machine']
