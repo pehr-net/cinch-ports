@@ -36,8 +36,10 @@ dependencies', for them:
 - a line that has one of these words and that the scan cannot read, or a block comment, a
   triple-quoted string or a heredoc, which could hide one: the key fails.
 
-`trusts` is exact, as `foreign` is. For a false program (`exact` false) an entry of either list that
-it does not use is no reason to refuse it: that reason would refuse any program. The standard library is the compiler's, and is trusted.
+`trusts` gives each its reason, {"MODULE.NAME": "why"}, and is exact, as `foreign` is. For a
+false program (`exact` false) an entry of either list that it does not use is no reason to refuse
+it: that reason would refuse any program. The standard library is the compiler's, and is trusted;
+portkit/library.py lists what of it a port reaches.
 
     python3 -m portkit.effects PORT --stdlib DIR [--source DIR]...
 
