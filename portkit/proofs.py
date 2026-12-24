@@ -79,6 +79,12 @@ REFUSALS = (
     # A lemma a tactic cannot prove: "tactic plan `omega` could not prove `(n + 1) <= n`;
     # counterexample: n = 0", "tactic `bv_decide` could not prove ...: disproved".
     re.compile(r'^bootstrap\.check:\d+:\d+: tactic (plan )?`[^`]+` could not prove\b', re.M),
+    # A call that may never end, in a module that opens with `#![deny(undeclared-diverges)]`: "`f` in
+    # `m` may diverge through `g` but is not marked `#[diverges]` (denied by ...)". A measure says
+    # nothing of what a loop calls, so a termination claim rests on that line; the false program
+    # speaks for the claim only where the modules it proves carry the line too.
+    re.compile(r'^bootstrap\.check:\d+:\d+: `[^`]+` in `[^`]+` may diverge through .* but is not marked '
+               r'`#\[diverges\]` \(denied by `deny\(undeclared-diverges\)`\)', re.M),
 )
 # A foreign import's unchecked return guarantee ("has a refined return type, but external C return
 # guarantees are not checked automatically") is a refusal to trust, not a proof refusal: a false

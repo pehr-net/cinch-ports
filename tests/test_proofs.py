@@ -47,8 +47,14 @@ OTHER_REFUSALS = (
     'the goal (in successor_not_below_is_refused.cinch:6:19)\n',
     'bootstrap.check:10:25: tactic `bv_decide` could not prove `x == 0`: bv_decide could not produce an '
     'independently checked certificate for this actual Core goal: disproved (in pad.cinch:10:25)\n',
+    # Stage 3 at dd48b4847, no patch, on cinch-compression
+    # proofs/false/deflate-terminates/library-diverges.cinch, 2026-12-24.
+    'bootstrap.check:10:1: `name-end` in `Main` may diverge through `find-byte-from` but is not marked '
+    '`#[diverges]` (denied by `deny(undeclared-diverges)`)\n',
 )
 NOT_REFUSALS = (
+    # A warning's words, with no `deny` that refuses the program.
+    'bootstrap.check:10:1: `name-end` in `Main` may diverge through `find-byte-from` but is not marked `#[diverges]`\n',
     # The same Stage 3, on a refined result passed where a plain one is wanted: a type error with
     # a refinement in it and no obligation; and the refusal's words with none named.
     'bootstrap.check:21:19: type mismatch: expected Bytes, found refine (cinch-result :: Bytes) with '
