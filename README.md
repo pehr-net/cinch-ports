@@ -453,7 +453,9 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   - a2. qualified only, `import data/bytes as bytes`: every name through the alias,
     `bytes/len-i64`. The alias is the module's last segment unless that collides. A local
     binding of the same name shadows the alias (`slurp path = ... path/from-string path` does
-    not compile), so name parameters otherwise.
+    not compile), so name parameters otherwise. This is the form whenever two imports share a
+    short name the file uses (`concat`, `map`, `from-i64`, `new` from several modules, as Arrow
+    found): a selection can bring in only one of them bare, and the qualifier says which.
 
   A whole-module `import data/bytes` brings every export in bare, as Python's `from x import *`
   does, so a port never writes one. `import M hiding (x)` is the same with exceptions, so it is
