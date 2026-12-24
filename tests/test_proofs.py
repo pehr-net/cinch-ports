@@ -44,6 +44,12 @@ NOT_REFUSALS = (
     'bootstrap.check:7:1: foreign import `labs` has a refined return type, but external C return guarantees '
     'are not checked automatically; either return the plain C type and validate it in Cinch, or add '
     '`#[trust-contract]` (in plain_symbol_refined_result_is_refused.cinch:7:1)\n',
+    # cinch-flatbuffers proofs/samples: a missing import, and a broken exporting module's check lines.
+    'bootstrap.resolve:1:1: missing source module or checked interface: data/no-such-module (in noimport.cinch:1:1)\n',
+    'bootstrap.check:7:32: ill-sorted proof predicate (in rmod/pos.cinch:7:32)\n',
+    'bootstrap.check:7:32: ill-formed source refinement (in rmod/pos.cinch:7:32)\n',
+    'bootstrap.check:7:32: named refinement has no checked constructor template (in rmod/pos.cinch:7:32)\n',
+    'bootstrap.check:7:32: kind mismatch in type inference (in rmod/pos.cinch:7:32)\n',
 )
 KEY = 'parser/verify-implies-safe-read'
 CLAIM = {'claim': 'every read through a verified handle is in bounds', 'check': 'tests/verify.cinch',
