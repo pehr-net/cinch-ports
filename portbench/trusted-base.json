@@ -1,0 +1,48 @@
+{
+ "about": "What every port's proofs rest on, one row per piece of Cinch nobody proves here: each port answers each row in its port.json (README, \"Environment\"). A name never changes meaning. The pieces are described in cinch-patch-series, held/trust-base.md.",
+ "read_at": "e5cec2255531d9e3b21e5fb053213d3e2272aa79",
+ "rows": {
+  "obligation-generation": {
+   "assumed": "the elaborator asks for every fact a program must prove: one it does not ask for is invisible to every checker after it",
+   "tested": "Cinch's own refusal tests, on the seed compiler, and on Stage 3 where they are run through it"
+  },
+  "arithmetic-checker": {
+   "assumed": "the checker of linear-arithmetic certificates accepts only true ones",
+   "tested": "the seed compiler's tests that forged certificates are refused; none on Stage 3"
+  },
+  "bit-vector-checker": {
+   "assumed": "the checker of bit-vector certificates accepts only true ones",
+   "tested": "the seed compiler's proof tests; no forged certificate is tried on Stage 3"
+  },
+  "sat-certificate-checker": {
+   "assumed": "the small checker of SAT certificates for primitive bodies accepts only true ones",
+   "tested": "a fuzz test of 1,000 forged proofs, beside a written soundness argument"
+  },
+  "core-recheck": {
+   "assumed": "the second type check of the compiled program is right about types; it does not look for a missing obligation",
+   "tested": "the seed compiler's invariant tests"
+  },
+  "compilers": {
+   "assumed": "the compilers that built the checker compiled it correctly",
+   "tested": "the bootstrap: each stage builds the next, and the last two agree"
+  },
+  "after-erasure": {
+   "assumed": "lowering, LLVM's optimizer and the linker keep the meaning of the checked program",
+   "tested": "running programs: Cinch's gold tests and the ports' own suites"
+  },
+  "runtime": {
+   "assumed": "the runtime's allocation, reference counts and byte operations are right",
+   "tested": "its Rust tests; its own bound checks stop the program where they exist"
+  },
+  "declared-bounds": {
+   "assumed": "each built-in needs no more than the bound the standard library declares for it",
+   "tested": "nothing",
+   "note": "the declarations were read against the runtime by hand; no test compares them"
+  },
+  "foreign-code": {
+   "assumed": "foreign functions, and primitive bodies marked as assumed, keep the contracts written for them",
+   "tested": "nothing",
+   "note": "each is recorded in the build's interface as an assumption, and checked by nobody"
+  }
+ }
+}

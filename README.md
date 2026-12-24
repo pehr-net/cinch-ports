@@ -739,6 +739,77 @@ when the key fails them, and as "not a proof refusal" when it does not build or 
 answer for it. The tally notes under each effects claim what it rests on, the soundness of
 Cinch's effect checker, from `rests_on` in proof-sets.json.
 
+### Environment
+
+A proof holds in an environment, so a port with proofs states it, in port.json's `environment`,
+as two sets. Neither includes the other: a port can list every assumption and still read the
+clock, or touch nothing and rest on a lemma nobody proved.
+
+- **Trusted base** (`trusted-base`): what the proofs rest on. The checker, the compilers and the
+  runtime are the same for every port, so their rows are written once, in
+  `portbench/trusted-base.json`, with what tests each today; `read_at` is the upstream commit they
+  were read at.
+- **Isolation** (`isolation`): what the program can touch, and what can touch its input. The
+  routes are in `portbench/isolation.json`, each outward or inward, with the keys whose claim can
+  exclude it.
+
+A part's sets are named for it, as its claims are. From DEFLATE's, in cinch-compression:
+
+```json
+"environment": {
+ "deflate:trusted-base": {
+  "obligation-generation": {"relied_on_by": "every claim"},
+  "bit-vector-checker": {"relied_on_by": ["kernel/matches-reference"]},
+  "foreign-code": {"not_relied_on": "effects/foreign-listed holds with an empty list"},
+  "fold-residue": {
+   "assumed": "a fold keeps the residue modulo 65521",
+   "relied_on_by": ["kernel/matches-reference"],
+   "tested": "conformance's zlib cases, whose checksums zlib wrote",
+   "lemmas": ["proofs/deflate-checksums.cinch:fold16-keeps-residue"]
+  },
+  "memory": {
+   "assumed": "memory suffices: running out is outside every claim",
+   "relied_on_by": "every claim",
+   "tested": "nothing", "note": "a caller's limit bounds the output, not every allocation"
+  }
+ },
+ "deflate:isolation": {
+  "clock": {"excluded_by": ["effects/pure-core"], "not_shown": "what the standard library's own bodies do"},
+  "memory-exhaustion": {"open": "the runtime stops the program with exit code 73", "not_shown": "how much memory a call needs"}
+ }
+}
+```
+
+To fill it in:
+
+- a. Answer every shared row by its name: `relied_on_by`, the claims that rest on it or
+  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file.
+- b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
+  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
+- c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
+  reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
+  Each says in `not_shown` what the answer does not show, since a row without it reads as a
+  guarantee.
+- d. Where the answer is that nothing tests a row, write `"tested": "nothing"` and the reason in
+  `note`. That is an answer, and it is counted.
+
+A lemma no row names is refused. Cinch has three spellings of one hole: `axiom NAME:`,
+`Proof.todo` and the tactic `todo`. The kit looks for all three in the files the claims name, and
+no step runs while one is unnamed. The prove step then records in `assumed` what each check's
+build took without proof, dependencies included, from the modules' checked interfaces and the
+entry's source, and a claim that assumed a lemma no row names is failing. A row naming a lemma
+that is no longer there is refused too.
+
+The tally scores the two sets apart: rows stated, tested, and with nothing testing them; routes
+excluded, used, and open. A route counts as excluded only while each claim it names is proved.
+**Environment covered** is yes when both sets are complete, every shared row and every route
+answered, and it always shows how many rows nothing tests and how many routes are open. A port
+that states neither set has no line there.
+
+```bash
+python3 -m portkit.environment ../cinch-compression   # its sets as tables, each answer beside what it does not show
+```
+
 ## port.json
 
 One object, strictly parsed (no duplicate keys):
@@ -752,6 +823,7 @@ One object, strictly parsed (no duplicate keys):
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
+| `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
 
 ## upstream.json
