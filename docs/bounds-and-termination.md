@@ -1,0 +1,137 @@
+# How to get a loop's bounds and termination proved
+
+For whoever writes a port's proofs. Everything under "works" was built on plain upstream Cinch
+dd48b4847, with no patch. The examples are from cinch-compression's DEFLATE, whose seven claims
+need none; friction numbers are cinch-patch-series' friction.md.
+
+## Bounds: a load or store the checker accepts
+
+- b1. **Test the position in the form the load's bound takes**, right where the load is:
+
+  ```cinch
+  let n = len-i64 b in
+  if 0 <= i && 8 <= n && from-i64 i <= from-i64 n - 8 then load-le64-at b i else ...
+  ```
+
+  `i + 8 <= n` in wrapping I64 proves nothing on plain upstream (it could wrap). Subtract from
+  the length instead, after testing that the length is at least the width.
+- b2. **Let-bind a length or a record's field before testing it.** A test on `r.count` is not
+  evidence about `r.count` later; a test on a local is (friction 19).
+- b3. **Wrap the test in a small reader** (`byte-at`, `tab-get`, `word-at`) that returns 0 past the
+  end. Every caller is then in bounds with no proof of its own, and the wrong position is caught
+  once, by the format's own length check. LLVM usually folds the test into the access's.
+- b4. **Never redeclare a byte intrinsic without its bound.** It compiles and proves nothing
+  (friction 60).
+
+## Termination: choosing the measure
+
+Write `#[decreases(m)]` with `m` an I64 or Nat expression over the parameters. `len-i64 x` is
+allowed in it; other calls are an invalid measure, and so is a record's field (friction 19), so
+pass the field as a parameter.
+
+| Loop | Measure | What makes it go through |
+| --- | --- | --- |
+| Counts up to a stop | `stop - i` | step 1 under `i < stop` |
+| Counts up by a variable step | `stop - i` | test `1 <= step`, and bound both step and stop (`<= 2147483648`), so the sum can't wrap (`fill`; friction 63) |
+| Fills up to a need | `n - bc` | a precondition `n <= 56` bounds the sum (`need-from`) |
+| Consumes input, amount unknown | `left`, passed as a parameter | test `0 <= left2 && left2 < left` before the call (`blocks`) |
+| Writes output, always at least one byte | `len-i64 out - op` | the amount written is positive by type, see c1 (`codes`, the hot loop) |
+| Grows a buffer and retries | `9223372036854775807 - on` | pass the length, refuse when the new one is not larger (`run-codes`) |
+| Chases offsets | `fuel` | a budget from the size limit, each visit costs its bytes (FlatBuffers' verify) |
+
+- c1. **When progress depends on data the checker can't read, state the range by a test on the
+  result.** The length of a match comes out of a table by shifts and masks, which the checker does
+  not follow (friction 66). So the function that decodes it ends in
+
+  ```cinch
+  match-len: ... -> { n: I64 | 3 <= n && n <= 258 }
+  match-len e bb = let n = ... in if 3 <= n && n <= 258 then n else 3
+  ```
+
+  The test is always true, runs once per match, and gives the loop its progress. No
+  refined table type was needed. The decoder runs at most 0.9% more instructions for it.
+- c2. **Choose the measure that needs the fewest facts.** The first one tried for `codes`
+  counted both input and output and needed facts about every code length. "Every pass writes
+  output" needs one fact. Moving the refill inside the pass made that true.
+- c3. **A step the checker calls inexact** (`wrapping-add-i64 at k`) usually lacks an upper bound on
+  one side. Add it as a precondition the caller checks once, not as a test in the loop.
+
+- c4. **A proved measure says nothing about what the loop calls.** `#[diverges]` does not spread to
+  callers by default. Put `#![deny(undeclared-diverges)]` at the top of every module the claim
+  names: a definition that reaches a marked one, across modules too, is then refused (reference
+  chapter 09). Built on plain dd48b4847: a wrapper of the library's `find-byte-from` is refused
+  with the line and builds without it. Nothing checks that a proved module keeps the line, so the
+  claim's text says which modules carry it.
+- c5. **Counting a Nat down** needs no other fact: `#[decreases(left)]`, `if left == 0 then ... else
+  ... (left - 1)`, with the rising index as a second parameter. SLH-DSA's 15 such
+  loops, and its two recursions on a tree's height, build this way.
+
+## Facts across functions and modules
+
+- d1. **A function's result can carry the fact**: `{ r: I64 | i <= r }`, and inside a result type,
+  `Result E ({ b: Bytes | len-i64 b <= limit }, { e: I64 | at <= e })`. The caller gets it by
+  matching `Ok (b, e)`. This crosses modules on plain dd48b4847 when it mentions only arguments and
+  `len-i64` (three small importers built and ran, 2026-12-24). A function of your own in the
+  fact stops at the module's edge (friction 15).
+- d2. **Core proofs do not read a wrapping sum as exact on plain upstream; the termination checker
+  does.** So the same step can pass as a measure and be refused as a result's range. Test the
+  result (c1), or name patch 0013 as what the claim rests on.
+- d3. **Name a computed argument before the call.** Where a function's result type mentions a
+  parameter, passing an expression there stops the compiler with "a clause body is not scoped" at
+  1:1: a compiler fault, not a refused proof (friction 110). `let room = limit - total in f x room`
+  builds where `f x (limit - total)` does not. Calling such a function on its own result fails
+  too, as "independent Core typing disagrees"; a second function with its own names does not.
+- d7. **A bound in a result does not fall away by itself inside another type.** A function that
+  returns `Result E { b: Bytes | ... }` does not pass where `Result E Bytes` is wanted. The caller
+  matches and rewraps: `case f x of Ok b -> Ok b; Err e -> Err e`. Adding a bound to a public
+  function's result therefore changes its callers.
+- d8. **A record equal to a standard's, field by field.** Write the standard's record and its
+  operations apart, map the port's record onto it, and prove each operation matches with
+  `by bv_decide`, taking the record as an argument: `(a: Addr) -> ... -> adrs-of (set-kp a v) == ...`.
+  Splitting on the constructor and closing with `refl` is refused. bv_decide declines too
+  ("projection declined") where the call has already become a constructor, as with a function that
+  only builds a record. Call it through a local function that first matches on an arbitrary record
+  (`for-tree` in cinch-slh-dsa's proofs/slh-dsa-address.cinch).
+
+### Reported by other ports, written but not built
+
+- d4. Arrow: b2 holds for a field or `len-i64`. When the load's precondition calls a function of your
+  own (`i < window-len w`), a let-bound copy gives no fact about it; the guard calls it again, and
+  needs patch 0009, with 0003 where the parameters are quantified.
+- d5. Arrow: a size read from a file is multiplied with `checked-mul-i64`, overflow counting as too
+  long. A wrapping product can come out small and pass the bounds test.
+
+## What did not work
+
+- e1. A fact about a buffer's contents ("every entry of this table is at least 1") has no form
+  (friction 66 and 84). Use c1.
+- e2. A fact a tail loop establishes can't leave it except through the result's type (friction 84).
+- e3. `ring` and `grind` alone do not prove rearranged wrapping sums (friction 89).
+- e4. A lemma's name cannot have a part that is only digits: the parser refuses `leaf-below-8`.
+
+## bv_decide's budget, and how to split under it
+
+`bv_decide` works through a decision diagram with a fixed budget of 2,000,000 steps, and says only
+"could not prove" when it runs out. The checksums' eight-byte steps are past it whole. Every
+piece below passed on plain dd48b4847; the two assembled Adler-32 proofs are not finished.
+
+- g1. **Bytes cut from one word are what costs.** Fields of one 64-bit word sit far apart in the
+  diagram, and a sum of them grows out of hand. State the lemma over separate byte variables, each
+  masked (`low x0` to `low x7`), and prove apart that the word equals its packed bytes.
+- g2. **Cut a multiply by a lane constant into its lanes**, half a word at a time, with the top lane
+  masked to the width it can reach. Then rejoin the halves in a lemma of their own.
+- g3. **Mask intermediate totals to their real width** (`t & 4095`). A lemma over 12-bit values is
+  cheap where the same one over 64-bit values is not. One more lemma says the mask changes nothing.
+- g4. **Leave long sums to `simp`.** Prove two-step associativity once by `bv_decide`, then
+  `by simp [assoc]`: it proves an eight-term regrouping, which `bv_decide` cannot.
+- g5. **Use a proved lemma by `simp [lemma]` when its arguments are expressions.** Applying it
+  directly, `lemma x (y + z)`, is refused inside a proof (friction 110); with plain variables it
+  works. To combine two or three facts, write a lemma that takes them as hypotheses and ends
+  `by grind`, then apply it to the proved ones.
+
+## Show the proof is about something
+
+Keep one false program per loop: the same code with one fact removed, which must be refused, and
+refused for that reason. DEFLATE's drop a guard's half, step by 0, loosen a bound by one, or
+let an output that did not grow through. Read the refusal's message: a missing import or a wrong
+effect row also "refuses", and shows nothing.
