@@ -7,17 +7,24 @@ qualified library naming (upstream #349 and #352, on the pin since 078988572).
 
 RENAMES is upstream's tooling/codemod/renames.json, read as data: each `rename` operation names
 a module, a kind (value, constructor, type, field, class) and a name `from` and `to`. Every old
-name is matched as a whole token (a kebab-case value is not matched inside a longer one), in
+name is matched as a whole token (not inside a longer kebab-case name, nor as a path segment such
+as `data/big-decimal.cinch`), in
 every tracked text file under PATH (`git ls-files`), and each hit is printed as
 
-    FILE:LINE: OLD -> MODULE.NEW (KIND)
+    FILE:LINE: OLD -> QUALIFIED (MODULE, KIND)
 
-with every module that gave the name its new one when two did. Exit 0 when nothing is found, 1
+QUALIFIED being the new name as upstream's docs now write it, behind the module's last segment
+(`process/args`, `bytes/len-i64`, the form `import effect/process as process` gives), with every
+module that gave the name its new one when two did. Exit 0 when nothing is found, 1
 otherwise, 2 for a bad command line.
 
-Code is moved by upstream's codemod (`cinch fix codemod tooling/codemod/renames.json`), so .cinch
-files are left out unless --code; this check is for what the codemod cannot read: READMEs, guides,
-comments in other languages, port.json's text, patch hunks. History stays as written, so files
+Upstream's codemod (`cinch codemod tooling/codemod/renames.json`) checks every rename against the
+library's declarations before the rename, so it migrates only upstream's own tree; a port's code
+is migrated by hand from this check's list. .cinch files are read with --code, and there a name
+counts only where the file imports the module that renamed it, outside comments and strings,
+and never when the checkout defines that name itself (a top-level `name:` signature, or a data,
+type or class declaration). Other text is read whole: READMEs, guides, comments in other
+languages, port.json's text, patch hunks. History stays as written, so files
 named CHANGES* and the .git directory are never read. A hit is a name to look at, not always one
 to change: a word that is also an old name (a constructor `Bytes` spelt in prose) is reported too,
 and --ignore NAME (repeatable) leaves one out. --exclude GLOB leaves out paths that are records
@@ -36,6 +43,30 @@ from collections import defaultdict
 from pathlib import Path
 
 TOKEN = r'[A-Za-z0-9_-]'      # a character that continues a Cinch name
+# A name is not matched as a segment of a path: not after a `/`, not before a `/` or `.cinch`.
+BEFORE = rf'(?<!{TOKEN})(?<!/)'
+AFTER = rf'(?!{TOKEN})(?!/)(?!\.cinch)'
+
+
+IMPORT = re.compile(r'^import\s+([\w/-]+)')
+# What a checkout defines at top level: a signature `name:`, or a data, type or class declaration.
+DEFINES = re.compile(r'^(?:([a-z][\w-]*[?!]?)\s*:(?!:)|(?:data|type|class)\s+([A-Z]\w*))')
+
+
+def code_of(line):
+    """A Cinch line without its string literals and comment, where a name is mentioned, not used."""
+    return re.sub(r'"(?:\\.|[^"\\])*"', '""', line).split('--', 1)[0]
+
+
+def defined(found):
+    """Every name the checkout's .cinch files define at top level."""
+    out = set()
+    for f in found:
+        if f.suffix == '.cinch':
+            for line in f.read_text(errors='replace').splitlines():
+                if m := DEFINES.match(line):
+                    out.add(m.group(1) or m.group(2))
+    return out
 
 
 def load(path):
@@ -75,17 +106,28 @@ def main():
     for n in args.ignore:
         names.pop(n, None)
     # One alternation, longest names first, so a name never matches inside a longer one.
-    pattern = re.compile(rf'(?<!{TOKEN})(' + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-                         + rf')(?!{TOKEN})')
+    pattern = re.compile(BEFORE + '(' + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+                         + ')' + AFTER)
     found = 0
-    for f in files(args.paths, args.code, args.exclude):
+    listed = files(args.paths, args.code, args.exclude)
+    own = defined(listed)
+    for f in listed:
         try:
             text = f.read_text()
         except (UnicodeDecodeError, OSError):
             continue
+        cinch = f.suffix == '.cinch'
+        imported = {m.group(1) for line in text.splitlines() if (m := IMPORT.match(line.strip()))} if cinch else None
         for i, line in enumerate(text.splitlines(), 1):
-            for m in pattern.finditer(line):
-                new = ', '.join(f'{mod}.{to} ({kind})' for mod, to, kind in sorted(names[m.group(1)]))
+            for m in pattern.finditer(code_of(line) if cinch else line):
+                renames = sorted(names[m.group(1)])
+                if cinch:
+                    # Code: only a module the file imports can have renamed it, and the
+                    # checkout's own definitions are its own.
+                    renames = [r for r in renames if r[0] in imported]
+                    if not renames or m.group(1) in own:
+                        continue
+                new = ', '.join(f"{mod.rsplit('/', 1)[-1]}/{to} ({mod}, {kind})" for mod, to, kind in renames)
                 print(f'{f}:{i}: {m.group(1)} -> {new}')
                 found += 1
     return 1 if found else 0

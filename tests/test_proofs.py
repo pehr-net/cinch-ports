@@ -1,15 +1,19 @@
 """portkit/proofs.py: the refusal pattern, port.json's claims, and the standing the tally
 computes (README, "Proofs")."""
+import contextlib
+import io
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
-from portkit import port, proofs, strictjson  # noqa: E402
+from portkit import effects, port, proofs, strictjson  # noqa: E402
 
 SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
 # What Stage 3 printed refusing a false program, and what it printed for a typo in one.
@@ -292,6 +296,191 @@ class TallyCites(unittest.TestCase):
         (state, _, _), problems = self.cite(self.good, self.good, checkouts={})
         self.assertEqual(state, 'unchecked')
         self.assertIn('not checked out', problems[0])
+
+
+# Interface documents in the shape inspect-package prints (tests/test_effects.py has the schemes).
+PURE_DOC = {'exports': {'values': [{'name': 'inflate', 'scheme': '(Bytes -> Bytes)'}], 'types': []},
+            'assumptions': {'declared': [], 'foreign': [], 'primitives': []}}
+LOUD_DOC = {'exports': {'values': [{'name': 'loud', 'scheme': '(String -> [IO] Unit)'}], 'types': []},
+            'assumptions': {'declared': [], 'foreign': [], 'primitives': []}}
+FX = {'claim': 'inflate exports only pure functions', 'entry': 'proofs/check.cinch',
+      'surface': ['deflate/inflate.cinch'], 'false': 'proofs/false/effects-pure-core'}
+
+
+class Prove(unittest.TestCase):
+    """The prove step's dispatch, with the build and the interface reading stood in for."""
+
+    def tree(self, d, proofs_):
+        root = Path(d)
+        for f in ('proofs/check.cinch', 'deflate/inflate.cinch', 'proofs/false/effects-pure-core/loud.cinch',
+                  'tests/verify.cinch', 'verify.cinch', 'proofs/false/read/a.cinch'):
+            (root / f).parent.mkdir(parents=True, exist_ok=True)
+            (root / f).write_text(f'-- {f}\n')
+        return root, {'proofs': proofs_}
+
+    def run_prove(self, doc, root, built=None, docs=None):
+        built = built or {}
+        calls = []
+
+        def build(entry, out, opt):
+            calls.append(entry)
+            return built.get(entry, (0, ''))
+
+        def read(out, entry):
+            got = (docs or {}).get(entry, {'deflate/inflate': PURE_DOC})
+            return got, {}, {'deflate/inflate.cinch': 'hx'}, True
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            claims = proofs.prove(doc, root, root / 'work', '2', build=build, read=read)
+        return claims, calls
+
+    def test_a_port_with_no_effects_claim_builds_each_check_as_before(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {KEY: CLAIM, 'parser/single-fetch': {'excluded': 'never shared'}})
+            claims, calls = self.run_prove(doc, root, built={'proofs/false/read/a.cinch': (1, REFUSED)})
+        self.assertEqual(calls, ['tests/verify.cinch', 'proofs/false/read/a.cinch'])
+        r = claims[KEY]
+        self.assertEqual((r['built'], r['check'], r['false']), (True, CLAIM['check'], {'proofs/false/read/a.cinch': 'refused'}))
+        self.assertNotIn('parser/single-fetch', claims)
+
+    def test_an_effects_claim_is_evaluated_from_the_interfaces(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {'deflate:effects/pure-core': FX})
+            loud = 'proofs/false/effects-pure-core/loud.cinch'
+            claims, calls = self.run_prove(doc, root, docs={loud: {'proofs/false/effects-pure-core/loud/inflate': LOUD_DOC}})
+        self.assertEqual(calls, ['proofs/check.cinch', loud])
+        r = claims['deflate:effects/pure-core']
+        self.assertEqual((r['outcome'], r['reasons'], r['false']), ('proved', [], {loud: 'refused'}))
+        self.assertEqual({k: r[k] for k in ('claim', 'entry', 'surface', 'foreign')},
+                         {**{k: FX[k] for k in ('claim', 'entry', 'surface')}, 'foreign': None})
+        self.assertIn('deflate/inflate.cinch', r['files'])
+        self.assertIn('proofs/check.cinch', r['files'])
+
+    def test_its_result_stands_as_the_tally_reads_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {'effects/pure-core': FX})
+            claims, _ = self.run_prove(doc, root)
+            blobs = {n: h for n, h in claims['effects/pure-core']['files'].items()}
+        s = proofs.standing(doc['proofs'], {'claims': claims}, blobs.get, SETS, ['effects'])
+        self.assertEqual((s['proved'], s['claims']['effects/pure-core']), (1, 'proved'))
+
+    def test_an_export_with_an_effect_fails_and_a_false_program_that_holds_is_accepted(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {'effects/pure-core': FX})
+            loud = 'proofs/false/effects-pure-core/loud.cinch'
+            claims, _ = self.run_prove(doc, root, docs={
+                'proofs/check.cinch': {'deflate/inflate': LOUD_DOC},
+                loud: {'proofs/false/effects-pure-core/loud/inflate': PURE_DOC}})
+        r = claims['effects/pure-core']
+        self.assertEqual((r['outcome'], r['false'][loud]), ('failing', 'accepted'))
+        self.assertIn('deflate/inflate.loud', r['reasons'][0])
+
+    def test_an_entry_that_does_not_build_fails_and_a_false_one_proves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {'effects/pure-core': FX})
+            loud = 'proofs/false/effects-pure-core/loud.cinch'
+            claims, _ = self.run_prove(doc, root, built={'proofs/check.cinch': (1, 'bootstrap.resolve:1:1: x\n'),
+                                                         loud: (1, 'bootstrap.resolve:2:2: y\n')})
+        r = claims['effects/pure-core']
+        self.assertEqual((r['outcome'], r['false'][loud]), ('failing', 'not a proof refusal'))
+        self.assertEqual(r['reasons'][0], 'the entry did not build')
+
+    def test_a_false_program_with_no_module_of_its_own_proves_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            root, doc = self.tree(d, {'effects/pure-core': FX})
+            claims, _ = self.run_prove(doc, root)
+        self.assertEqual(claims['effects/pure-core']['false'],
+                         {'proofs/false/effects-pure-core/loud.cinch': 'not a proof refusal'})
+
+    def test_the_shipped_copy_finds_the_evaluator_beside_it_under_python_I(self):
+        with tempfile.TemporaryDirectory() as d:
+            kit = Path(d) / '.portkit'
+            kit.mkdir()
+            for f in ('proofs.py', 'effects.py'):
+                (kit / f).write_text((KIT / 'portkit' / f).read_text())
+            got = subprocess.run([sys.executable, '-I', '-c',
+                                  'import importlib.util as u, sys; s = u.spec_from_file_location("p", sys.argv[1]); '
+                                  'm = u.module_from_spec(s); s.loader.exec_module(m); print(m.effects_module().KEYS[0])',
+                                  str(kit / 'proofs.py')], capture_output=True, text=True, cwd=d, check=False)
+        self.assertEqual((got.returncode, got.stdout.strip()), (0, 'effects/pure-core'), got.stderr)
+
+    def test_the_prove_step_ships_the_evaluator(self):
+        self.assertIn('.portkit/effects.py', port.PROVE_FILES)
+
+
+# Interfaces Stage 3 printed for a probe on the main lane, 2026-12-24, cut to the fields read:
+# capmod/use calls strlen through capmod/cfun, under a capability capmod/cap defines.
+def iface(values=(), types=(), foreign=()):
+    return {'exports': {'values': [{'name': n, 'scheme': s} for n, s in values], 'types': list(types)},
+            'assumptions': {'declared': [], 'foreign': list(foreign), 'primitives': []}}
+
+
+CAPMOD = {
+    'capmod/cap': iface(types=[{'name': 'Printer', 'capability': True}]),
+    'capmod/cfun': iface([('clen', '(I64 -> [IO] I64)')], foreign=['strlen']),
+    'capmod/use': iface([('asked', '(r: effect/reader.Read I64) => (I64 -> [IO] I64)'),
+                         ('emit', '(p: capmod/cap.Printer) => (I64 -> [IO] I64)'),
+                         ('spawn', '(p: effect/base.Io) => (I64 -> [IO] I64)')]),
+    'effect/reader': iface(types=[{'name': 'Read', 'capability': True}], foreign=['cinch.runtime.x']),
+}
+# A stand-in for the runner's reader: a .cpk here is JSON, {module: interface}.
+READER = """import json, sys
+docs = json.load(open(sys.argv[1]))
+sys.exit(f'found 0 for {sys.argv[3]}') if sys.argv[3] not in docs else print(json.dumps(docs[sys.argv[3]]))
+"""
+
+
+class ReadInterfaces(unittest.TestCase):
+    """The interfaces a cinch-project build leaves, laid out as it lays them."""
+
+    def read(self, ship=('capmod', 'main.cinch'), unread=()):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / 'port.json').write_text(json.dumps({'ship': list(ship)}))
+            (root / 'reader.py').write_text(READER)
+            (root / '.cinchlock').write_text('{}')
+            (root / 'main.cinch').write_text('import capmod/use')
+            (root / 'capmod').mkdir()
+            modules = root / 'out' / 'pass' / 'modules'
+            (modules / 'Main').mkdir(parents=True)
+            for m, doc in CAPMOD.items():
+                if m.startswith('capmod/'):
+                    (root / f'{m}.cinch').write_text(f'-- {m}')
+                (modules / m.replace('/', '__')).mkdir()
+                (modules / m.replace('/', '__') / 'layer.cpk').write_text(json.dumps({} if m in unread else {m: doc}))
+            (root / 'base.cpk').write_text(json.dumps(
+                {'effect/base': iface(types=[{'name': 'Io', 'capability': True}], foreign=['cinch.runtime.y'])}))
+            env = {'CINCH_IFACE': f'{sys.executable} {root}/reader.py', 'CINCH_STAGE3': str(root)}
+            with mock.patch.dict(os.environ, env), contextlib.redirect_stdout(io.StringIO()):
+                return proofs.read_interfaces(root / 'out', 'main.cinch', root)
+
+    def outcome(self, key, got, **claim):
+        docs, sources, _, complete = got
+        return effects.evaluate(key, {'surface': ['capmod/use.cinch'], **claim}, docs, sources, complete)
+
+    def test_the_entry_has_no_interface_and_the_modules_it_reaches_do(self):
+        docs, sources, files, complete = self.read()
+        self.assertEqual(sorted(docs), ['capmod/cap', 'capmod/cfun', 'capmod/use', 'effect/base', 'effect/reader'])
+        self.assertEqual(sorted(sources), ['capmod/cap.cinch', 'capmod/cfun.cinch', 'capmod/use.cinch', 'main.cinch'])
+        self.assertEqual(sorted(files), ['capmod/cap.cinch', 'capmod/cfun.cinch', 'capmod/use.cinch'])
+        self.assertTrue(complete)
+
+    def test_a_symbol_used_through_another_module_counts_and_the_librarys_do_not(self):
+        got = self.read()
+        self.assertEqual(self.outcome('effects/foreign-listed', got, foreign=['strlen']), ('proved', []))
+        self.assertEqual(self.outcome('effects/foreign-listed', got, foreign=[])[0], 'failing')
+
+    def test_a_capability_is_known_from_the_module_that_defines_it(self):
+        self.assertEqual(self.outcome('effects/capability-only', self.read()), ('proved', []))
+
+    def test_an_interface_not_read_leaves_the_keys_that_need_it_unanswered(self):
+        got = self.read(unread=['capmod/cap'])
+        self.assertFalse(got[3])
+        self.assertEqual(self.outcome('effects/capability-only', got)[0], 'unanswered')
+
+    def test_a_dependencys_files_are_recorded_by_the_lock_that_pins_them(self):
+        self.assertEqual(sorted(self.read(ship=['main.cinch', '.cinchlock'])[2]), ['.cinchlock'])
+        self.assertEqual(self.read(ship=['main.cinch'])[2], {})
 
 
 if __name__ == '__main__':

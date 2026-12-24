@@ -1,0 +1,64 @@
+"""A machine's own scheduler (portkit.systemd_ssh, `queue` and `unqueue`): which steps wait for its
+room, and that a stop cancels the ones still waiting."""
+import subprocess
+import unittest
+
+from portkit.systemd_ssh import SystemdSsh
+
+
+class Queue(unittest.TestCase):
+    def runner(self, **kw):
+        r = SystemdSsh(machines={'vm': {'machine': 'vm', 'ssh': [], 'roles': ['build', 'timing']}}, default='vm',
+                       home='/h', user='cinch', cinch={}, slots_file='/h/slots', window_file='/h/window', **kw)
+        self.lines = []
+        r.ssh = lambda t, line, **k: self.lines.append(line) or subprocess.CompletedProcess('', 0, '', '')
+        return r
+
+    def queued(self):
+        self.asked = []
+
+        def queue(command, unit, job, timing):
+            self.asked.append((command, unit, job, timing))
+            return f'room {command}'
+        return self.runner(queue=queue, unqueue=lambda glob: f"cancel '{glob}'")
+
+    def test_a_build_asks_for_room_after_its_window(self):
+        r = self.queued()
+        r.run('vm', 'p', '-lane', 'build', 'true', {}, run='7')
+        r.run('vm', 'p', '-lane', 'build', 'true', {}, timing=True, window='w', run='8')
+        self.assertEqual([a[1:] for a in self.asked], [('cinch-ports-p-lane-7', 'p-lane', False),
+                                                       ('cinch-ports-p-lane-8', 'p-lane', True)])
+        for (command, *_), line in zip(self.asked, self.lines):
+            self.assertTrue(command.startswith('sudo systemd-run '))
+            self.assertTrue(line.endswith(f'&& room {command}'))
+            self.assertLess(line.index('/h/window'), line.index('room '))
+
+    def test_a_fetch_does_not(self):
+        r = self.queued()
+        r.run('vm', 'p', '', 'fetch', 'true', {}, run='7')
+        self.assertEqual(self.asked, [])
+
+    def test_a_stop_cancels_waiting_jobs_before_it_lists_units(self):
+        r = self.queued()
+        r.stop('vm', 'p', '-lane', '7')
+        r.stop('vm', 'p', '-lane')
+        for line, glob in zip(self.lines, ('cinch-ports-p-lane-7', 'cinch-ports-p-lane-*')):
+            self.assertIn(f"{{ cancel '{glob}' ; }} ;", line)
+            self.assertLess(line.index('pkill'), line.index('cancel'))
+            self.assertLess(line.index('cancel'), line.index('list-units'))
+            self.assertEqual(subprocess.run(['bash', '-n', '-c', line], check=False).returncode, 0)
+
+    def test_one_without_the_other_is_refused(self):
+        with self.assertRaises(ValueError):
+            self.runner(queue=lambda *a: a[0])
+
+    def test_without_a_scheduler_nothing_changes(self):
+        r = self.runner()
+        r.run('vm', 'p', '', 'build', 'true', {}, run='7')
+        r.stop('vm', 'p', '', '7')
+        self.assertIn('&& sudo systemd-run ', self.lines[0])
+        self.assertIn(' ; for u in ', self.lines[1])
+
+
+if __name__ == '__main__':
+    unittest.main()

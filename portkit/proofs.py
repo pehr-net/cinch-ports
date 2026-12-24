@@ -43,6 +43,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -311,34 +312,178 @@ def build(entry, out, opt):
     return got.returncode, got.stdout + got.stderr
 
 
+def effects_module():
+    """portkit/effects.py: the kit's package where it imports, else the copy shipped beside this
+    file under .portkit/, since the prove step runs this file with `python3 -I`, which puts no
+    directory on sys.path."""
+    try:
+        from portkit import effects
+    except ImportError:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('portkit_effects', Path(__file__).with_name('effects.py'))
+        effects = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(effects)
+    return effects
+
+
+def intrinsics_fixed():
+    """Whether the lane's Stage 3 carries Cinch patch 0066, which checks a redeclared runtime
+    intrinsic's contract (friction 81): a patch named 0066-* among CINCH_PATCHES."""
+    patches = Path(os.environ.get('CINCH_PATCHES') or '/nonexistent')
+    return patches.is_dir() and any(p.name.startswith('0066-') for p in patches.rglob('*.patch'))
+
+
+def reader():
+    """The runner's CINCH_IFACE command as arguments, to which `FILE module NAME` is added: it
+    prints one module's checked interface as JSON. By default the lane's own cinch-bootstrap."""
+    return shlex.split(os.environ.get('CINCH_IFACE') or '') or [
+        os.environ['CINCH_STAGE3_TREE'] + '/tools/cinch-bootstrap/target/release/cinch-bootstrap', 'inspect-package']
+
+
+def read_interface(cpk, module):
+    """One module's interface from a package of them, (document, None) or (None, why not)."""
+    got = subprocess.run([*reader(), str(cpk), 'module', module], capture_output=True, text=True, check=False)
+    if got.returncode:
+        return None, (got.stderr.strip().splitlines() or [''])[-1][:200]
+    return json.loads(got.stdout), None
+
+
+def types_only(doc):
+    """What a standard-library interface contributes: its types, which say what is a capability.
+    Its foreign symbols are the compiler's own, not the port's."""
+    return {'exports': {'types': (doc.get('exports') or {}).get('types') or []}}
+
+
+def read_interfaces(out, entry, root=Path('.')):
+    """What the build of `entry` into `out` left for the effects keys: ({module: interface}, {path:
+    text}, {path: blob}, whether every interface was read), over the modules of the tree the
+    entry reaches, the port's own and its dependencies'. A standard-library module is there for
+    its types alone, read from the build, or from the stage's base.cpk where a scheme names it.
+
+    cinch-project leaves a module's interface at OUT/pass/modules/NAME/layer.cpk, NAME the module
+    with `__` for `/`. The entry, built as `Main`, has none: it is no module's surface. A blob is
+    recorded only for a file the port ships itself, since the tally looks each up in the port's
+    repository; `.cinchlock`'s, where shipped, stands for the dependencies it pins."""
+    root = Path(root)
+    ship = json.loads((root / 'port.json').read_text()).get('ship') or []
+    docs, sources, files, complete = {}, {entry: (root / entry).read_text()}, {}, True
+    for d in sorted((Path(out) / 'pass' / 'modules').iterdir()):
+        module = d.name.replace('__', '/')
+        if module == 'Main':
+            continue
+        path = f'{module}.cinch'
+        in_tree = (root / path).is_file()
+        if in_tree:
+            sources[path] = (root / path).read_text()
+            own = any(path == s or path.startswith(s.rstrip('/') + '/') for s in ship)
+            recorded = path if own else '.cinchlock'
+            if own or recorded in ship:
+                files[recorded] = blob((root / recorded).read_bytes())
+        doc, why = read_interface(d / 'layer.cpk', module)
+        if doc is None:
+            print(f'  {module}: its interface was not read: {why}')
+            complete = complete and not in_tree
+        else:
+            docs[module] = doc if in_tree else types_only(doc)
+    schemes = [v.get('scheme') or '' for doc in docs.values() for v in (doc['exports'].get('values') or [])]
+    for module in sorted({t.rpartition('.')[0] for s in schemes for t in effects_module().capabilities(s)}):
+        if module and module not in docs:
+            doc, _ = read_interface(Path(os.environ['CINCH_STAGE3']) / 'base.cpk', module)
+            if doc is not None:
+                docs[module] = types_only(doc)
+    return docs, sources, files, complete
+
+
+def effects_outcome(key, claim, entry, surface, out, opt, build, read, fixed):
+    """One effects key evaluated over the interfaces of `entry`'s build; (outcome, reasons, {path:
+    blob} of the port's files the build read), the outcome None where the entry did not build.
+    `surface` is the module files the key is about, or a directory, for those the build reached
+    under it."""
+    code, output = build(entry, out, opt)
+    if code:
+        return None, output.strip().splitlines()[-TAIL:], {}
+    docs, sources, files, complete = read(out, entry)
+    if isinstance(surface, str):
+        surface = [f'{m}.cinch' for m in sorted(docs) if m.startswith(surface + '/')]
+        if not surface:
+            return 'unanswered', [f'{entry} imports no module of its own directory'], files
+    outcome, reasons = effects_module().evaluate(key, {**claim, 'surface': surface}, docs, sources, complete, fixed)
+    return outcome, reasons, files
+
+
+def prove_effects(name, c, root, work, opt, build, read, fixed):
+    """An effects claim (README, "Effects"): its key evaluated over the interfaces of the entry's
+    build, and each false program the same way. A false program is an entry X.cinch whose surface
+    is the modules it imports from the directory X beside it: refused when the key fails them,
+    accepted when it holds, and not a proof refusal when it does not build or cannot be answered."""
+    key = split(name)[1]
+    stem = name.replace('/', '-').replace(':', '-')
+    outcome, reasons, files = effects_outcome(key, c, c['entry'], c['surface'], work / stem, opt, build, read, fixed)
+    if outcome is None:
+        outcome, reasons = 'failing', ['the entry did not build', *reasons]
+    lines = [f"{name}: {outcome.upper() if outcome != 'proved' else outcome} ({c['entry']})",
+             *(f'  {x}' for x in reasons)]
+    verdicts = {}
+    false = sorted(p.relative_to(root).as_posix() for p in (root / c['false']).glob('*.cinch'))
+    for f in false:
+        got, why, reached = effects_outcome(key, c, f, f.removesuffix('.cinch'), work / (stem + '-false'),
+                                            opt, build, read, fixed)
+        files = {**files, **reached}
+        verdicts[f] = verdict = {'failing': 'refused', 'proved': 'accepted'}.get(got, 'not a proof refusal')
+        lines.append(f'  {f}: {verdict}: ' + (why or ['the key holds'])[0 if got else -1][:200])
+    for n in (c['entry'], *c['surface'], *false):
+        if (root / n).is_file():
+            files[n] = blob((root / n).read_bytes())
+    return {'claim': c['claim'], 'entry': c['entry'], 'surface': c['surface'], 'foreign': c.get('foreign'),
+            'outcome': outcome, 'reasons': reasons, 'files': dict(sorted(files.items())), 'false': verdicts}, lines
+
+
+def prove_check(name, c, root, work, opt, build, lock, sources):
+    """A claim with a check program: the check built, each false program required to be refused."""
+    names, false = files_of(c, root)
+    code, output = build(c['check'], work / name.replace('/', '-'), opt)
+    r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
+         'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
+    if code:
+        r['tail'] = output.strip().splitlines()[-TAIL:]
+    if c.get('cites'):
+        r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
+    lines = [f"{name}: {'proved' if code == 0 else 'FAILING'} ({c['check']})"]
+    for f in false:
+        fcode, foutput = build(f, work / (name.replace('/', '-') + '-false'), opt)
+        r['false'][f] = verdict = classify(fcode, foutput)
+        line = f"  {f}: {verdict}"
+        if verdict == 'not a proof refusal':
+            line += ': ' + (foutput.strip().splitlines() or [''])[-1][:200]
+        lines.append(line)
+    return r, lines
+
+
+def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, fixed=False):
+    """Every claim of port.json's `proofs` checked: an effects claim (no check) from the
+    interfaces of its entry's build, any other by building its check; {name: result}, printing
+    a line for each claim and false program as it goes."""
+    claims = {}
+    for name, c in (doc.get('proofs') or {}).items():
+        if 'excluded' in c:
+            continue
+        if split(name)[1].startswith('effects/') and 'check' not in c:
+            r, lines = prove_effects(name, c, root, work, opt, build, read or read_interfaces, fixed)
+        else:
+            r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {})
+        print('\n'.join(lines), flush=True)
+        claims[name] = r
+    return claims
+
+
 def run(argv):
     opt = argv[argv.index('--opt') + 1] if '--opt' in argv else '2'
     root = Path('.')
     doc = json.loads((root / 'port.json').read_text())
-    work = Path(os.environ['PORT_CACHE']) / 'prove'
-    claims = {}
     lock = (root / '.cinchlock').read_text() if (root / '.cinchlock').exists() else ''
     sources = json.loads(os.environ.get('PORT_SOURCES') or '{}')
-    for key, c in (doc.get('proofs') or {}).items():
-        if 'excluded' in c:
-            continue
-        names, false = files_of(c, root)
-        code, output = build(c['check'], work / key.replace('/', '-'), opt)
-        r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
-             'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
-        if code:
-            r['tail'] = output.strip().splitlines()[-TAIL:]
-        if c.get('cites'):
-            r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
-        print(f"{key}: {'proved' if code == 0 else 'FAILING'} ({c['check']})")
-        for f in false:
-            fcode, foutput = build(f, work / (key.replace('/', '-') + '-false'), opt)
-            r['false'][f] = verdict = classify(fcode, foutput)
-            line = f"  {f}: {verdict}"
-            if verdict == 'not a proof refusal':
-                line += ': ' + (foutput.strip().splitlines() or [''])[-1][:200]
-            print(line)
-        claims[key] = r
+    claims = prove(doc, root, Path(os.environ['PORT_CACHE']) / 'prove', opt, lock=lock, sources=sources,
+                   fixed=intrinsics_fixed())
     result = {'date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'port_commit': os.environ.get('PORT_COMMIT'),
               'machine': os.environ.get('PORT_MACHINE'), 'stage3': os.environ.get('CINCH_STAGE3'),
               'opt': int(opt), 'claims': claims}

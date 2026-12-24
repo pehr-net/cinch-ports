@@ -116,3 +116,80 @@ class GitDeps(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SourcesAtTheirPins(unittest.TestCase):
+    """A source port.json names that is also a git package ships from its working tree, while the
+    store gets the pinned rev: the run refuses unless the checkout stands at that rev, clean, or
+    --unpinned names it, and then the record's sources say what was compiled."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        top = Path(self.tmp.name)
+        self.dep = top / 'greet'
+        self.dep.mkdir()
+        git('init', '-q', cwd=self.dep)
+        (self.dep / 'greet.cinch').write_text('one\n')
+        git('add', '.', cwd=self.dep)
+        git('commit', '-qm', 'one', cwd=self.dep)
+        self.rev = git('rev-parse', 'HEAD', cwd=self.dep)
+        self.port = top / 'app'
+        (self.port / 'steps').mkdir(parents=True)
+        (self.port / 'steps' / 'build.sh').write_text('true\n')
+        (self.port / 'port.json').write_text(json.dumps({
+            'port': 'app', 'ship': ['port.json', 'steps', 'package.toml'],
+            'sources': {'greet': {'ship': ['greet.cinch']}},
+            'steps': {'build': {'help': 'h', 'sandbox': 'build', 'script': 'steps/build.sh'}}}))
+        self.pin(self.rev)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def pin(self, rev):
+        (self.port / 'package.toml').write_text(
+            f'[package]\nname = "acme/app"\n\n[[dependencies]]\nname = "acme/greet"\nsource = "git"\n'
+            f'url = "{URL}"\nrev = "{rev}"\n')
+
+    def sources(self, unpinned=()):
+        """Port.source_commits, with its exit message as the result when it refuses."""
+        try:
+            return Port(self.port).source_commits(unpinned)
+        except SystemExit as e:
+            return str(e)
+
+    def test_a_source_at_its_pin_clean_passes(self):
+        got = self.sources()
+        self.assertEqual(got, {'greet': self.rev[:9]})
+
+    def test_a_source_past_its_pin_is_refused_naming_both(self):
+        (self.dep / 'greet.cinch').write_text('two\n')
+        git('commit', '-qam', 'two', cwd=self.dep)
+        head = git('rev-parse', '--short=9', 'HEAD', cwd=self.dep)
+        got = self.sources()
+        self.assertIsInstance(got, str)
+        self.assertIn(f'is at {head}, and the git package pins {self.rev}', got)
+        self.assertIn('--unpinned greet', got)
+
+    def test_a_dirty_source_at_its_pin_is_refused(self):
+        (self.dep / 'greet.cinch').write_text('edited\n')
+        got = self.sources()
+        self.assertIsInstance(got, str)
+        self.assertIn(f'is at {self.rev[:9]}-dirty', got)
+
+    def test_a_pin_by_tag_is_read_as_its_commit(self):
+        git('tag', 'v0.1.0', cwd=self.dep)
+        self.pin('v0.1.0')
+        self.assertEqual(self.sources(), {'greet': self.rev[:9]})
+        (self.dep / 'greet.cinch').write_text('two\n')
+        git('commit', '-qam', 'two', cwd=self.dep)
+        self.assertIn(f'pins v0.1.0 ({self.rev[:9]})', self.sources())
+
+    def test_unpinned_lets_it_through_and_the_record_says_what_was_compiled(self):
+        (self.dep / 'greet.cinch').write_text('edited\n')
+        got = self.sources(unpinned=['greet'])
+        self.assertEqual(got, {'greet': f'{self.rev[:9]}-dirty (unpinned: the git package pins {self.rev})'})
+
+    def test_a_source_that_is_no_git_package_is_not_held_to_a_pin(self):
+        (self.port / 'package.toml').write_text('[package]\nname = "acme/app"\n')
+        (self.dep / 'greet.cinch').write_text('edited\n')
+        self.assertEqual(self.sources(), {'greet': f'{self.rev[:9]}-dirty'})

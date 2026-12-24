@@ -39,7 +39,8 @@ PROVE = {'help': "check each claim of port.json's proofs: its check built, its f
          'sandbox': 'build', 'script': '.portkit/prove.sh',
          'bring_back': [{'from': proofs.RESULT_NAME, 'to': 'proofs/result.json', 'as': 'file'}]}
 PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
-               '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py'}
+               '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
+               '.portkit/effects.py': KIT / 'portkit' / 'effects.py'}
 # The step a port with `exports` is offered unless it names its own `exports`, and its script
 # (README, "Called from Rust and Python").
 EXPORTS = {'help': "build port.json's exports module as a crate and a wheel, and run its route cases "
@@ -228,9 +229,44 @@ class Port:
         """The port's short commit, `-dirty` when its tree differs from it (results aside)."""
         return commit(self.root, self.results)
 
-    def source_commits(self):
-        """{source name: its commit}, read the same way, for the record."""
-        return {name: commit(self.source(name)) for name in self.doc.get('sources') or {}}
+    def source_commits(self, unpinned=()):
+        """{source name: its commit}, read the same way, for the record. A source that is also a
+        git package of package.toml or .cinchlock ships from its working tree while the store
+        gets the pinned rev, so its checkout must stand at that rev, clean: otherwise this exits
+        naming both revs, unless `unpinned` names the source, whose entry then says what was
+        compiled and what is pinned."""
+        out = {name: commit(self.source(name)) for name in self.doc.get('sources') or {}}
+        for name, compiled, pinned in self.unpinned_sources():
+            if name not in unpinned:
+                sys.exit(f'source {name}: its checkout {self.source(name)} is at {compiled}, and the git package '
+                         f'pins {pinned}: the store would hold {pinned} while its shipped files come from '
+                         f'{compiled}; check out {pinned} there, or give --unpinned {name} to compile it anyway '
+                         'and say so in the record')
+            out[name] = f'{compiled} (unpinned: the git package pins {pinned})'
+            print(f'source {name}: compiling {compiled}, not the pinned {pinned} (--unpinned)', file=sys.stderr)
+        return out
+
+    def unpinned_sources(self):
+        """[(name, compiled, pinned)] for each source whose checkout is a git package's and does
+        not stand at that package's rev, clean: `compiled` its HEAD's commit (`-dirty` when its
+        tree differs), `pinned` the rev, as the manifest or lock writes it, with its commit."""
+        sources = {self.source(name).resolve(): name for name in self.doc.get('sources') or {}}
+        out = []
+        for _, url, rev in self.git_deps():
+            name = sources.get(self.dep_checkout(url).resolve())
+            if name is None:
+                continue
+            top = self.source(name)
+            compiled = commit(top)
+
+            def full(ref, top=top):
+                return subprocess.run(['git', '-C', str(top), 'rev-parse', '--verify', '-q', f'{ref}^{{commit}}'],
+                                      capture_output=True, text=True, check=False).stdout.strip()
+            want = full(rev)
+            pinned = rev if not want or want.startswith(rev) else f'{rev} ({want[:9]})'
+            if not want or want != full('HEAD') or compiled.endswith('-dirty'):
+                out.append((name, compiled, pinned))
+        return out
 
 
 def _manifest_git(manifest):

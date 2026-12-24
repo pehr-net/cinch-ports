@@ -1,0 +1,5 @@
+# The kit has no package to build; this file only tells pytest where the kit's tests are, so it
+# never collects a copy of the kit left under scratch/.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["scratch", ".git"]

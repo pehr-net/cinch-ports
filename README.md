@@ -29,6 +29,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
+| `tests/` | The kit's own tests, standard library only: `python3 -m unittest discover -s tests`, or `python3 -m pytest` (pyproject.toml points it at `tests/`, so a copy of the kit under `scratch/` is never collected) |
 
 The driver and watch need only Python 3.11 or newer on the workstation, standard library only;
 portbench's render and tally run under `uv run`, which fetches the plotting and statistics
@@ -454,7 +455,7 @@ Things a port meets early, each found the hard way once:
 - n5. **Entry files sit at the tree's root.** Cinch finds an imported module relative to the
   entry file's directory, so `main.cinch`, `compare.cinch` and every other program a step builds
   live at the top of the port, beside the directories they import from.
-- n6. **The program's arguments**: `import effect/process`, then `words <- process-args`, a
+- n6. **The program's arguments**: `import effect/process (args)`, then `words <- args`, a
   `Result` of the list of words.
 - n7. **Imperative code over buffers** (guarded byte writes with `put`, `slice` and `copy`, loops
   over a buffer): the tutorial has no chapter on it yet; the standard library's
@@ -466,11 +467,59 @@ Things a port meets early, each found the hard way once:
   literals of each type, or parse digits by hand; a portlib module for it is Next.
 - n9. **Old library names after a pin move.** Upstream's qualified library names (#349, #352;
   on the pin since `078988572`) renamed thousands of standard-library declarations
-  (`bytes-len-i64` is `data/bytes`' `len-i64`). Code moves with upstream's codemod, `cinch fix
+  (`bytes-len-i64` is `data/bytes`' `len-i64`, written `bytes/len-i64` under `import data/bytes
+as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   codemod tooling/codemod/renames.json`; `python3 portkit/oldnames.py --renames FILE [PATH...]`
   finds what it cannot read, every old name still written in a checkout's READMEs, comments and
   port.json, each with its new name (the file's docstring says how to fetch RENAMES through
-  the runner).
+  the runner). `python3 run.py --names` runs it over a port, its `.cinch` files included, with
+  RENAMES read from the Stage 3 tree your runner builds with, so every port's migration is
+  checked the same way; `--names FILE` uses a table you hold.
+- n10. **Imports select or qualify; a module's exports never enter a port's scope unasked.**
+  Every import in a port is one of two forms, and the reader of any line can tell where each
+  name in it came from:
+  - a1. a selection, `import data/bytes (len-i64, get)`: those names bare, and nothing else;
+    constructors are selected by name, `import data/core (None, Option, Some)`;
+  - a2. qualified only, `import data/bytes as bytes`: every name through the alias,
+    `bytes/len-i64`, and none bare (`new` alone is refused). The alias is the module's last
+    segment unless that collides. This is the form whenever two imports share a
+    short name the file uses (`concat`, `map`, `from-i64`, `new` from several modules, as Arrow
+    found): a selection can bring in only one of them bare, and the qualifier says which.
+
+  A selection also claims its module's last segment as a qualifier: `import parquet/bytes
+  (set-u8)` binds `bytes/set-u8` as well as `set-u8`. So no alias may be the last segment of
+  another module the file selects from when both modules export a selected name; Stage 3 refuses
+  the program ("ambiguous qualified import: bytes/set-u8") though nothing in it writes that name,
+  and the seed accepts it (the Patch Series' friction log, item 99). Give the aliased module
+  another alias, `import data/bytes as data-bytes`, with a comment saying why.
+
+  A file that wants some names bare and the rest through an alias writes the two on separate
+  lines, `import data/string (String)` then `import data/string as string`. The one-line
+  `import data/string (String) as string` is refused, by the seed with "module data/string takes
+  no parameters" and by Stage 3 with "applied imports require module-argument elaboration":
+  `import M (args) as m` is the form that instantiates a parameterized module with `args`. A
+  name a module passes on with `export module X` is selected from X itself, `import
+  slh-dsa/params (SlhParams)` rather than through `slh-dsa/dsa`, which re-exports it: both
+  compilers re-export only the names of X that the re-exporting module imported, though the
+  reference says the whole surface (the Patch Series' friction log, item 93).
+
+  A whole-module `import data/bytes` brings every export in bare, as Python's `from x import *`
+  does (qualified uses, `bytes/len-i64`, work under it too, on both compilers), so a port never
+  writes one. `import M hiding (x)` is the same with exceptions, so it is
+  the last resort, for a collision a selection or an alias cannot settle, with a comment on its
+  line or the line above saying why. The rule is ours, not Cinch's: the language accepts all
+  four forms (its reference, "Import forms"), and upstream's own library mostly writes the
+  whole-module one. The prelude, which every module sees unasked, is the language's choice.
+  `python3 portkit/imports.py --stdlib DIR [PATH...]` checks a checkout: it reports each
+  whole-module import with how many names it brings in and which the file uses bare (the
+  selection to write), apart from names the prelude or a selection already supplies and names
+  another import exports differently, which it lists after, each `hiding` without its reason,
+  each one-line selection with an alias of a module that takes no parameters, and each alias that
+  a selection's last segment also claims. DIR is the standard library's sources at the pin (the
+  file's docstring says how to fetch them through the runner); a port built with other
+  repositories' modules names each with `--source DIR`. It does not trace field projections (`b.columns` needs `b`'s record type in scope, a
+  name the file never writes), so a clean report still needs a compile. A port that fails it
+  moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
 
@@ -532,6 +581,11 @@ itself:
 - g3. The port's step then runs `cinch pkg install --locked`, which installs into `vendor/`
   from the store and fetches nothing, and refuses a `.cinchlock` that no longer matches
   `package.toml` or a package whose content changed.
+- g4. A git package that is also a source in `port.json` ships its files from the
+  workstation's working tree, while the store holds its pinned rev, so the two could differ
+  without a word. run.py refuses unless that checkout stands at the rev, clean, naming the
+  checkout's commit and the pin. `--unpinned NAME` compiles it anyway, and the record's
+  `sources` entry then says both: `ecb0fd1-dirty (unpinned: the git package pins 0bc0018)`.
 
 Stage 3 reads `[[dependencies]]`, installs a git source from the store and checks the lock
 with cinch-patch-series' stage3/0037 to 0039. The runner gives nothing for this beyond
@@ -692,15 +746,22 @@ program built to produce the interfaces, the modules the key is about and, for
   (friction 83), so the kit cannot answer it; it is claimed the ordinary way, with a check
   program.
 
-The prove step builds the entry with `cinch-project --keep`, reads each module's interface
-with the runner's `CINCH_IFACE` command, and records each key as proved, failing (naming the
-export and its type, or the symbol) or *unanswered* (what the interface lacks, such as a
-dependency's interface or a type it does not describe). Nothing is guessed: a port never passes
-because the kit could not see. False programs work as for other claims: a copy of a surface
-module the check must fail (an export that gains `[IO]`, an unlisted foreign import), refused
-when the check fails it, and "not a proof refusal" when it does not build. The tally notes under
-each effects claim what it rests on, the soundness of Cinch's effect checker, from
-`rests_on` in proof-sets.json.
+The prove step builds the entry with `cinch-project`, which leaves each module's checked
+interface in its output, and reads those of the port's and its dependencies' modules with the
+command `CINCH_IFACE` names (by default the lane's `cinch-bootstrap inspect-package`; `FILE
+module NAME` is added). A standard-library module counts only for the types it marks
+`#[capability]`: its foreign symbols are the compiler's. A surface module must be one the
+entry imports, since the entry itself has no interface. The step records each key as proved,
+failing (naming the export and its type, or the symbol) or *unanswered* (what the interface
+lacks, such as a dependency's interface or a type it does not describe). Nothing is guessed: a
+port never passes because the kit could not see.
+
+A false program is an entry, `X.cinch` in the `false` directory, importing from the directory
+`X` beside it a version of a surface module that breaks the claim: an export that gains
+`[IO]`, or an unlisted foreign import. Those modules are its surface. It counts as refused
+when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
+answer for it. The tally notes under each effects claim what it rests on, the soundness of
+Cinch's effect checker, from `rests_on` in proof-sets.json.
 
 ## port.json
 
@@ -806,8 +867,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
 - h1. **targets**: the machines it can use, by name, each with the roles you give it: `build`
   (proving, tests, conformance) or `timing` (steps marked `timing`), or both; and **placement**:
   with no `--target`, a step goes to the machine that answers, has the lane's compilers and,
-  for a build, no timing window open, preferring a free build slot, then the fewest units
-  running or waiting, then the runner's default, and the driver prints which and why. A run
+  for a build, no timing window open, preferring one with room for a build now (a free build
+  slot, or its scheduler's word), then the fewest units running or waiting, then the
+  runner's default, and the driver prints which and why. A run
   only one machine can take goes there and says so; one no machine can take is refused,
   naming what each lacks; a machine that does not answer is skipped. `--target` names one;
   `run.py --stop` with no target asks every machine. Placement sees only the compilers the
@@ -851,8 +913,8 @@ Interrupted, a runner stops what it started: a step outlives a dropped connectio
 transient systemd unit as a user of its own, the sandboxes as systemd properties
 (`PrivateNetwork=yes` for build; `IPAddressDeny=` every private range, `IPAddressAllow=` the
 resolver, for fetch), optional build slots so a machine runs no more builds than its memory
-holds, and lanes and run ids so two checkouts, or two runs of one, sharing a machine never
-replace each other's tree. Your
+holds, or the scheduler the machine already has (`queue`, `unqueue` and `room`), and lanes and run ids
+so two checkouts, or two runs of one, sharing a machine never replace each other's tree. Your
 runner file configures it, with your machines, paths and compilers; it is not edited. Its
 docstring lists what the machine needs.
 
