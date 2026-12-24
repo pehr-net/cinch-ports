@@ -10,9 +10,11 @@ a module, a kind (value, constructor, type, field, class) and a name `from` and 
 name is matched as a whole token (a kebab-case value is not matched inside a longer one), in
 every tracked text file under PATH (`git ls-files`), and each hit is printed as
 
-    FILE:LINE: OLD -> MODULE.NEW (KIND)
+    FILE:LINE: OLD -> QUALIFIED (MODULE, KIND)
 
-with every module that gave the name its new one when two did. Exit 0 when nothing is found, 1
+QUALIFIED being the new name as upstream's docs now write it, behind the module's last segment
+(`process/args`, `bytes/len-i64`, the form `import effect/process` brings into scope), with every
+module that gave the name its new one when two did. Exit 0 when nothing is found, 1
 otherwise, 2 for a bad command line.
 
 Code is moved by upstream's codemod (`cinch fix codemod tooling/codemod/renames.json`), so .cinch
@@ -85,7 +87,7 @@ def main():
             continue
         for i, line in enumerate(text.splitlines(), 1):
             for m in pattern.finditer(line):
-                new = ', '.join(f'{mod}.{to} ({kind})' for mod, to, kind in sorted(names[m.group(1)]))
+                new = ', '.join(f"{mod.rsplit('/', 1)[-1]}/{to} ({mod}, {kind})" for mod, to, kind in sorted(names[m.group(1)]))
                 print(f'{f}:{i}: {m.group(1)} -> {new}')
                 found += 1
     return 1 if found else 0
