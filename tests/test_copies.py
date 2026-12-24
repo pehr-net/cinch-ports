@@ -149,7 +149,8 @@ class InTheStep(unittest.TestCase):
             at = root if own else root / 'stdlib'
             (at / 'lib').mkdir(parents=True)
             (at / 'lib' / 'm.cinch').write_text(MODULE)
-            return proofs.prove_check('k', self.CLAIM, root, root / 'w', '2', lambda *_: (0, ''), '', {}, root / 'stdlib')
+            return proofs.prove_check('k', self.CLAIM, root, root / 'w', '2', lambda *_: (0, ''), '', {},
+                                      lemmas=lambda *_: [], stdlib=root / 'stdlib')
 
     def standing(self, r, claim=None):
         sets = {'kinds': {'crypto': {'crypto/x': {'retired': False}}}}

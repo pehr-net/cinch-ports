@@ -159,6 +159,8 @@ EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
 def effects_faults(where, key, c):
     if key == 'effects/bounded-writes':
         return [f'{where}: the interface cannot answer bounded-writes (friction 83); claim it with a check program']
+    if key == 'effects/stable-input':
+        return [f'{where}: the interface says nothing of who else holds the input; claim it with a check program']
     want = EFFECTS_CLAIM | ({'foreign'} if key == 'effects/foreign-listed' else set())
     if set(c) - ({'trusts'} if key != 'effects/foreign-listed' else set()) != want:
         return [f'{where} is {{{", ".join(sorted(want))}}}, checked from the interface']
@@ -243,18 +245,19 @@ def files_of(claim, root):
     return sorted({*claim['proved'], claim['check'], *false}), false
 
 
-def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
+def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None, env=None):
     """The port's proofs at its ref, from port.json's `proofs`, the committed result (or None)
     and `blob_at(path)`, the blob hash of a path at the ref (None where it is absent); for a
     registry part, the claims named PART:KEY, else those named KEY alone. `cite(cite, recorded)`
     gives a cite's (state, commit, pinned) from the commit the result recorded for it; without
-    it every cite is unchecked. A claim proved that cites is counted in `via`, not `proved`:
+    it every cite is unchecked. With `env`, port.json's `environment`, a claim whose build assumed
+    a lemma the part's trusted base does not name is failing. A claim proved that cites is counted in `via`, not `proved`:
     {compiler (what checked them, None where the result does not say), template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
-    refused, claims, tested, cites, problems}."""
+    refused, claims, tested, cites, problems, unrecorded (claims whose result does not say what they assumed)}."""
     keys = live_keys(sets, kinds)
     done = (result or {}).get('claims', {})
     s = {'compiler': (result or {}).get('compiler'), 'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
-         'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], **{st: 0 for st in STATES}}
+         'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], 'unrecorded': [], **{st: 0 for st in STATES}}
     for name, c in (proofs or {}).items():
         claim_part, key = split(name)
         if claim_part != part:
@@ -294,6 +297,12 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
         if r is not None:
             s['false'] += len(r['false'])
             s['refused'] += sum(v == 'refused' for v in r['false'].values())
+        refused = environment_module().undeclared(env, part, (r or {}).get('assumed') or [])
+        if refused and state in ('proved', 'partial'):
+            state = 'failing'
+            s['reasons'][key] = [f'{x}: assumed without proof, and no row of the trusted base names it' for x in refused]
+        if state not in ('unchecked', 'stale') and r['built'] and r.get('assumed') is None:
+            s['unrecorded'].append(key)
         if c.get('cites'):
             recorded = (r or {}).get('cites', {})
             seen = [(x, *(cite(x, recorded.get(x)) if cite else ('unchecked', recorded.get(x), False)))
@@ -347,6 +356,35 @@ def kit_module(package, name):
 
 def effects_module():
     return kit_module('portkit', 'effects')
+
+
+def environment_module():
+    return kit_module('portkit', 'environment')
+
+
+def lemmas_of(entry, out, root=Path('.'), read=None):
+    """[FILE.cinch:NAME] of every lemma the build of `entry` into `out` took without proof: the
+    entry's from its source, since it leaves no interface, and each module's from its interface,
+    or from its source where that cannot be read. None where the build left no modules directory,
+    so nothing says what it assumed."""
+    env, modules = environment_module(), Path(out) / 'pass' / 'modules'
+    if not modules.is_dir():
+        return None
+    found = env.assumed(entry, (root / entry).read_text())
+    for d in sorted(modules.iterdir()):
+        module = d.name.replace('__', '/')
+        path = f'{module}.cinch'
+        if module == 'Main':
+            continue
+        doc, why = (read or read_interface)(d / 'layer.cpk', module)
+        if doc is not None:
+            found += env.declared(module, doc)
+        elif (root / path).is_file():
+            found += env.assumed(path, (root / path).read_text())
+        else:
+            print(f'  {module}: its interface was not read, so what it assumes is not known: {why}')
+            return None
+    return sorted(set(found))
 
 
 def said(*argv):
@@ -499,15 +537,20 @@ def prove_effects(name, c, root, work, opt, build, read, fixed):
             'outcome': outcome, 'reasons': reasons, 'files': dict(sorted(files.items())), 'false': verdicts}, lines
 
 
-def prove_check(name, c, root, work, opt, build, lock, sources, stdlib=None):
+def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas=lemmas_of, stdlib=None):
     """A claim with a check program: the check built, its copies compared with the modules they
-    restate, each false program required to be refused."""
+    restate, each false program required to be refused. What the build took without proof is
+    recorded, and where the claim's part states a trusted base (`env`, port.json's `environment`),
+    each lemma no row of it names is printed as refused."""
     names, false = files_of(c, root)
     code, output = build(c['check'], work / name.replace('/', '-'), opt)
     r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
          'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
     if code:
         r['tail'] = output.strip().splitlines()[-TAIL:]
+    else:
+        r['assumed'] = lemmas(c['check'], work / name.replace('/', '-'), root)
+    refused = environment_module().undeclared(env, split(name)[0], r.get('assumed') or [])
     if c.get('cites'):
         r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
     held = True
@@ -517,7 +560,8 @@ def prove_check(name, c, root, work, opt, build, lock, sources, stdlib=None):
             c['copies'], root, stdlib or Path(os.environ['CINCH_STAGE3_TREE']) / 'packages' / 'stdlib')
         r['files'].update({s['of']: blob((root / s['of']).read_bytes()) for s in c['copies'].values()
                            if (root / s['of']).is_file()})
-    lines = [f"{name}: {'proved' if code == 0 and held else 'FAILING'} ({c['check']})"]
+    lines = [f"{name}: {'proved' if code == 0 and held and not refused else 'FAILING'} ({c['check']})",
+             *(f'  {x}: assumed without proof, and no row of the trusted base names it' for x in refused)]
     for path, got in r.get('copies', {}).items():
         lines += [f"  {path}: copies of {got['of']}: {'hold' if not got['faults'] else 'DIFFER'}",
                   *(f'    {x}' for x in got['faults'])]
@@ -532,7 +576,7 @@ def prove_check(name, c, root, work, opt, build, lock, sources, stdlib=None):
 
 
 def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, fixed=False,
-          stdlib=None):
+          lemmas=lemmas_of, stdlib=None):
     """Every claim of port.json's `proofs` checked: an effects claim (no check) from the
     interfaces of its entry's build, any other by building its check; {name: result}, printing
     a line for each claim and false program as it goes."""
@@ -543,7 +587,8 @@ def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, f
         if split(name)[1].startswith('effects/') and 'check' not in c:
             r, lines = prove_effects(name, c, root, work, opt, build, read or read_interfaces, fixed)
         else:
-            r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {}, stdlib)
+            r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {},
+                                   doc.get('environment'), lemmas, stdlib)
         print('\n'.join(lines), flush=True)
         claims[name] = r
     return claims
