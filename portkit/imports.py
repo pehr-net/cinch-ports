@@ -47,7 +47,9 @@ a prelude name (algebra/bits' `not`), which the selection must name only if that
 same name, which only a qualifier settles. A name a selection imports is credited to the
 selection. A local binding that shares an exported name is counted as a use too, so the used list
 can be longer than the selection needs; the compiler settles it. A module whose source is in
-neither place is reported with its count unknown.
+neither place is reported with its count unknown. An explicit constructor list, `export T (A,
+B)`, is not read: the checker counts T alone and says so on stderr, once for each module it
+reads (`note: MODULE: export T (A, B): ...`), without changing the exit status.
 """
 import argparse
 import re
@@ -133,6 +135,8 @@ class Library:
     def __init__(self, roots):
         self.roots = roots
         self.memo = {}
+        # What the reading could not follow, said once per module (the checker's gaps, not the port's).
+        self.notes = []
 
     def source(self, module):
         for root in self.roots:
@@ -169,6 +173,10 @@ class Library:
         if t := re.match(r'([A-Z]\w*)\s*\(\s*\.\.\s*\)', item):
             home = self.home(t.group(1), here, own, forms, seen)
             return dict.fromkeys({t.group(1), *self.constructors(home).get(t.group(1), [])}, home)
+        if t := re.match(r'([A-Z]\w*)\s*\(', item):
+            self.notes.append(f'{here}: export {" ".join(item.split())}: a constructor list is not read; '
+                              f'counted as {t.group(1)} alone')
+            return {t.group(1): self.home(t.group(1), here, own, forms, seen)}
         if not item:
             return {}
         word = item.split()[0]
@@ -277,13 +285,16 @@ def main():
     ap.add_argument('paths', nargs='*', default=[Path('.')], type=Path, help='checkouts or directories (default .)')
     ap.add_argument('--stdlib', type=Path, help="the standard library's sources (its stdlib package)")
     args = ap.parse_args()
-    report = []
+    report, notes = [], []
     for root in args.paths:
         roots = [root, *([args.stdlib] if args.stdlib else [])]
         library = Library(roots)
         for path in tracked(root):
             report += check(path, library)
+        notes += [n for n in library.notes if n not in notes]
     print('\n'.join(report)) if report else None
+    for note in notes:
+        print(f'note: {note}', file=sys.stderr)
     return 1 if report else 0
 
 

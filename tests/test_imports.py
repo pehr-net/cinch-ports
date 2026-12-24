@@ -60,6 +60,16 @@ class Imports(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertIn('main.cinch:4: import data/core hiding', self.run_check().stdout)
 
+    def test_an_explicit_constructor_list_is_noted_not_read(self):
+        (self.lib / 'data/pair.cinch').write_text('export Pair (Both, Left), swap\n\ndata Pair\n  | Both: Pair\n'
+                                                  '  | Left: Pair\n\nswap: Int\nswap = 0\n')
+        (self.repo / 'main.cinch').write_text('import data/pair\nimport data/pair as p\n\nmain: Int\nmain = swap\n')
+        got = self.run_check()
+        self.assertIn('import data/pair: 2 names in scope bare; used bare: swap', got.stdout)
+        self.assertIn('note: data/pair: export Pair (Both, Left): a constructor list is not read; counted as Pair alone',
+                      got.stderr)
+        self.assertEqual(got.stderr.count('note:'), 1)
+
     def test_a_module_not_found_is_said(self):
         self.assertIn('import data/missing: whole module in scope bare (its exports not found)', self.lines())
 
