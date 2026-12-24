@@ -316,6 +316,12 @@ def significance_line(comparisons):
 
 
 
+def quoted(name):
+    """An implementation's name as a header or a sentence can hold it: in quotes where it has a
+    comma of its own ("Stage 3, patched"), so the comma is not read as the header's."""
+    return f'"{name}"' if "," in name else name
+
+
 def tally_line(summary):
     """How the main implementation compares with each other one, counted over the cases where
     a difference is shown: "Cinch is faster than arrow-rs in 3 of 4 cases and slower in 1"."""
@@ -329,11 +335,11 @@ def tally_line(summary):
             continue
         faster = sum(c.verdict == "Cinch faster" for c in cs)
         slower = sum(c.verdict == "Cinch slower" for c in cs)
-        part = f"faster than {n} in {faster} of {len(cs)} cases"
+        part = f"faster than {quoted(n)} in {faster} of {len(cs)} cases"
         if slower:
             part += f" and slower in {slower}"
         parts.append(part)
-    return f"{main} is " + "; ".join(parts) if parts else f"{main} alone"
+    return f"{quoted(main)} is " + "; ".join(parts) if parts else f"{quoted(main)} alone"
 
 
 def results_table(summary):
@@ -345,10 +351,10 @@ def results_table(summary):
     names = list(summary.implementations)
     heads, cols = [], []
     for n in names:
-        heads.append(f"{n}, ms per call")
+        heads.append(f"{quoted(n)}, ms per call")
         cols.append(("time", n))
         if n != summary.cinch() and summary.built(n):
-            heads.append(f"{main} / {n}, time ratio, below 1 = {main} faster")
+            heads.append(f"{quoted(main)} / {quoted(n)}, time ratio, below 1 = {quoted(main)} faster")
             cols.append(("ratio", n))
     lines = ["| case: what it times | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
     notes, comps = set(), []
@@ -366,8 +372,9 @@ def results_table(summary):
                     notes.add(note)
         lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
     title_line = (f"**{summary.context.get('subject') or NO_DESCRIPTION}, `{reference(summary)}`: time per call "
-                  f"in milliseconds, and {main}'s time over each other's.** {tally_line(summary)}. A time is the "
-                  f"{unit_words(summary)[0]}; a ratio is {unit_words(summary)[1]}, and below 1 {main} is faster.")
+                  f"in milliseconds, and {quoted(main)}'s time over each other's.** {tally_line(summary)}. A time is "
+                  f"the {unit_words(summary)[0]}; a ratio is {unit_words(summary)[1]}, and below 1 {quoted(main)} is "
+                  f"faster.")
     out = title_line + "\n\n" + "\n".join(lines)
     if line := significance_line(comps):
         out += "\n\n" + line
