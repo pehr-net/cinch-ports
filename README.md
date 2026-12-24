@@ -703,7 +703,7 @@ holds any, the `trusts` it rests on:
  "claim": "flatbuffers/view and verify export only pure functions",
  "entry": "main.cinch",
  "surface": ["flatbuffers/view.cinch", "flatbuffers/verify.cinch"],
- "trusts": ["arrow/buf.raw-u8"],
+ "trusts": {"arrow/buf.raw-u8": "loads a byte of a mapped file, which no Bytes holds"},
  "false": "proofs/false/effects-pure-core"
 },
 "effects/foreign-listed": {"claim": "...", "entry": "main.cinch", "surface": ["..."], "foreign": [], "false": "..."}
@@ -720,7 +720,8 @@ holds any, the `trusts` it rests on:
   dependencies', since a pure type does not exclude a raw load, a memory copy, an undefined
   value or a call through `uses` (frictions 81, 87, 102 and 103). Each `prim` and `axiom`
   (`arrow/buf.raw-u8`) and each import of the standard library's raw layer (`foreign/managed`)
-  is named in `trusts`, exactly: one not named fails, and so does a name nothing answers to. A
+  is named in `trusts` with the reason it is there, exactly: one not named fails, and so does a
+  name nothing answers to. A
   `prim` that calls through `uses` with no effect in its own type fails whatever the list says,
   and so does a line the scan cannot read. The standard library is trusted as the compiler is.
 - `effects/foreign-listed`: the C symbols the modules rely on are exactly the claim's list. An
@@ -740,6 +741,15 @@ python3 -m portkit.effects ../cinch-protobuf --stdlib CINCH/packages/stdlib
 It answers *unanswered* where a type has an effect row that no export's own signature shows,
 which needs the interfaces. It takes the source as one Stage 3 accepts and writes no result: a
 claim stands in the tally only once the prove step has run.
+
+The standard library is trusted in every effects claim. To list what that trust covers for a
+port, its primitives, foreign imports and runtime intrinsics, by function name:
+
+```bash
+python3 -m portkit.library ../cinch-compression deflate/inflate deflate/gzip --stdlib CINCH/packages/stdlib
+```
+
+It reads names, so the list errs long, and its docstring says the two things it does not see.
 
 The prove step builds the entry with `cinch-project`, which leaves each module's checked
 interface in its output, and reads those of the port's and its dependencies' modules with the
