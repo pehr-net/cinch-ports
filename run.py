@@ -19,6 +19,7 @@ import json
 import os
 import secrets
 import shlex
+import signal
 import sys
 import tarfile
 from pathlib import Path
@@ -71,6 +72,9 @@ def main():
     ap.add_argument('--window-id', metavar='NAME', default=os.environ.get('CINCH_PORTS_WINDOW'),
                     help='the window a timing step runs in, for a record that may be reviewed (default: $CINCH_PORTS_WINDOW); '
                          'without one a timing step runs as a build on any machine, its record Preliminary')
+    ap.add_argument('--stop', nargs='?', const='', metavar='RUN',
+                    help="stop this checkout's runs on the target, or the one run RUN (its id, printed when it starts): "
+                         "its step, running or queued, and nothing of anyone else's (writes)")
     ap.add_argument('--keep', action='store_true',
                     help="leave this run's tree and output on the machine, and print where (removed after a day)")
     ap.add_argument('--source', action='append', default=[], metavar='NAME=PATH',
@@ -82,6 +86,12 @@ def main():
         return r.window(r.pick(args.target, timing=True), args.window, args.window_for)
     sources = dict(s.split('=', 1) for s in args.source)
     port = Port(args.port, sources)
+    if args.stop is not None:
+        r = runners.load(args.runner)
+        target = r.pick(args.target)
+        code, out = r.stop(target, port.name, port.lane(), args.stop or None)
+        print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
+        return code
     if args.list:
         for name, s in port.steps.items():
             print(f"{name:14} {s['sandbox']:6}{' timing' if s.get('timing') else ''} {s['help']}")
@@ -103,6 +113,10 @@ def main():
     # what a build reuses stays in the lane's PORT_CACHE.
     run_id = f'{os.getpid()}{secrets.token_hex(2)}'
     places = r.places(target, port.name, lane, run_id)
+    print(f'{machine}: run {run_id} (run.py --stop {run_id} stops it)', file=sys.stderr)
+    # SIGTERM and SIGHUP end a run as Ctrl-C does: the runner stops what it started.
+    for sig in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, signal.default_int_handler)
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
     env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,

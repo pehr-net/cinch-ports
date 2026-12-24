@@ -165,14 +165,29 @@ class SystemdSsh(Runner):
         rw = [p['PORT_TREE'], p['PORT_OUT'], p['PORT_CACHE'], *self.build_writable]
         return [*props, 'ReadWritePaths=' + ' '.join(rw), 'PrivateNetwork=yes']
 
-    def unit_name(self, port, lane):
-        return f'cinch-ports-{port}{lane}-{os.getpid()}'
+    def unit_name(self, port, lane, run=''):
+        return f'cinch-ports-{port}{lane}-{run or os.getpid()}'
+
+    def stop(self, target, port, lane, run=None):
+        # A run is its unit, running or queued for a slot inside it, and before that the login
+        # shell waiting on a timing window, which carries the unit's name as a marker and is the
+        # ssh user's own. Both go; the unit by the route that started it.
+        name = self.unit_name(port, lane, run) if run else f'cinch-ports-{port}{lane}-'
+        pat = shlex.quote(f'[:] cinch-ports-unit={name}')  # [:] keeps pkill off this line's own shell
+        units = shlex.quote(f'{name}*' if not run else f'{name}.service')
+        line = (f'pkill -f -- {pat} ; '
+                f'for u in $(systemctl list-units --plain --no-legend --all {units} | cut -d" " -f1); do '
+                f'sudo systemctl stop "$u" && echo "stopped $u"; done')
+        got = self.ssh(target, line, capture_output=True, text=True)
+        return got.returncode, got.stdout
 
     def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run=''):
         p = self.places(target, port, lane, run)
-        u = self.user
+        u, unit = self.user, self.unit_name(port, lane, run)
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
-        prep = f'sudo install -d -o {u} -g {u} {dirs} && '
+        # The marker names the unit in the login shell's command line, so stop() finds a run
+        # still waiting for its window, before its unit exists.
+        prep = f': cinch-ports-unit={unit} ; sudo install -d -o {u} -g {u} {dirs} && '
         if self.window_file and sandbox == 'build':
             w = shlex.quote(self.window_file)
             if timing:
@@ -188,7 +203,7 @@ class SystemdSsh(Runner):
                          f'while sudo -u {u} test -e {w}; do sleep 20; done; }} && ')
         full = {**self.env, **self.machines[target].get('env', {}), **p, **env}
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
-                 f'--unit={self.unit_name(port, lane)}', f'--working-directory={p["PORT_TREE"]}']
+                 f'--unit={unit}', f'--working-directory={p["PORT_TREE"]}']
         words += [f'--setenv={k}={v}' for k, v in full.items()]
         words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox, run)]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
@@ -196,7 +211,7 @@ class SystemdSsh(Runner):
         try:
             got = self.ssh(target, line, capture_output=capture, text=capture)
         except KeyboardInterrupt:
-            self.ssh(target, f'sudo systemctl stop {self.unit_name(port, lane)}.service', capture_output=True)
+            self.stop(target, port, lane, run or str(os.getpid()))
             raise
         return got.returncode, (got.stdout if capture else None)
 

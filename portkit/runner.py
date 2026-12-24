@@ -102,6 +102,12 @@ class Runner:
         """The bytes of file `path` on the machine, which is then removed; None if absent."""
         raise NotImplementedError
 
+    def stop(self, target, port, lane, run=None):
+        """Stop what this driver started on the machine for `run` (one invocation), or for every
+        run of the lane when `run` is None: its step, running or queued, by the same route that
+        started it, and nothing of anyone else's. Returns (status, a line per thing stopped)."""
+        raise NotImplementedError
+
     def clean(self, target, port, lane, run):
         """Remove this run's PORT_TREE and PORT_OUT once its step is done and brought back.
         Optional: a runner that keeps them does nothing."""
