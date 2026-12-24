@@ -837,8 +837,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
 - h1. **targets**: the machines it can use, by name, each with the roles you give it: `build`
   (proving, tests, conformance) or `timing` (steps marked `timing`), or both; and **placement**:
   with no `--target`, a step goes to the machine that answers, has the lane's compilers and,
-  for a build, no timing window open, preferring a free build slot, then the fewest units
-  running or waiting, then the runner's default, and the driver prints which and why. A run
+  for a build, no timing window open, preferring one with room for a build now (a free build
+  slot, or its scheduler's word), then the fewest units running or waiting, then the
+  runner's default, and the driver prints which and why. A run
   only one machine can take goes there and says so; one no machine can take is refused,
   naming what each lacks; a machine that does not answer is skipped. `--target` names one;
   `run.py --stop` with no target asks every machine. Placement sees only the compilers the
@@ -882,7 +883,7 @@ Interrupted, a runner stops what it started: a step outlives a dropped connectio
 transient systemd unit as a user of its own, the sandboxes as systemd properties
 (`PrivateNetwork=yes` for build; `IPAddressDeny=` every private range, `IPAddressAllow=` the
 resolver, for fetch), optional build slots so a machine runs no more builds than its memory
-holds, or the scheduler the machine already has (`queue` and `unqueue`), and lanes and run ids
+holds, or the scheduler the machine already has (`queue`, `unqueue` and `room`), and lanes and run ids
 so two checkouts, or two runs of one, sharing a machine never replace each other's tree. Your
 runner file configures it, with your machines, paths and compilers; it is not edited. Its
 docstring lists what the machine needs.

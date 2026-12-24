@@ -1,12 +1,14 @@
 """SystemdSsh.place: which machine a step goes to when none is named (README, "Runners")."""
 import contextlib
 import io
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from portkit.systemd_ssh import SystemdSsh  # noqa: E402
+from portkit.systemd_ssh import SystemdSsh, slice_dir  # noqa: E402
 
 
 class Seen(SystemdSsh):
@@ -61,6 +63,39 @@ class Place(unittest.TestCase):
     def test_a_named_target_is_not_placed(self):
         with contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(Seen({'a': (False, 99, False, []), 'b': (True, 0, False, [])}).pick('a', place=True), 'a')
+
+
+class Load(unittest.TestCase):
+    """What a machine is asked, the line run here: no slots file, so one slot, held or not."""
+
+    def load(self, room, held=False):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'target').mkdir()
+            r = SystemdSsh(machines={'vm': {'machine': 'vm', 'ssh': []}}, default='vm', home=d, user='u', cinch={},
+                           slots_file=f'{d}/slots', unit_slice='none.slice', room=room and (lambda: room))
+            r.ssh = lambda t, line, **k: subprocess.run(['bash', '-c', line.replace('sudo -u u ', '')], check=False, **k)
+            cmd = ['flock', '-x', f'{d}/target/build.lock', 'sh', '-c', 'echo up; read _']
+            holder = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE) if held else None
+            if holder:
+                holder.stdout.readline()
+            try:
+                return r.load('vm', False)
+            finally:
+                if holder:
+                    holder.communicate(b'\n')
+
+    def test_a_scheduler_answers_for_its_machine_and_its_waiting_jobs_count(self):
+        self.assertEqual(self.load("echo 'free 0'", held=True), (True, 0, False, []))
+        self.assertEqual(self.load("if true; then echo 'busy 4'; fi"), (False, 4, False, []))
+
+    def test_a_dash_in_a_slices_name_nests_it(self):
+        self.assertEqual(slice_dir('system.slice'), '/sys/fs/cgroup/system.slice')
+        self.assertEqual(slice_dir('a-b-c.slice'), '/sys/fs/cgroup/a.slice/a-b.slice/a-b-c.slice')
+
+    def test_a_machine_without_one_is_asked_for_its_slots(self):
+        for room in (None, 'true', 'if false; then echo free 0; fi'):
+            self.assertEqual(self.load(room), (True, 0, False, []))
+            self.assertEqual(self.load(room, held=True), (False, 0, False, []))
 
 
 if __name__ == '__main__':
