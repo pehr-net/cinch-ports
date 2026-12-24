@@ -259,7 +259,14 @@ def ask(entry, out, limit):
         lines = [x for x in text.splitlines() if x.strip()]
         hit = next((x for x in lines if read(1, x) == 'refused'), lines[-1] if lines else '')
         return {'compiler': name, 'answer': read(code, text), 'exit': code, 'said': '' if code == 0 else hit[:300]}
-    return {'seed': said('seed', [os.environ['CINCH'], 'check', entry], dict(os.environ), seed_answer),
+    # The seed looks for a module beside its entry, Stage 3 under --root: the seed gets a copy at the root.
+    beside = Path(f'guards-{Path(entry).name}')
+    beside.write_bytes(Path(entry).read_bytes())
+    try:
+        seed = said('seed', [os.environ['CINCH'], 'check', beside.name], dict(os.environ), seed_answer)
+    finally:
+        beside.unlink()
+    return {'seed': seed,
             'stage3': said('stage3', [os.environ['CINCH_PROJECT'], '--stage', os.environ['CINCH_STAGE3'], '--root', '.',
                                       '--out', str(out), '--opt', '0', entry],
                            dict(os.environ, CINCH_SHARED_CACHE=os.environ['CINCH_STAGE3_CACHE']), proofs.classify)}
