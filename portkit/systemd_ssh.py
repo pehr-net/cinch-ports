@@ -67,11 +67,19 @@ COMMON = (
 )
 
 
+def slice_dir(name):
+    """Where systemd keeps the slice `name` in the cgroup tree: each dash nests it in the slice before
+    the dash, so a-b.slice is a.slice/a-b.slice."""
+    parts = name.removesuffix('.slice').split('-')
+    return '/sys/fs/cgroup/' + '/'.join('-'.join(parts[:i + 1]) + '.slice' for i in range(len(parts)))
+
+
 def slot_script(slots_file, target_dir, poll=5):
-    """A bash line that takes any free build slot (build.lock, build.lock.1, ... up to the count
-    in `slots_file`) and runs its arguments holding it. With every slot taken it joins one queue
-    (build.queue): the head of the queue polls all the slots every `poll` seconds and takes the
-    first to free, so a queued job never waits on one slot while another stands empty. With no
+    """A bash line that joins one queue (build.queue) and runs its arguments holding a build slot
+    (build.lock, build.lock.1, ... up to the count in `slots_file`): the head of the queue takes
+    any free slot, polling them all every `poll` seconds while none is, so a queued job never
+    waits on one slot while another stands empty. Every job joins, a slot free or not, so none
+    passes those already waiting. With no
     arguments it only says whether a slot is free (exit 0) or not (exit 1). A job with CINCH_ROOM
     set has its room from the machine's scheduler and takes no slot."""
     t = target_dir
@@ -79,7 +87,7 @@ def slot_script(slots_file, target_dir, poll=5):
             f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
             f'take() {{ for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
             'exec 9>>"$f"; flock -n 9 && return 0; done; exec 9>&-; return 1; }; '
-            'if take; then [ $# -gt 0 ] || exit 0; exec "$@"; fi; [ $# -gt 0 ] || exit 1; '
+            'if [ $# = 0 ]; then take; exit; fi; '
             f'exec 8>>{t}/build.queue; flock 8; until take; do sleep {poll}; done; exec 8>&-; exec "$@"')
 
 
@@ -96,14 +104,18 @@ class SystemdSsh(Runner):
     removes it (a day). `queue`: a function (command, unit, job, timing) giving the shell command
     that has `command`, a `sudo systemd-run` line starting `unit`, wait for the scheduler's room
     under the name `job`; with `timing` it should ask for the whole machine. `unqueue`: a function
-    (glob) giving the shell line that cancels the jobs still waiting for units of that name."""
+    (glob) giving the shell line that cancels the jobs still waiting for units of that name.
+    `room`: a function giving a read-only shell line by which placement asks a machine's
+    scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
+    waiting for room, and nothing on a machine without one, whose build slots are asked instead."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
-                 needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None):
+                 needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None,
+                 room=None):
         if (queue is None) != (unqueue is None):
             raise ValueError('queue and unqueue go together: a queued step must be stoppable')
-        self.queue, self.unqueue = queue, unqueue
+        self.queue, self.unqueue, self.room = queue, unqueue, room
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
@@ -145,27 +157,31 @@ class SystemdSsh(Runner):
         return self.place(able, timing)
 
     def load(self, target, timing):
-        """One read-only look at a machine: (a build slot free, units in the slice, a timing
-        window open, the lane's compilers it lacks); None when it does not answer."""
+        """One read-only look at a machine: (room for a build now, units in the slice and jobs
+        waiting for the scheduler's room, a timing window open, the lane's compilers it lacks); None when it does not answer."""
         u = self.user
         slot = f'sudo -u {u} bash -c {shlex.quote(self.slot)}' if self.slot else 'true'
-        units = f'/sys/fs/cgroup/{self.unit_slice}' if self.unit_slice else '/sys/fs/cgroup/system.slice'
+        units = slice_dir(self.unit_slice or 'system.slice')
         window = (f'sudo -u {u} test -e {shlex.quote(self.window_file)} && echo window || echo none'
                   if self.window_file and not timing else 'echo none')
         lacks = ' '.join(f'sudo -u {u} test -e {shlex.quote(self.cinch[k])} || echo lacks {shlex.quote(self.cinch[k])};'
                          for k in self.needs if k in self.cinch)
-        line = (f'if {slot} >/dev/null 2>&1; then echo free; else echo busy; fi; '
+        ask = f'if {slot} >/dev/null 2>&1; then echo free; else echo busy; fi'
+        if self.room:
+            ask = f'r=$({self.room()}); case "$r" in "free "*|"busy "*) echo "$r";; *) {ask};; esac'
+        line = (f'{ask}; '
                 f'ls -d {units}/*.service 2>/dev/null | wc -l; {window}; {lacks} true')
         got = self.ssh(target, line, capture_output=True, text=True)
         if got.returncode == SSH_LOST:
             return None
         out = got.stdout.split('\n')
-        return out[0] == 'free', int(out[1] or 0), out[2] == 'window', [x[6:] for x in out[3:] if x.startswith('lacks ')]
+        room, _, waiting = out[0].partition(' ')
+        return room == 'free', int(out[1] or 0) + int(waiting or 0), out[2] == 'window', [x[6:] for x in out[3:] if x.startswith('lacks ')]
 
     def place(self, able, timing):
         """The machine a step runs on when none is named: of those that answer, have the lane's
-        compilers and (for a build) no timing window open, one with a free build slot, else the
-        one with fewest units in the slice; the default breaks a tie. It says what it chose and
+        compilers and (for a build) no timing window open, one with room for a build now, else the
+        one with the fewest units and waiting jobs; the default breaks a tie. It says what it chose and
         why. A machine that does not answer is skipped, so no machine's run needs another up."""
         seen = {}
         for t in able:
@@ -184,7 +200,7 @@ class SystemdSsh(Runner):
                     f'{t} lacks {", ".join(v)}' for t, v in lacking.items()))
             ok = {t: v for t, v in seen.items() if not v[3]}   # every window open: wait in the shortest queue
         best = min(ok, key=lambda t: (not ok[t][0], ok[t][1], t != self.default))
-        why = '; '.join(f"{t}: {'a slot free' if v[0] else 'slots busy'}, {v[1]} units"
+        why = '; '.join(f"{t}: {'room now' if v[0] else 'no room now'}, {v[1]} running or waiting"
                         + (', a timing window open' if v[2] else '') + (f", lacks {', '.join(v[3])}" if v[3] else '')
                         for t, v in seen.items())
         only = ' (the only one with the lane)' if len([v for v in seen.values() if not v[3]]) == 1 < len(seen) else ''
