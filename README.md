@@ -526,7 +526,7 @@ mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null wh
 private), `note` (optional: how a competitor is reached, or what it lacks), `status`
 (`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g5, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
-`kernel`, or none; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
+`kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
@@ -553,7 +553,7 @@ registry and no checkout.
 ## Proofs
 
 A port's proofs are counted against a proof-set template, one per kind of port (`parser`,
-`crypto`, `kernel`), listed in `portbench/proof-sets.json`: one key per property, such as
+`crypto`, `kernel`, and `effects`, every port's), listed in `portbench/proof-sets.json`: one key per property, such as
 `parser/verify-implies-safe-read`, with the line the tally shows. A key never changes meaning; a
 revised property gets a new key and the old one is marked retired. The registry's `proof_kinds`
 says which templates a port answers to, so a port that states nothing still shows "0 of N".
@@ -623,6 +623,48 @@ partial one tests and each cite's commit and state. "Keys proved" counts only cl
 nothing, so a port is never complete through its dependencies alone; the registry table shows
 those keys proved beside
 speed. Obligations discharged are recorded as null until Stage 3 reports a count.
+
+### Effects
+
+The `effects` keys are checked by the kit from the port's built interface, Stage 3's checked
+`.cpk`, rather than by a check program, so they scale across ports. An effects claim names the
+program built to produce the interfaces, the modules the key is about and, for
+`effects/foreign-listed`, the C symbols the port may call:
+
+```json
+"effects/pure-core": {
+ "claim": "flatbuffers/view and verify export only pure functions",
+ "entry": "main.cinch",
+ "surface": ["flatbuffers/view.cinch", "flatbuffers/verify.cinch"],
+ "false": "proofs/false/effects-pure-core"
+},
+"effects/foreign-listed": {"claim": "...", "entry": "main.cinch", "surface": ["..."], "foreign": [], "false": "..."}
+```
+
+- `effects/pure-core`: no export of the surface has an effect in its type, neither a row
+  (`[IO]`) nor an arrow effect (`->{Foreign Lib}`). While Cinch's fix for friction 81 is not in
+  the lane, it also fails when any module of the port or its dependencies redeclares a runtime
+  intrinsic (a foreign symbol `cinch.runtime.*` or `cinch.prim.*`), or the shipped source has
+  an `unsafe prim` with a `uses` clause, whose declared effects are trusted.
+- `effects/capability-only`: every export that does input or output takes a capability, a
+  constraint on a type the interface marks `#[capability]`, rather than authority from
+  nowhere.
+- `effects/foreign-listed`: the C symbols the modules rely on are exactly the claim's list. An
+  unlisted symbol fails, and so does a listed one nothing uses, since a wider allowlist admits
+  a future call silently.
+- `effects/bounded-writes`: an interface does not say which buffers a function writes into
+  (friction 83), so the kit cannot answer it; it is claimed the ordinary way, with a check
+  program.
+
+The prove step builds the entry with `cinch-project --keep`, reads each module's interface
+with the runner's `CINCH_IFACE` command, and records each key as proved, failing (naming the
+export and its type, or the symbol) or *unanswered* (what the interface lacks, such as a
+dependency's interface or a type it does not describe). Nothing is guessed: a port never passes
+because the kit could not see. False programs work as for other claims: a copy of a surface
+module the check must fail (an export that gains `[IO]`, an unlisted foreign import), refused
+when the check fails it, and "not a proof refusal" when it does not build. The tally notes under
+each effects claim what it rests on, the soundness of Cinch's effect checker, from
+`rests_on` in proof-sets.json.
 
 ## port.json
 

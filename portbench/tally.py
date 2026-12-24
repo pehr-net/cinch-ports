@@ -387,13 +387,21 @@ def cites_text(cites):
         for c, st, commit, pinned in cites)
 
 
+def rests_on(key):
+    """The note proof-sets.json gives a kind whose claims rest on something not yet settled
+    (its `rests_on`), shown under each claim of that kind; a note, never a downgrade."""
+    note = (PROOF_SETS.get("rests_on") or {}).get(key.split("/")[0])
+    return f"; rests on {note}" if note else ""
+
+
 def proofs_section(entries, reference_name):
     """The Proofs section: a table of each entry's standing against its proof-set template, one
     number per cell, then each row's sentence and each claim's state (README, "Proofs")."""
     seen = [e for e in entries if e.proofs is not None]
     if not seen:
         return ""
-    cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "false", "refused")
+    cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "unanswered", "false",
+            "refused")
     rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
             + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
     lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) for e in seen]
@@ -402,16 +410,19 @@ def proofs_section(entries, reference_name):
            f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
            f"a deliberately wrong version of a claim, counts as refused only when the prover refuses it; a claim "
            f"that cites a dependency's claim counts only under keys proved via dependencies, and only when the "
-           f"cited claim is proved at the commit the port's lock pins "
+           f"cited claim is proved at the commit the port's lock pins; an effects key is checked from the port's "
+           f"built interface, and is unanswered where the interface cannot say "
            f"(portbench/proof-sets.json lists the keys).\n\n"
            "| entry | kinds | keys in template | keys proved | keys proved via dependencies | keys partial | keys excluded | claims failing | "
-           "claims stale | claims unchecked | false programs | false programs refused |\n"
-           "|---|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
+           "claims stale | claims unchecked | claims unanswered | false programs | false programs refused |\n"
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
            + "\n".join(f"- {line}" for line in lines))
     if any(e.proofs["claims"] for e in seen):
         out += "\n\nEach claim's state, by key; a partial claim says what is tested rather than proved:\n\n" + "\n".join(
             f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
                                          + cites_text(e.proofs["cites"].get(k))
+                                         + "".join(f"\n    - {r}" for r in e.proofs["reasons"].get(k, []))
+                                         + rests_on(k)
                                          for k, st in e.proofs["claims"].items())
             for e in seen if e.proofs["claims"])
     return out + "\n\n"

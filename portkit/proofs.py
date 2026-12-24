@@ -81,9 +81,9 @@ CLAIM_OPTIONAL = {'status', 'tested', 'cites'}
 EXCLUSION = {'excluded'}
 # A checked claim is proved, or partial: its check builds, and part of the property is tested
 # rather than proved, which `tested` says.
-STATES = ('proved', 'partial', 'failing', 'stale', 'unchecked')
+STATES = ('proved', 'partial', 'failing', 'stale', 'unchecked', 'unanswered')
 # A claim that cites takes the worst of its own state and its cites', in this order.
-WORST = ('proved', 'partial', 'unchecked', 'stale', 'failing')
+WORST = ('proved', 'partial', 'unanswered', 'unchecked', 'stale', 'failing')
 REPO = re.compile(r'[a-z0-9][a-z0-9-]*')
 RESULT_NAME = 'proofs-result.json'
 TAIL = 12   # lines of a failed build kept in the result
@@ -137,6 +137,30 @@ def lock_pin(lock_text, repo):
     return None
 
 
+# An effects claim the kit checks from the port's interface (README, "Effects"): no check
+# program; `entry` is the program built to produce the interfaces, `surface` the modules the key
+# is about, `foreign` the allowlist (effects/foreign-listed only). effects/bounded-writes takes
+# an ordinary claim with a check, since the interface cannot answer it (friction 83).
+EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
+
+
+def effects_faults(where, key, c):
+    if key == 'effects/bounded-writes':
+        return [f'{where}: the interface cannot answer bounded-writes (friction 83); claim it with a check program']
+    want = EFFECTS_CLAIM | ({'foreign'} if key == 'effects/foreign-listed' else set())
+    if set(c) != want:
+        return [f'{where} is {{{", ".join(sorted(want))}}}, checked from the interface']
+    out = []
+    if not all(isinstance(c[k], str) and c[k] and not c[k].startswith('/') for k in ('claim', 'entry', 'false')):
+        out.append(f'{where}: claim, entry and false are non-empty strings, entry and false paths in the port')
+    if not (isinstance(c['surface'], list) and c['surface']
+            and all(isinstance(p, str) and p.endswith('.cinch') and not p.startswith('/') for p in c['surface'])):
+        out.append(f'{where}: surface is a non-empty list of .cinch files in the port')
+    if 'foreign' in c and not (isinstance(c['foreign'], list) and all(isinstance(x, str) and x for x in c['foreign'])):
+        out.append(f'{where}: foreign is a list of symbols, empty when the port calls none')
+    return out
+
+
 def faults(proofs, sets, kinds=None):
     """What is wrong with port.json's `proofs`, as sentences."""
     if not isinstance(proofs, dict):
@@ -154,6 +178,9 @@ def faults(proofs, sets, kinds=None):
             out.append(f'{where}: the key is retired; claim its successor')
         elif kinds is not None and key.split('/')[0] not in kinds:
             out.append(f"{where}: not a key of this port's kinds {kinds}")
+        if isinstance(c, dict) and key.startswith('effects/') and 'check' not in c and 'excluded' not in c:
+            out += effects_faults(where, key, c)
+            continue
         if isinstance(c, dict) and 'cites' in c and 'check' not in c:
             out.append(f'{where}: a claim keeps its own check, proved files and false programs while it cites, '
                        'because no proved fact crosses a module until Cinch patch 0056 (friction 15)')
@@ -209,7 +236,7 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
     keys = live_keys(sets, kinds)
     done = (result or {}).get('claims', {})
     s = {'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
-         'tested': {}, 'cites': {}, 'problems': [], **{st: 0 for st in STATES}}
+         'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], **{st: 0 for st in STATES}}
     for name, c in (proofs or {}).items():
         claim_part, key = split(name)
         if claim_part != part:
@@ -222,6 +249,21 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
             s['claims'][key] = 'excluded'
             continue
         r = done.get(name)
+        if 'check' not in c:   # an effects claim, checked from the interface (effects_faults)
+            asked = {k: c.get(k) for k in ('claim', 'entry', 'surface', 'foreign')}
+            if r is None or {k: r.get(k) for k in asked} != asked:
+                state = 'unchecked'
+            elif any(blob_at(p) != h for p, h in r['files'].items()):
+                state = 'stale'
+            else:
+                state = r['outcome']
+                s['reasons'][key] = r.get('reasons') or []
+            if r is not None:
+                s['false'] += len(r['false'])
+                s['refused'] += sum(v == 'refused' for v in r['false'].values())
+            s[state] += 1
+            s['claims'][key] = state
+            continue
         if r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']:
             state = 'unchecked'
         elif any(blob_at(p) != h for p, h in r['files'].items()) or set(c['proved']) - set(r['files']):
@@ -255,7 +297,8 @@ def sentence(name, kinds, s):
     """The row's summary, reading alone."""
     via = f", {s['via']} via {', '.join(s['via_repos'])}" if s.get('via') else ''
     return (f"{name} ({', '.join(kinds) or 'no kind'}): {s['proved']} of {s['template']} keys proved{via}, "
-            f"{s['partial']} partial, {s['excluded']} excluded, {s['failing']} failing, {s['stale']} stale, {s['unchecked']} unchecked; "
+            f"{s['partial']} partial, {s['excluded']} excluded, {s['failing']} failing, {s['stale']} stale, {s['unchecked']} unchecked"
+            f"{', ' + str(s['unanswered']) + ' unanswered' if s.get('unanswered') else ''}; "
             f"{s['refused']} of {s['false']} false programs refused")
 
 

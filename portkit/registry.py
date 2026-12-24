@@ -14,7 +14,7 @@ from portkit import strictjson
 STATUS = ('planned', 'started', 'conformant', 'complete')
 KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status', 'proof_kinds'}
 # The proof-set kinds a port's proofs are counted against (portbench/proof-sets.json).
-PROOF_KINDS = ('parser', 'crypto', 'kernel')
+PROOF_KINDS = ('parser', 'crypto', 'kernel', 'effects')
 # Optional: how a competitor is reached or what it lacks, where the names alone mislead.
 OPTIONAL = {'note'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
