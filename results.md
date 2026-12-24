@@ -2,67 +2,79 @@
 
 # Cinch Ports: results
 
-**Preliminary.** The figures of cinch-protobuf, cinch-parquet are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
+**Preliminary.** The figures of cinch-parquet are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
 
 Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: below 1, Cinch is faster. It is the median over rounds of the two times measured in the same round of one process. The chart shows every round and each median's 95% interval; the line under the cases says which differences are significant. A figure holds for its machine and compiler, which every row names.
 
-![Cinch's time over the Rust crate's and the Python package's, per port and case](results.svg)
+![Cinch Ports: Cinch is 2.9x slower than the Rust crate and 1.7x faster than the Python package, geometric mean over 4 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-23 · Preliminary, not all reviewed](results.svg)
+
+Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
 
 ## Per port
 
 Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), and the geometric mean over its cases of its newest run.
 
-| entry | library | status | conformance | upstream | newest run | Cinch / Rust | Cinch / Python |
+**Each entry of the registry, its status and its speed, `ports/tally/2026-12-23`: Cinch's time over its Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**
+
+| entry | library | status | conformance | upstream | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | - | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.392 | 0.431 |
 | cinch-flatbuffers | FlatBuffers | started | - | 0 pending | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
-| cinch-protobuf | Protocol Buffers (binary wire format) | started | - | - | 2026-12-23 on cincha, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0014 | 13.2 | 4.97 |
-| cinch-parquet | Apache Parquet | started | - | 0 pending | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 15.3 | 6.89 |
+| cinch-protobuf | Protocol Buffers (binary wire format) | started | - | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
+| cinch-parquet | Apache Parquet | started | - | 0 pending | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
 | cinch-compression/deflate | DEFLATE (zlib, gzip) | started | - | - |  |  |  |
 | cinch-compression/lz4 | LZ4 | planned | - | - |  |  |  |
 | cinch-compression/snappy | Snappy | planned | - | - |  |  |  |
 | cinch-compression/zstd | Zstandard | planned | - | - |  |  |  |
 | cinch-compression/bzip2 | bzip2 | planned | - | - |  |  |  |
-| **all ports** |  | | | | chatg, cincha; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0014 | **3.01** | **0.585** |
+| **all ports** |  | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.94** | **0.584** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
 
 ## Per case
 
-| port | case | machine | compiler | Cinch, ms | Cinch / Rust | Cinch / Python |
+**Each case's newest run, `ports/tally/2026-12-23`: Cinch's median time per call in milliseconds, and its time over the Rust crate's and the Python package's, as a time ratio.**
+
+| port | case: what it times | machine | compiler | Cinch, median ms per call | Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |
 |---|---|---|---|---|---|---|
-| cinch-arrow | sum/int64 | chatg, 12 cores | `e5cec2255` + 13 patches | 10.9 | 0.638 | 0.605 |
-| cinch-arrow | sum/int8 | chatg, 12 cores | `e5cec2255` + 13 patches | 5.17 | 0.321 | 0.268 |
-| cinch-arrow | sum/uint16 | chatg, 12 cores | `e5cec2255` + 13 patches | 5.28 | 0.306 | 0.429 |
-| cinch-arrow | sum/int32 | chatg, 12 cores | `e5cec2255` + 13 patches | 7.74 | 0.378 | 0.493 |
-| cinch-flatbuffers | read | chatg, 12 cores | `e5cec2255` + 13 patches | 2.38 | 0.0962 | 0.00119 |
-| cinch-flatbuffers | build | chatg, 12 cores | `e5cec2255` + 13 patches | 59.8 | 11.4 | 0.0532 |
-| cinch-protobuf | decode/verified | cincha, 8 cores | `e5cec2255` + 12 patches | 1845 | 5.55 | 1.14 |
-| cinch-protobuf | decode/trusted | cincha, 8 cores | `e5cec2255` + 12 patches | 989 |  |  |
-| cinch-protobuf | encode | cincha, 8 cores | `e5cec2255` + 12 patches | 1665 | 31.2 | 21.6 |
-| cinch-parquet | read:none | chatg, 12 cores | `e5cec2255` + 13 patches | 187 | 4.50 | 2.92 |
-| cinch-parquet | pages:none | chatg, 12 cores | `e5cec2255` + 13 patches | 3.21 | 14.6 |  |
-| cinch-parquet | read:snappy | chatg, 12 cores | `e5cec2255` + 13 patches | 300 | 5.48 | 3.65 |
-| cinch-parquet | pages:snappy | chatg, 12 cores | `e5cec2255` + 13 patches | 116 | 8.44 |  |
-| cinch-parquet | read:zstd | chatg, 12 cores | `e5cec2255` + 13 patches | 336 | 5.17 | 2.90 |
-| cinch-parquet | pages:zstd | chatg, 12 cores | `e5cec2255` + 13 patches | 152 | 6.48 |  |
-| cinch-parquet | read:gzip | chatg, 12 cores | `e5cec2255` + 13 patches | 37204 | 264 | 167 |
-| cinch-parquet | pages:gzip | chatg, 12 cores | `e5cec2255` + 13 patches | 36911 | 374 |  |
-| cinch-parquet | read:lz4 | chatg, 12 cores | `e5cec2255` + 13 patches | 315 | 6.09 | 3.00 |
-| cinch-parquet | pages:lz4 | chatg, 12 cores | `e5cec2255` + 13 patches | 131 | 11.6 |  |
+| cinch-arrow | sum every int64 column of the file, read in place (sum/int64) | chatg, 12 cores | `e5cec2255` + 13 patches | 10.9 | 0.638 | 0.605 |
+| cinch-arrow | sum every int8 column of the file, read in place (sum/int8) | chatg, 12 cores | `e5cec2255` + 13 patches | 5.17 | 0.321 | 0.268 |
+| cinch-arrow | sum every uint16 column of the file, read in place (sum/uint16) | chatg, 12 cores | `e5cec2255` + 13 patches | 5.28 | 0.306 | 0.429 |
+| cinch-arrow | sum every int32 column of the file, read in place (sum/int32) | chatg, 12 cores | `e5cec2255` + 13 patches | 7.74 | 0.378 | 0.493 |
+| cinch-flatbuffers | read every field of the example monster, 200,000 times (read) | chatg, 12 cores | `e5cec2255` + 13 patches | 2.38 | 0.0962 | 0.00119 |
+| cinch-flatbuffers | build 20,000 example monsters, each in a new builder (build) | chatg, 12 cores | `e5cec2255` + 13 patches | 59.8 | 11.4 | 0.0532 |
+| cinch-protobuf | decode the 3 KB order 20,000 times, checking the input (decode/verified) | chatg, 12 cores | `e5cec2255` + 13 patches | 1391 | 5.82 | 1.18 |
+| cinch-protobuf | decode it 20,000 times, trusting the input (Cinch alone) (decode/trusted) | chatg, 12 cores | `e5cec2255` + 13 patches | 812 |  |  |
+| cinch-protobuf | encode the order 20,000 times (encode) | chatg, 12 cores | `e5cec2255` + 13 patches | 1264 | 30.4 | 20.1 |
+| cinch-parquet | read the uncompressed file into Arrow (read:none) | chatg, 12 cores | `e5cec2255` + 13 patches | 133 | 3.01 | 2.25 |
+| cinch-parquet | decompress every page of the uncompressed file, decoding nothing (pages:none) | chatg, 12 cores | `e5cec2255` + 13 patches | 3.05 | 14.7 |  |
+| cinch-parquet | read the snappy-compressed file into Arrow (read:snappy) | chatg, 12 cores | `e5cec2255` + 13 patches | 236 | 4.26 | 3.15 |
+| cinch-parquet | decompress every page of the snappy-compressed file, decoding nothing (pages:snappy) | chatg, 12 cores | `e5cec2255` + 13 patches | 107 | 8.41 |  |
+| cinch-parquet | read the zstd-compressed file into Arrow (read:zstd) | chatg, 12 cores | `e5cec2255` + 13 patches | 269 | 4.14 | 3.33 |
+| cinch-parquet | decompress every page of the zstd-compressed file, decoding nothing (pages:zstd) | chatg, 12 cores | `e5cec2255` + 13 patches | 138 | 6.25 |  |
+| cinch-parquet | read the gzip-compressed file into Arrow (read:gzip) | chatg, 12 cores | `e5cec2255` + 13 patches | 34224 | 254 | 192 |
+| cinch-parquet | decompress every page of the gzip-compressed file, decoding nothing (pages:gzip) | chatg, 12 cores | `e5cec2255` + 13 patches | 34008 | 371 |  |
+| cinch-parquet | read the lz4-compressed file into Arrow (read:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 252 | 4.84 | 3.68 |
+| cinch-parquet | decompress every page of the lz4-compressed file, decoding nothing (pages:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 120 | 12.0 |  |
 
 Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs).
 
 ## Sources
 
-- [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `26e8fab5a` (main): `bench/results/2026-12-23T1640-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `c514f5499` (main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-protobuf at `d0b06e0a9` (main): `bench/results/2026-12-23T1527-cincha.json`, 2026-12-23 on cincha; its full report is the repository's bench/report/README.md
-- cinch-parquet at `c910e8584` (main): `bench/results/2026-12-23T1404-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-compression/deflate: no record committed at `main` yet
-- cinch-compression/lz4: no record committed at `main` yet
-- cinch-compression/snappy: no record committed at `main` yet
-- cinch-compression/zstd: no record committed at `main` yet
-- cinch-compression/bzip2: no record committed at `main` yet
+- [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `be9ea87dd` (origin/main): `bench/results/2026-12-23T1640-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- cinch-compression/deflate: no record committed at `origin/main` yet
+  - conformance/deflate/result.json is not {suite, passed, total, date}
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py)
+- cinch-compression/lz4: no record committed at `origin/main` yet
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py)
+- cinch-compression/snappy: no record committed at `origin/main` yet
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py)
+- cinch-compression/zstd: no record committed at `origin/main` yet
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py)
+- cinch-compression/bzip2: no record committed at `origin/main` yet
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py)
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").
