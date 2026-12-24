@@ -61,6 +61,20 @@ COMMON = (
 )
 
 
+def slot_script(slots_file, target_dir, poll=5):
+    """A bash line that takes any free build slot (build.lock, build.lock.1, ... up to the count
+    in `slots_file`) and runs its arguments holding it. With every slot taken it joins one queue
+    (build.queue): the head of the queue polls all the slots every `poll` seconds and takes the
+    first to free, so a queued job never waits on one slot while another stands empty. With no
+    arguments it only says whether a slot is free (exit 0) or not (exit 1)."""
+    t = target_dir
+    return (f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
+            f'take() {{ for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
+            'exec 9>>"$f"; flock -n 9 && return 0; done; exec 9>&-; return 1; }; '
+            'if take; then [ $# -gt 0 ] || exit 0; exec "$@"; fi; [ $# -gt 0 ] || exit 1; '
+            f'exec 8>>{t}/build.queue; flock 8; until take; do sleep {poll}; done; exec 8>&-; exec "$@"')
+
+
 class SystemdSsh(Runner):
     """`machines`: {target: {'machine': its name in records, 'ssh': ssh's arguments up to and
     including the destination, 'resolvers': addresses a fetch may reach, 'roles': a list from
@@ -84,14 +98,7 @@ class SystemdSsh(Runner):
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
         self.slot = None
         if slots_file:
-            # Takes the first free slot (build.lock, build.lock.1, ...) and runs its arguments
-            # holding it, or with every slot taken waits for slot 0. With no arguments it only
-            # says whether one is free.
-            t = self.target_dir
-            self.slot = (f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
-                         f'for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
-                         'exec 9>>"$f"; if flock -n 9; then [ $# -gt 0 ] || exit 0; exec "$@"; fi; done; '
-                         f'[ $# -gt 0 ] || exit 1; exec 9>>{t}/build.lock; flock 9; exec "$@"')
+            self.slot = slot_script(slots_file, self.target_dir)
 
     def targets(self):
         return list(self.machines)
