@@ -126,25 +126,76 @@ def find_conformance(entry):
     entry.conformance = doc
 
 
-def find_proofs(entry):
-    """The port's proofs at its ref: port.json's claims (a part's named PART:KEY), the
-    committed proofs/result.json, and each file's blob at the ref, so a proof checked against
-    older code counts as stale."""
+def at(repo, ref):
+    """(show, blob_at) of a checkout at a ref: a file's text, a path's blob hash; None where absent."""
     def show(path):
         try:
-            return git(entry.repo, "show", f"{entry.ref}:{path}")
+            return git(repo, "show", f"{ref}:{path}")
         except subprocess.CalledProcessError:
             return None
 
     def blob_at(path):
         try:
-            return git(entry.repo, "rev-parse", f"{entry.ref}:{path}").strip()
+            return git(repo, "rev-parse", f"{ref}:{path}").strip()
         except subprocess.CalledProcessError:
             return None
+    return show, blob_at
+
+
+def citer(show, checkouts, ports, problems, chain):
+    """`cite(cite, recorded)` for proofs.standing: the cited claim's state in the dependency's
+    own result at the commit the citing port's .cinchlock pins (or, with no lock entry, the one
+    the result recorded, shown unpinned), worked out as the tally works out the dependency's,
+    its own cites included; stale where the lock pins another commit than the one proved
+    against. A dependency not in LOCAL.json, or a commit its checkout lacks, is unchecked and a
+    problem. `chain` holds the claims being resolved, so a cycle is unchecked."""
+    lock = show(".cinchlock")
+
+    def cite(c, recorded):
+        repo, name = proofs.cite_split(c)
+        pin = proofs.lock_pin(lock, repo) if lock else None
+        commit = pin or recorded
+        if c in chain or not commit or commit.endswith("-dirty"):
+            return "unchecked", commit, bool(pin)
+        if repo not in checkouts:
+            problems.append(f"cite {c}: {repo} is not checked out (LOCAL.json)")
+            return "unchecked", commit, bool(pin)
+        try:
+            full = git(checkouts[repo], "rev-parse", "--verify", f"{commit}^{{commit}}").strip()
+        except subprocess.CalledProcessError:
+            problems.append(f"cite {c}: {checkouts[repo]} has no commit {commit}; fetch it there")
+            return "unchecked", commit, bool(pin)
+        part, key = proofs.split(name)
+        dep = next((p for p in ports if p["repo"] == repo and p["part"] == part), None)
+        if dep is None:
+            problems.append(f"cite {c}: no registry entry for {repo}" + (f" part {part}" if part else ""))
+            return "unchecked", commit, bool(pin)
+        dshow, dblob = at(checkouts[repo], full)
+        claims = json.loads(dshow("port.json") or "{}").get("proofs") or {}
+        if name not in claims:
+            problems.append(f"cite {c}: {repo}'s port.json at {commit[:9]} has no claim {name}")
+            return "unchecked", commit, bool(pin)
+        result = dshow("proofs/result.json")
+        got = proofs.standing({name: claims[name]}, json.loads(result) if result else None, dblob, PROOF_SETS,
+                              dep["proof_kinds"], part, citer(dshow, checkouts, ports, [], chain | {c}))
+        state = got["claims"].get(key, "unchecked")
+        if pin and recorded and not full.startswith(recorded):
+            state = max(state, "stale", key=proofs.WORST.index)
+        return state, commit, bool(pin)
+    return cite
+
+
+def find_proofs(entry, checkouts, ports):
+    """The port's proofs at its ref: port.json's claims (a part's named PART:KEY), the
+    committed proofs/result.json, and each file's blob at the ref, so a proof checked against
+    older code counts as stale; each cite resolved in its dependency's checkout (`checkouts`,
+    by repository)."""
+    show, blob_at = at(entry.repo, entry.ref)
     doc = json.loads(show("port.json") or "{}")
     result = show("proofs/result.json")
     entry.proofs = proofs.standing(doc.get("proofs"), json.loads(result) if result else None, blob_at,
-                                   PROOF_SETS, entry.port["proof_kinds"], entry.port["part"])
+                                   PROOF_SETS, entry.port["proof_kinds"], entry.port["part"],
+                                   citer(show, checkouts, ports, entry.problems, frozenset()))
     entry.problems += entry.proofs["problems"]
 
 
@@ -169,7 +220,7 @@ def find_upstream(entry):
     entry.upstream = ledger.figures(doc, prefix=entry.port["cases"])
 
 
-def read(port, local, refs):
+def read(port, local, refs, checkouts=None, ports=()):
     where = local.get(port["name"], {})
     entry = Entry(port, refs.get(port["name"], where.get("ref", "main")))
     if not where.get("checkout"):
@@ -183,7 +234,7 @@ def read(port, local, refs):
     find_record(entry)
     find_conformance(entry)
     find_upstream(entry)
-    find_proofs(entry)
+    find_proofs(entry, checkouts or {}, ports)
     return entry
 
 
@@ -327,28 +378,40 @@ def overall_row(sp, timed, public):
     return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
 
 
+def cites_text(cites):
+    """A claim's cites, each with the commit it is read at and its state there."""
+    if not cites:
+        return ""
+    return "; citing " + ", ".join(
+        f"`{c}` at `{(commit or 'no commit')[:9]}`{'' if pinned else ' (unpinned)'}: {st}"
+        for c, st, commit, pinned in cites)
+
+
 def proofs_section(entries, reference_name):
     """The Proofs section: a table of each entry's standing against its proof-set template, one
     number per cell, then each row's sentence and each claim's state (README, "Proofs")."""
     seen = [e for e in entries if e.proofs is not None]
     if not seen:
         return ""
-    cols = ("template", "proved", "partial", "excluded", "failing", "stale", "unchecked", "false", "refused")
+    cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "false", "refused")
     rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
             + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
     lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) for e in seen]
     out = (f"## Proofs\n\n**Each entry's proofs against the proof-set template of its kinds, `{reference_name}`: "
            f"counts of template keys, of claims by state, and of false programs.** A key is proved when its "
            f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
-           f"a deliberately wrong version of a claim, counts as refused only when the prover refuses it "
+           f"a deliberately wrong version of a claim, counts as refused only when the prover refuses it; a claim "
+           f"that cites a dependency's claim counts only under keys proved via dependencies, and only when the "
+           f"cited claim is proved at the commit the port's lock pins "
            f"(portbench/proof-sets.json lists the keys).\n\n"
-           "| entry | kinds | keys in template | keys proved | keys partial | keys excluded | claims failing | "
+           "| entry | kinds | keys in template | keys proved | keys proved via dependencies | keys partial | keys excluded | claims failing | "
            "claims stale | claims unchecked | false programs | false programs refused |\n"
-           "|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
+           "|---|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
            + "\n".join(f"- {line}" for line in lines))
     if any(e.proofs["claims"] for e in seen):
         out += "\n\nEach claim's state, by key; a partial claim says what is tested rather than proved:\n\n" + "\n".join(
             f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
+                                         + cites_text(e.proofs["cites"].get(k))
                                          for k, st in e.proofs["claims"].items())
             for e in seen if e.proofs["claims"])
     return out + "\n\n"
@@ -446,7 +509,10 @@ def main():
     args = ap.parse_args()
     refs = dict(r.split("=", 1) for r in args.ref)
     local = strictjson.load(args.local)
-    entries = [read(port, local, refs) for port in registry.load(KIT / "ports.json")]
+    ports = registry.load(KIT / "ports.json")
+    checkouts = {p["repo"]: Path(local[p["name"]]["checkout"]).expanduser()
+                 for p in ports if local.get(p["name"], {}).get("checkout")}
+    entries = [read(port, local, refs, checkouts, ports) for port in ports]
     write(args.out_dir, entries, args.public)
 
 

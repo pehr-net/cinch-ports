@@ -588,6 +588,22 @@ each part's row counts its own.
   `portkit/proofs.py`.
 - `excluded`: a property the port leaves out, and why. A complete set names what it does not
   prove; an exclusion counts toward the template, never as proved.
+- `cites`: optional, claims of the port's dependencies its proof rests on, each
+  `REPOSITORY:NAME` with NAME as that repository's port.json writes it
+  (`cinch-compression:deflate:parser/bounds` for a part). A claim that cites keeps its own
+  check, proved files and false programs: no proved fact crosses a module until Cinch patch
+  0056 (friction 15), so a claim that is only a citation is refused until then, and the port
+  proves what it can of its own code.
+
+The dependency a cite reads is the commit the port's `.cinchlock` pins for that repository (a
+git package matched by name or by its url's last segment). The prove step records the commit it
+built against, and a port still on `sources` records its source's commit, which the tally shows
+as "unpinned", since nothing committed fixes it. The tally reads the cited claim's state in the
+dependency's own `proofs/result.json` at that commit, worked out exactly as for the dependency
+itself, its own cites included, through the dependency's checkout in LOCAL.json; a dependency
+not checked out there is unchecked and reported. The citing claim takes the worse of its own
+state and each cite's (proved, partial, unchecked, stale, failing, from better to worse), and
+is stale as well when the lock pins another commit than the one it was proved against.
 
 `run.py prove` runs the kit's step (`portkit/steps/prove.sh`, shipped with `portkit/proofs.py`
 under `.portkit/` in the tree): it builds each check and each false program with the lane's
@@ -598,11 +614,14 @@ that is a fact the result records. Commit the result as conformance's is committ
 The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
 it read has changed since), *partial* (the same, for a claim marked partial), *failing* (its check did not build), *stale* (a file changed since
 the result), or *unchecked* (stated, and not yet run, or restated since). Its "Proofs" section
-has one number per cell (keys in the template, proved, partial, excluded, claims failing,
-stale and unchecked, false programs and those refused), each row's sentence
-("cinch-flatbuffers (parser): 0 of 9 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale,
-0 unchecked; 3 of 3 false programs refused"), and each claim's state with what a partial one
-tests; the registry table shows the keys proved beside
+has one number per cell (keys in the template, proved, proved via dependencies, partial,
+excluded, claims failing, stale and unchecked, false programs and those refused), each row's
+sentence ("cinch-flatbuffers (parser): 0 of 9 keys proved, 1 partial, 0 excluded, 0 failing,
+0 stale, 0 unchecked; 3 of 3 false programs refused", with ", 1 via cinch-flatbuffers" after
+the keys proved where a claim proved through a cite), and each claim's state with what a
+partial one tests and each cite's commit and state. "Keys proved" counts only claims that cite
+nothing, so a port is never complete through its dependencies alone; the registry table shows
+those keys proved beside
 speed. Obligations discharged are recorded as null until Stage 3 reports a count.
 
 ## port.json
@@ -712,8 +731,9 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   running or waiting, then the runner's default, and the driver prints which and why. A run
   only one machine can take goes there and says so; one no machine can take is refused,
   naming what each lacks; a machine that does not answer is skipped. `--target` names one;
-  `run.py --stop` with no target asks every machine. A shared queue across hosts would replace
-  this;
+  `run.py --stop` with no target asks every machine. Placement sees only the compilers the
+  runner is configured with, so a run whose own script reads another tree by path names its
+  `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
   `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and

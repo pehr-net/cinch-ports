@@ -15,6 +15,10 @@ A claim is keyed by a template key and is either a proof or an exclusion:
       "proved": ["flatbuffers/verify.cinch", "flatbuffers/view.cinch"],
       "false": "proofs/false/verify-implies-safe-read"
      },
+     "parser/bounds": {
+      "claim": "...", "check": "...", "proved": ["..."], "false": "...",
+      "cites": ["cinch-flatbuffers:parser/verify-implies-safe-read"]
+     },
      "parser/single-fetch": {"excluded": "the buffer is the reader's own, never shared"}
     }
 
@@ -24,6 +28,13 @@ the claim, every one of which Stage 3 must refuse with a proof refusal. The step
 records a git blob hash of every file it read, and writes PORT_OUT/proofs-result.json, which
 run.py brings back to proofs/result.json. It exits 0 whenever it wrote a result: a claim that
 fails is a fact the result records, not a failure of the step.
+
+`cites` names claims of the port's dependencies its proof rests on, each REPOSITORY:NAME with
+NAME as that repository's port.json writes it (PART:KEY for a part). The step records, per
+cite, the dependency's commit it was built against: the one the tree's .cinchlock pins, else
+the shipped source's (PORT_SOURCES). A citing claim keeps its own check: no proved fact crosses
+a module until Cinch patch 0056 (friction 15), so the port proves what it can of its own code,
+and the tally gives the claim the weaker of its own state and its cites' at the pinned commit.
 
 The standard library only: this file runs on the machine as it is shipped, and the tally and
 the kit import it, so the refusal pattern and the claim states live here once.
@@ -48,11 +59,14 @@ REFUSALS = (
 )
 
 CLAIM = {'claim', 'check', 'proved', 'false'}
-CLAIM_OPTIONAL = {'status', 'tested'}
+CLAIM_OPTIONAL = {'status', 'tested', 'cites'}
 EXCLUSION = {'excluded'}
 # A checked claim is proved, or partial: its check builds, and part of the property is tested
 # rather than proved, which `tested` says.
 STATES = ('proved', 'partial', 'failing', 'stale', 'unchecked')
+# A claim that cites takes the worst of its own state and its cites', in this order.
+WORST = ('proved', 'partial', 'unchecked', 'stale', 'failing')
+REPO = re.compile(r'[a-z0-9][a-z0-9-]*')
 RESULT_NAME = 'proofs-result.json'
 TAIL = 12   # lines of a failed build kept in the result
 
@@ -83,6 +97,28 @@ def split(name):
     return part or None, key
 
 
+def cite_split(cite):
+    """A cite, REPOSITORY:NAME; (repository, NAME), NAME possibly PART:KEY."""
+    repo, _, name = cite.partition(':')
+    return repo, name
+
+
+def lock_pin(lock_text, repo):
+    """The commit a .cinchlock pins the git package of `repo` at, matched by package name or by
+    the last segment of its url; None where it names none."""
+    try:
+        packages = json.loads(lock_text)['packages']
+    except (ValueError, KeyError, TypeError):
+        return None
+    for pkg in packages:
+        src = pkg.get('source') or {}
+        url = (src.get('url') or '').rstrip('/')
+        last = url.rsplit('/', 1)[-1].removesuffix('.git')
+        if src.get('kind') == 'git' and repo in (pkg.get('name'), last):
+            return src.get('rev')
+    return None
+
+
 def faults(proofs, sets, kinds=None):
     """What is wrong with port.json's `proofs`, as sentences."""
     if not isinstance(proofs, dict):
@@ -100,6 +136,10 @@ def faults(proofs, sets, kinds=None):
             out.append(f'{where}: the key is retired; claim its successor')
         elif kinds is not None and key.split('/')[0] not in kinds:
             out.append(f"{where}: not a key of this port's kinds {kinds}")
+        if isinstance(c, dict) and 'cites' in c and 'check' not in c:
+            out.append(f'{where}: a claim keeps its own check, proved files and false programs while it cites, '
+                       'because no proved fact crosses a module until Cinch patch 0056 (friction 15)')
+            continue
         if not isinstance(c, dict) or not (set(c) == EXCLUSION or CLAIM <= set(c) <= CLAIM | CLAIM_OPTIONAL):
             out.append(f"{where} is either {{claim, check, proved, false}} (with status and tested) or {{excluded}}")
             continue
@@ -116,6 +156,20 @@ def faults(proofs, sets, kinds=None):
         if not (isinstance(c['proved'], list) and c['proved']
                 and all(isinstance(p, str) and p and not p.startswith('/') for p in c['proved'])):
             out.append(f'{where}: proved is a non-empty list of paths in the port')
+        if 'cites' in c:
+            cites = c['cites']
+            if not (isinstance(cites, list) and cites and all(isinstance(x, str) for x in cites)):
+                out.append(f'{where}: cites is a non-empty list of REPOSITORY:NAME')
+                continue
+            for cite in cites:
+                repo, name = cite_split(cite)
+                ckey = split(name)[1]
+                if not REPO.fullmatch(repo) or not name:
+                    out.append(f'{where}: cite {cite!r} is REPOSITORY:NAME, NAME as that port.json writes it')
+                elif ckey not in known:
+                    out.append(f'{where}: cite {cite!r} names no key of portbench/proof-sets.json')
+                elif known[ckey]['retired']:
+                    out.append(f'{where}: cite {cite!r} names a retired key')
     return out
 
 
@@ -126,16 +180,18 @@ def files_of(claim, root):
     return sorted({*claim['proved'], claim['check'], *false}), false
 
 
-def standing(proofs, result, blob_at, sets, kinds, part=None):
+def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
     """The port's proofs at its ref, from port.json's `proofs`, the committed result (or None)
     and `blob_at(path)`, the blob hash of a path at the ref (None where it is absent); for a
-    registry part, the claims named PART:KEY, else those named KEY alone:
-    {template, proved, partial, excluded, failing, stale, unchecked, false, refused, claims,
-    tested, problems}."""
+    registry part, the claims named PART:KEY, else those named KEY alone. `cite(cite, recorded)`
+    gives a cite's (state, commit, pinned) from the commit the result recorded for it; without
+    it every cite is unchecked. A claim proved that cites is counted in `via`, not `proved`:
+    {template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
+    refused, claims, tested, cites, problems}."""
     keys = live_keys(sets, kinds)
     done = (result or {}).get('claims', {})
-    s = {'template': len(keys), 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {}, 'tested': {}, 'problems': [],
-         **{st: 0 for st in STATES}}
+    s = {'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
+         'tested': {}, 'cites': {}, 'problems': [], **{st: 0 for st in STATES}}
     for name, c in (proofs or {}).items():
         claim_part, key = split(name)
         if claim_part != part:
@@ -159,6 +215,17 @@ def standing(proofs, result, blob_at, sets, kinds, part=None):
         if r is not None:
             s['false'] += len(r['false'])
             s['refused'] += sum(v == 'refused' for v in r['false'].values())
+        if c.get('cites'):
+            recorded = (r or {}).get('cites', {})
+            seen = [(x, *(cite(x, recorded.get(x)) if cite else ('unchecked', recorded.get(x), False)))
+                    for x in c['cites']]
+            s['cites'][key] = seen
+            state = max([state, *(st for _, st, _, _ in seen)], key=WORST.index)
+            if state == 'proved':
+                s['via'] += 1
+                s['via_repos'] += [cite_split(x)[0] for x in c['cites'] if cite_split(x)[0] not in s['via_repos']]
+                s['claims'][key] = state
+                continue
         s[state] += 1
         s['claims'][key] = state
         if c.get('status') == 'partial':
@@ -168,7 +235,8 @@ def standing(proofs, result, blob_at, sets, kinds, part=None):
 
 def sentence(name, kinds, s):
     """The row's summary, reading alone."""
-    return (f"{name} ({', '.join(kinds) or 'no kind'}): {s['proved']} of {s['template']} keys proved, "
+    via = f", {s['via']} via {', '.join(s['via_repos'])}" if s.get('via') else ''
+    return (f"{name} ({', '.join(kinds) or 'no kind'}): {s['proved']} of {s['template']} keys proved{via}, "
             f"{s['partial']} partial, {s['excluded']} excluded, {s['failing']} failing, {s['stale']} stale, {s['unchecked']} unchecked; "
             f"{s['refused']} of {s['false']} false programs refused")
 
@@ -188,6 +256,8 @@ def run(argv):
     doc = json.loads((root / 'port.json').read_text())
     work = Path(os.environ['PORT_CACHE']) / 'prove'
     claims = {}
+    lock = (root / '.cinchlock').read_text() if (root / '.cinchlock').exists() else ''
+    sources = json.loads(os.environ.get('PORT_SOURCES') or '{}')
     for key, c in (doc.get('proofs') or {}).items():
         if 'excluded' in c:
             continue
@@ -197,6 +267,8 @@ def run(argv):
              'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
         if code:
             r['tail'] = output.strip().splitlines()[-TAIL:]
+        if c.get('cites'):
+            r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
         print(f"{key}: {'proved' if code == 0 else 'FAILING'} ({c['check']})")
         for f in false:
             fcode, foutput = build(f, work / (key.replace('/', '-') + '-false'), opt)

@@ -144,5 +144,118 @@ class PortStep(unittest.TestCase):
             self.assertIn('.portkit/proofs.py', {str(k) for k in p.overlay()})
 
 
+DEP = 'cinch-dep'
+CITE = f'{DEP}:{KEY}'
+
+
+class Cites(unittest.TestCase):
+    def test_a_cite_is_sound(self):
+        self.assertEqual(proofs.faults({'parser/bounds': {**CLAIM, 'cites': [CITE]}}, SETS), [])
+
+    def test_a_pure_citation_is_refused_naming_friction_15(self):
+        got = proofs.faults({'parser/bounds': {'claim': 'x', 'cites': [CITE]}}, SETS)
+        self.assertEqual(len(got), 1)
+        self.assertIn('friction 15', got[0])
+
+    def test_a_cite_names_a_repository_and_a_live_key(self):
+        self.assertIn('REPOSITORY:NAME', proofs.faults({KEY: {**CLAIM, 'cites': ['Bad Repo:x']}}, SETS)[0])
+        self.assertIn('names no key', proofs.faults({KEY: {**CLAIM, 'cites': [f'{DEP}:parser/nope']}}, SETS)[0])
+        self.assertTrue(proofs.faults({KEY: {**CLAIM, 'cites': []}}, SETS))
+
+    def test_a_part_cite_splits_at_the_first_colon(self):
+        self.assertEqual(proofs.cite_split('cinch-compression:deflate:parser/bounds'),
+                         ('cinch-compression', 'deflate:parser/bounds'))
+
+    def test_the_lock_pins_by_package_name_or_url(self):
+        lock = json.dumps({'packages': [
+            {'name': 'flatbuffers', 'source': {'kind': 'git', 'url': 'https://h/x/cinch-dep.git', 'rev': 'a1'}},
+            {'name': 'cinch-other', 'source': {'kind': 'git', 'url': 'https://h/y', 'rev': 'b2'}}]})
+        self.assertEqual((proofs.lock_pin(lock, DEP), proofs.lock_pin(lock, 'cinch-other'), proofs.lock_pin(lock, 'z')),
+                         ('a1', 'b2', None))
+
+    def standing(self, *cite_states):
+        r = Standing.result(self)
+        states = iter(cite_states)
+        return proofs.standing({KEY: {**CLAIM, 'cites': [CITE] * len(cite_states)}}, r,
+                               {'verify.cinch': 'h1', 'tests/verify.cinch': 'h2'}.get, SETS, ['parser'],
+                               cite=lambda c, rec: (next(states), 'abc', True))
+
+    def test_proved_with_proved_cites_counts_via_the_dependency(self):
+        s = self.standing('proved')
+        self.assertEqual((s['proved'], s['via'], s['via_repos'], s['claims'][KEY]), (0, 1, [DEP], 'proved'))
+        self.assertIn('0 of 9 keys proved, 1 via cinch-dep,', proofs.sentence('cinch-x', ['parser'], s))
+
+    def test_a_citing_claim_takes_the_weaker_state(self):
+        self.assertEqual(self.standing('proved', 'stale')['claims'][KEY], 'stale')
+        self.assertEqual(self.standing('failing', 'unchecked')['claims'][KEY], 'failing')
+        self.assertEqual(self.standing('partial')['partial'], 1)
+
+    def test_without_a_resolver_a_cite_is_unchecked(self):
+        s = proofs.standing({KEY: {**CLAIM, 'cites': [CITE]}}, Standing.result(self),
+                            {'verify.cinch': 'h1', 'tests/verify.cinch': 'h2'}.get, SETS, ['parser'])
+        self.assertEqual((s['via'], s['unchecked']), (0, 1))
+
+
+def commit_all(repo, files):
+    for name, text in files.items():
+        (repo / name).parent.mkdir(parents=True, exist_ok=True)
+        (repo / name).write_text(text)
+    subprocess.run(['git', '-C', str(repo), 'add', '-A'], check=True)
+    subprocess.run(['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'x'], check=True)
+    return subprocess.run(['git', '-C', str(repo), 'rev-parse', 'HEAD'], capture_output=True, text=True,
+                          check=True).stdout.strip()
+
+
+try:
+    import scipy  # noqa: F401 -- the tally's own dependency
+    sys.path.insert(0, str(KIT / 'portbench'))
+    import tally
+except ImportError:
+    tally = None
+
+
+@unittest.skipIf(tally is None, 'the tally needs its environment: uv run python -m unittest')
+class TallyCites(unittest.TestCase):
+    """A cite resolved in the dependency's own checkout at the commit the lock pins."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dep = Path(self.tmp.name) / DEP
+        self.dep.mkdir()
+        subprocess.run(['git', 'init', '-q', str(self.dep)], check=True)
+        dep_claim = {**CLAIM, 'check': 'tests/verify.cinch', 'proved': ['verify.cinch'], 'false': 'proofs/false/x'}
+        files = {'verify.cinch': 'a', 'tests/verify.cinch': 'b', 'port.json': json.dumps({'proofs': {KEY: dep_claim}})}
+        blobs = {n: proofs.blob(files[n].encode()) for n in ('verify.cinch', 'tests/verify.cinch')}
+        files['proofs/result.json'] = json.dumps({'claims': {KEY: {
+            'claim': CLAIM['claim'], 'check': 'tests/verify.cinch', 'built': True, 'files': blobs, 'false': {}}}})
+        self.good = commit_all(self.dep, files)
+        self.broken = commit_all(self.dep, {'verify.cinch': 'changed'})
+        self.ports = [{'repo': DEP, 'part': None, 'proof_kinds': ['parser']}]
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def cite(self, pin, recorded, checkouts=None):
+        lock = json.dumps({'packages': [{'name': DEP, 'source': {'kind': 'git', 'url': 'u', 'rev': pin}}]})
+        problems = []
+        got = tally.citer({'.cinchlock': lock}.get, {DEP: self.dep} if checkouts is None else checkouts, self.ports,
+                          problems, frozenset())(CITE, recorded)
+        return got, problems
+
+    def test_proved_at_the_pinned_commit(self):
+        self.assertEqual(self.cite(self.good, self.good)[0], ('proved', self.good, True))
+
+    def test_the_dependencys_own_file_changed_at_the_pin_is_stale(self):
+        self.assertEqual(self.cite(self.broken, self.broken)[0][0], 'stale')
+
+    def test_a_lock_moved_since_the_proof_is_stale(self):
+        self.assertEqual(self.cite(self.good, self.broken[:9])[0][0], 'stale')
+
+    def test_a_dependency_not_checked_out_is_unchecked_and_a_problem(self):
+        (state, _, _), problems = self.cite(self.good, self.good, checkouts={})
+        self.assertEqual(state, 'unchecked')
+        self.assertIn('not checked out', problems[0])
+
+
 if __name__ == '__main__':
     unittest.main()
