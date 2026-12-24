@@ -14,7 +14,8 @@ Rust seed (CINCH) and Stage 3, so `run` puts the same programs to both:
 
 A guard is a comparison the checker can rely on: a conjunct of an `if` or of a case alternative's
 guard, a disjunct (relied on in the `else`), a precondition before `=>`, a conjunct of a refinement
-`{ x: T | p }`. Not every one is needed by a proof (`if n == 0 then` may only be a shortcut), so an
+`{ x: T | p }`. A comparison is an operator (`i < n`) or a call (`lt-i64 i n`); a condition of any
+other form is counted as not seen, and the result lists it. Not every one is needed by a proof (`if n == 0 then` may only be a shortcut), so an
 edit both accept is a question for a reader, never a pass and never by itself a fault.
 
 What a pair of answers means (`verdict`):
@@ -53,6 +54,8 @@ TOKEN = re.compile(r"""
   | (?P<punct>.)
 """, re.VERBOSE | re.DOTALL)
 COMPARE = {'<', '<=', '>', '>=', '==', '/='}
+# A comparison written as a call, `lt-i64 a b`, by itself or under the module's name.
+COMPARE_CALL = re.compile(r'(?:[a-z0-9-]+/)*(?:lt|le|gt|ge|eq|ne)-(?:[iuf](?:8|16|32|64|128)|usize|isize|nat|int|char)')
 OPEN, CLOSE = {'(', '[', '{'}, {')', ']', '}'}
 
 
@@ -108,13 +111,30 @@ def split(toks, i, j, sep):
 
 
 def compares(toks, a, b):
-    return any(t[0] in COMPARE for t in toks[a:b])
+    return any(t[0] in COMPARE or COMPARE_CALL.fullmatch(t[0]) for t in toks[a:b])
 
 
-def edits(text):  # noqa: C901 -- one pass over the tokens, a case per form of guard
+def edits(text):
     """Every guard removal in `text`: [{line, kind, guard, at: [start, end], put}], where the edit
     replaces text[start:end] by `put`."""
-    toks, out = tokens(text), []
+    return scan(text)[0]
+
+
+def unseen(text):
+    """[(line, condition)] of what `edits` leaves alone: a condition of an `if` or a case guard, a
+    precondition or a refinement with no comparison it knows (a call that returns Bool, a name, a
+    class constraint). A result says how many, since a proof may rely on one."""
+    return scan(text)[1]
+
+
+def scan(text):  # noqa: C901 -- one pass over the tokens, a case per form of guard
+    """(edits, unseen) of `text`."""
+    toks, out, missed = tokens(text), [], []
+
+    def seen(a, b):
+        if a < b and not compares(toks, a, b):
+            missed.append((text.count('\n', 0, toks[a][1]) + 1, ' '.join(text[toks[a][1]:toks[b - 1][2]].split())))
+        return compares(toks, a, b)
 
     def add(kind, a, b, put, whole=None):
         start, end = whole or (toks[a][1], toks[b - 1][2])
@@ -125,12 +145,12 @@ def edits(text):  # noqa: C901 -- one pass over the tokens, a case per form of g
         ors = split(toks, a, b, '||')
         if len(ors) > 1:
             for x, y in ors:
-                if compares(toks, x, y):
+                if seen(x, y):
                     add(f'{kind} disjunct', x, y, 'False')
             return
         ands = split(toks, a, b, '&&')
         for x, y in ands:
-            if compares(toks, x, y):
+            if seen(x, y):
                 add(f'{kind} conjunct' if len(ands) > 1 else kind, x, y, 'True')
         if len(ands) == 1 and kind == 'if' and compares(toks, a, b):
             add('if, else side', a, b, 'False')
@@ -155,7 +175,7 @@ def edits(text):  # noqa: C901 -- one pass over the tokens, a case per form of g
             if o + 2 < k and toks[o + 2][0] == ':' and bar and bar < k:
                 parts = split(toks, bar + 1, k, '&&')
                 for n, (x, y) in enumerate(parts):
-                    if not compares(toks, x, y):
+                    if not seen(x, y):
                         continue
                     if len(parts) == 1:
                         add('refinement', x, y, text[toks[o + 3][1]:toks[bar - 1][2]], (toks[o][1], toks[k][2]))
@@ -165,18 +185,18 @@ def edits(text):  # noqa: C901 -- one pass over the tokens, a case per form of g
             end = upto(toks, k + 1, {'then'})
             if end:
                 condition('if', k + 1, end)
-        elif t == '|' and not braces:
+        elif t == '|' and not braces and toks[k + 2:k + 3] and toks[k + 2][0] != ':':   # not `| Ctor: T -> U`
             end = upto(toks, k + 1, {'->', '=', '|'})
-            if end and toks[end][0] == '->' and compares(toks, k + 1, end):
+            if end and toks[end][0] == '->':
                 condition('case guard', k + 1, end)
         elif t == '=>' and k and toks[k - 1][0] == ')':
             o = before(k - 1)
             parts = split(toks, o + 1, k - 1, ',')
             for n, (x, y) in enumerate(parts):
-                if not compares(toks, x, y):
+                if not seen(x, y):
                     continue
                 add('precondition', x, y, '', (toks[o][1], toks[k][2]) if len(parts) == 1 else drop(toks, parts, n))
-    return sorted(out, key=lambda e: (e['at'], e['put']))
+    return sorted(out, key=lambda e: (e['at'], e['put'])), sorted(missed)
 
 
 def drop(toks, parts, n):
@@ -251,7 +271,7 @@ def run(name, limit, wait):
     if 'check' not in claim:
         sys.exit(f'{name}: only a claim with a check program has guards to remove')
     out = Path(os.environ['PORT_CACHE']) / 'guards'
-    result = {'claim': name, 'check': claim['check'], 'files': {}, 'programs': []}
+    result = {'claim': name, 'check': claim['check'], 'files': {}, 'unseen': [], 'programs': []}
     original = ask(claim['check'], out, wait)
     result['original'] = original
     if original['stage3']['answer'] != 'accepted':
@@ -273,7 +293,9 @@ def run(name, limit, wait):
         file = root / path
         data = file.read_bytes()
         result['files'][path] = hashlib.sha256(data).hexdigest()
-        text, found = data.decode(), edits(data.decode())
+        text = data.decode()
+        found, missed = scan(text)
+        result['unseen'] += [{'file': path, 'line': n, 'condition': c} for n, c in missed]
         try:
             for e in found[:left]:
                 file.write_text(edited(text, e))
@@ -289,7 +311,7 @@ def run(name, limit, wait):
         counts[row['verdict']] = counts.get(row['verdict'], 0) + 1
     result['counts'] = counts
     (Path(os.environ['PORT_OUT']) / 'guards-result.json').write_text(json.dumps(result, indent=1) + '\n')
-    print(', '.join(f'{v} {k}' for k, v in sorted(counts.items())))
+    print(', '.join(f'{v} {k}' for k, v in sorted(counts.items())) + f"; {len(result['unseen'])} conditions not seen")
 
 
 def main():
@@ -306,10 +328,12 @@ def main():
     if a.verb == 'run':
         return run(a.claim, a.limit, a.wait)
     for f in a.files:
-        found = edits(Path(f).read_text())
+        found, missed = scan(Path(f).read_text())
         for e in found:
             print(f"{f}:{e['line']}: {e['kind']}: {e['guard']}  =>  {e['put'] or '(removed)'}")
-        print(f'{f}: {len(found)} guards')
+        for n, c in missed:
+            print(f'{f}:{n}: not seen: {c}')
+        print(f'{f}: {len(found)} guards, {len(missed)} conditions not seen')
     return None
 
 

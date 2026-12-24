@@ -46,6 +46,16 @@ class Edits(unittest.TestCase):
         self.assertIn(('if conjunct', 'e < f'), got)
         self.assertIn(('if', 'a < b'), got)
 
+    def test_a_comparison_may_be_a_call(self):
+        self.assertEqual(sorted(left('if lt-i64 i n && machine/ge-u64 a b then x else y')),
+                         [('if conjunct', 'lt-i64 i n'), ('if conjunct', 'machine/ge-u64 a b')])
+
+    def test_what_it_cannot_see_is_said(self):
+        text = 'f x =\n  if ok && x < 3 then a else b\ng: (Eq a) => a -> a\n'
+        self.assertEqual(guards.unseen(text), [(2, 'ok'), (3, 'Eq a')])
+        self.assertEqual(guards.unseen('if a < b then c else d'), [])
+        self.assertEqual(guards.scan('data T\n  | A: I64 -> T\n  | B: T\n'), ([], []))
+
     def test_what_is_not_a_guard(self):
         for text in ('-- if a < b then c else d\n', '{- if a < b then {- x -} c -}', 'x = "if a < b then c"',
                      'data T = | A: T | B: T', 'r = r { a = b }', 'x = a < b', 'if ok then a else b', 'f: (Eq a) => a -> Bool'):
