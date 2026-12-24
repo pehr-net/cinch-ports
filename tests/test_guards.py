@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from portkit import guards  # noqa: E402
+from portkit import guards
 
 
 def left(text):
