@@ -7,7 +7,8 @@ qualified library naming (upstream #349 and #352, on the pin since 078988572).
 
 RENAMES is upstream's tooling/codemod/renames.json, read as data: each `rename` operation names
 a module, a kind (value, constructor, type, field, class) and a name `from` and `to`. Every old
-name is matched as a whole token (a kebab-case value is not matched inside a longer one), in
+name is matched as a whole token (not inside a longer kebab-case name, nor as a path segment such
+as `data/big-decimal.cinch`), in
 every tracked text file under PATH (`git ls-files`), and each hit is printed as
 
     FILE:LINE: OLD -> QUALIFIED (MODULE, KIND)
@@ -38,6 +39,9 @@ from collections import defaultdict
 from pathlib import Path
 
 TOKEN = r'[A-Za-z0-9_-]'      # a character that continues a Cinch name
+# A name is not matched as a segment of a path: not after a `/`, not before a `/` or `.cinch`.
+BEFORE = rf'(?<!{TOKEN})(?<!/)'
+AFTER = rf'(?!{TOKEN})(?!/)(?!\.cinch)'
 
 
 def load(path):
@@ -77,8 +81,8 @@ def main():
     for n in args.ignore:
         names.pop(n, None)
     # One alternation, longest names first, so a name never matches inside a longer one.
-    pattern = re.compile(rf'(?<!{TOKEN})(' + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
-                         + rf')(?!{TOKEN})')
+    pattern = re.compile(BEFORE + '(' + '|'.join(re.escape(n) for n in sorted(names, key=len, reverse=True))
+                         + ')' + AFTER)
     found = 0
     for f in files(args.paths, args.code, args.exclude):
         try:
