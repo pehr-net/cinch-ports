@@ -56,6 +56,13 @@ class OldNames(unittest.TestCase):
         self.assertEqual(self.check(), (0, []))
         self.assertEqual(self.check('--code'), (1, ['bytes-len -> bytes/len (data/bytes, value)']))
 
+    def test_code_needs_the_import_and_skips_own_names_comments_and_strings(self):
+        self.put({'a.cinch': 'import data/core\nf b = bytes-len b\n',
+                  'b.cinch': 'import data/bytes\n-- bytes-len here\ns = "bytes-len"\n',
+                  'c.cinch': 'import data/bytes\nbytes-len-i64: Int\nbytes-len-i64 = 0\n',
+                  'd.cinch': 'import data/bytes\ng = bytes-len-i64\n'})
+        self.assertEqual(self.check('--code'), (0, []))
+
     def test_ignore_and_changes_files(self):
         self.put({'CHANGES.md': 'bytes-len was renamed\n', 'a.py': 'class T(unittest.TestCase): pass\n'})
         self.assertEqual(self.check('--ignore', 'TestCase'), (0, []))
