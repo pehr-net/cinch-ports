@@ -142,7 +142,8 @@ def lock_pin(lock_text, repo):
 
 # An effects claim the kit checks from the port's interface (README, "Effects"): no check
 # program; `entry` is the program built to produce the interfaces, `surface` the modules the key
-# is about, `foreign` the allowlist (effects/foreign-listed only). effects/bounded-writes takes
+# is about, `foreign` the allowlist (effects/foreign-listed only), `trusts` what the other keys'
+# source scan found and the claim answers for (optional). effects/bounded-writes takes
 # an ordinary claim with a check, since the interface cannot answer it (friction 83).
 EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
 
@@ -151,7 +152,7 @@ def effects_faults(where, key, c):
     if key == 'effects/bounded-writes':
         return [f'{where}: the interface cannot answer bounded-writes (friction 83); claim it with a check program']
     want = EFFECTS_CLAIM | ({'foreign'} if key == 'effects/foreign-listed' else set())
-    if set(c) != want:
+    if set(c) - ({'trusts'} if key != 'effects/foreign-listed' else set()) != want:
         return [f'{where} is {{{", ".join(sorted(want))}}}, checked from the interface']
     out = []
     if not all(isinstance(c[k], str) and c[k] and not c[k].startswith('/') for k in ('claim', 'entry', 'false')):
@@ -159,6 +160,9 @@ def effects_faults(where, key, c):
     if not (isinstance(c['surface'], list) and c['surface']
             and all(isinstance(p, str) and p.endswith('.cinch') and not p.startswith('/') for p in c['surface'])):
         out.append(f'{where}: surface is a non-empty list of .cinch files in the port')
+    if 'trusts' in c and not (isinstance(c['trusts'], list) and c['trusts']
+                              and all(isinstance(x, str) and x for x in c['trusts'])):
+        out.append(f'{where}: trusts is a non-empty list of the prims, axioms and raw modules it rests on')
     if 'foreign' in c and not (isinstance(c['foreign'], list) and all(isinstance(x, str) and x for x in c['foreign'])):
         out.append(f'{where}: foreign is a list of symbols, empty when the port calls none')
     return out
@@ -253,7 +257,7 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
             continue
         r = done.get(name)
         if 'check' not in c:   # an effects claim, checked from the interface (effects_faults)
-            asked = {k: c.get(k) for k in ('claim', 'entry', 'surface', 'foreign')}
+            asked = {k: c.get(k) for k in ('claim', 'entry', 'surface', 'foreign', 'trusts')}
             if r is None or {k: r.get(k) for k in asked} != asked:
                 state = 'unchecked'
             elif any(blob_at(p) != h for p, h in r['files'].items()):
@@ -446,11 +450,12 @@ def effects_outcome(key, claim, entry, surface, out, opt, build, read, fixed):
     if code:
         return None, output.strip().splitlines()[-TAIL:], {}
     docs, sources, files, complete = read(out, entry)
-    if isinstance(surface, str):
+    exact = not isinstance(surface, str)
+    if not exact:
         surface = [f'{m}.cinch' for m in sorted(docs) if m.startswith(surface + '/')]
         if not surface:
             return 'unanswered', [f'{entry} imports no module of its own directory'], files
-    outcome, reasons = effects_module().evaluate(key, {**claim, 'surface': surface}, docs, sources, complete, fixed)
+    outcome, reasons = effects_module().evaluate(key, {**claim, 'surface': surface}, docs, sources, complete, fixed, exact)
     return outcome, reasons, files
 
 
@@ -478,6 +483,7 @@ def prove_effects(name, c, root, work, opt, build, read, fixed):
         if (root / n).is_file():
             files[n] = blob((root / n).read_bytes())
     return {'claim': c['claim'], 'entry': c['entry'], 'surface': c['surface'], 'foreign': c.get('foreign'),
+            'trusts': c.get('trusts'),
             'outcome': outcome, 'reasons': reasons, 'files': dict(sorted(files.items())), 'false': verdicts}, lines
 
 

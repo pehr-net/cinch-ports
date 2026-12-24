@@ -693,15 +693,17 @@ speed. Obligations discharged are recorded as null until Stage 3 reports a count
 ### Effects
 
 The `effects` keys are checked by the kit from the port's built interface, Stage 3's checked
-`.cpk`, rather than by a check program, so they scale across ports. An effects claim names the
-program built to produce the interfaces, the modules the key is about and, for
-`effects/foreign-listed`, the C symbols the port may call:
+`.cpk`, and from the source, rather than by a check program, so they scale across ports. An effects claim names the
+program built to produce the interfaces, the modules the key is about, for
+`effects/foreign-listed` the C symbols the port may call and, for the first two where the source
+holds any, the `trusts` it rests on:
 
 ```json
 "effects/pure-core": {
  "claim": "flatbuffers/view and verify export only pure functions",
  "entry": "main.cinch",
  "surface": ["flatbuffers/view.cinch", "flatbuffers/verify.cinch"],
+ "trusts": ["arrow/buf.raw-u8"],
  "false": "proofs/false/effects-pure-core"
 },
 "effects/foreign-listed": {"claim": "...", "entry": "main.cinch", "surface": ["..."], "foreign": [], "false": "..."}
@@ -710,17 +712,34 @@ program built to produce the interfaces, the modules the key is about and, for
 - `effects/pure-core`: no export of the surface has an effect in its type, neither a row
   (`[IO]`) nor an arrow effect (`->{Foreign Lib}`). While Cinch's fix for friction 81 is not in
   the lane, it also fails when any module of the port or its dependencies redeclares a runtime
-  intrinsic (a foreign symbol `cinch.runtime.*` or `cinch.prim.*`), or the shipped source has
-  an `unsafe prim` with a `uses` clause, whose declared effects are trusted.
+  intrinsic (a foreign symbol `cinch.runtime.*` or `cinch.prim.*`).
 - `effects/capability-only`: every export that does input or output takes a capability, a
   constraint on a type the interface marks `#[capability]`, rather than authority from
   nowhere.
+- Both also read the source of every module the surface reaches, the port's and its
+  dependencies', since a pure type does not exclude a raw load, a memory copy, an undefined
+  value or a call through `uses` (frictions 81, 87, 102 and 103). Each `prim` and `axiom`
+  (`arrow/buf.raw-u8`) and each import of the standard library's raw layer (`foreign/managed`)
+  is named in `trusts`, exactly: one not named fails, and so does a name nothing answers to. A
+  `prim` that calls through `uses` with no effect in its own type fails whatever the list says,
+  and so does a line the scan cannot read. The standard library is trusted as the compiler is.
 - `effects/foreign-listed`: the C symbols the modules rely on are exactly the claim's list. An
   unlisted symbol fails, and so does a listed one nothing uses, since a wider allowlist admits
-  a future call silently.
+  a future call silently. A symbol a `prim` names in `uses` counts.
 - `effects/bounded-writes`: an interface does not say which buffers a function writes into
   (friction 83), so the kit cannot answer it; it is claimed the ordinary way, with a check
   program.
+
+To check a port's effects claims and their false programs with nothing built, from the source
+of the port and of the checkouts beside it that its `sources` name:
+
+```bash
+python3 -m portkit.effects ../cinch-protobuf --stdlib CINCH/packages/stdlib
+```
+
+It answers *unanswered* where a type has an effect row that no export's own signature shows,
+which needs the interfaces. It takes the source as one Stage 3 accepts and writes no result: a
+claim stands in the tally only once the prove step has run.
 
 The prove step builds the entry with `cinch-project`, which leaves each module's checked
 interface in its output, and reads those of the port's and its dependencies' modules with the
@@ -734,7 +753,8 @@ port never passes because the kit could not see.
 
 A false program is an entry, `X.cinch` in the `false` directory, importing from the directory
 `X` beside it a version of a surface module that breaks the claim: an export that gains
-`[IO]`, or an unlisted foreign import. Those modules are its surface. It counts as refused
+`[IO]`, a `prim` that reads a clock under a pure type, or an unlisted foreign import. Those
+modules are its surface, and what it leaves unused of the claim's lists is no refusal. It counts as refused
 when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
 answer for it. The tally notes under each effects claim what it rests on, the soundness of
 Cinch's effect checker, from `rests_on` in proof-sets.json.
