@@ -435,6 +435,13 @@ Things a port meets early, each found the hard way once:
 - n3. **Parsing a number from a string**: the standard library exports none (String to Nat or
   I64), and its Nat to U32 and I64 conversions are private to their modules. Pass numbers as
   literals of each type, or parse digits by hand; a portlib module for it is Next.
+- n9. **Old library names after a pin move.** Upstream's qualified library names (#349, #352;
+  on the pin since `078988572`) renamed thousands of standard-library declarations
+  (`bytes-len-i64` is `data/bytes`' `len-i64`). Code moves with upstream's codemod, `cinch fix
+  codemod tooling/codemod/renames.json`; `python3 portkit/oldnames.py --renames FILE [PATH...]`
+  finds what it cannot read, every old name still written in a checkout's READMEs, comments and
+  port.json, each with its new name (the file's docstring says how to fetch RENAMES through
+  the runner).
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
 
