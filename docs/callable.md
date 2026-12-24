@@ -96,13 +96,20 @@ scalars, which Stage 3 already admits.
 For the Patch Series, numbered by the hub when they are written, each behind a `--route`
 build as cross-language.md asks:
 
-- f. **`Bytes` and `String` as export parameters**, lowered to a pointer and a length and
-  copied into a `Bytes` by the generated wrapper. This removes b1's unsafe read and makes the
-  boundary a checked type. route-types.md records Stage 3 refusing them (reference/15). An
-  exports module is built only by cinch-project on Stage 3 (cinch-arrow's is in no step's
-  seed check), so ports need no seed half.
-- g. **`Bool` as an export parameter and result**, as a byte, 0 or 1.
-- h. **`Bytes` and `String` as an export result**: e above, and the runtime's free function.
+- f. **`Bytes` as an export parameter** (Patch Series 0062, both halves): C's pointer and
+  length, copied into a fresh `Bytes` at the export's entry, which the export owns. This
+  removes b1's unsafe read and makes the boundary a checked type. The loader and the macro
+  take any byte string for it.
+- g. **`Bool` as an export parameter and result** (0063): C's `bool`, one byte; a byte
+  coming in from C is made 0 or 1.
+- h. **`Bytes` as an export result** (0064): e above.
+- **A string in or out is `Bytes`.** A `String` parameter or result stays refused, and
+  `String` parameters are Patch Series 0072, deferred. An exports module takes `Bytes` and
+  calls `from-bytes` itself, so the UTF-8 check is Cinch code the port's proofs cover, and
+  refuses invalid text with one of its own codes. The loader and the macro pass a Python `str`
+  or a Rust `&str` to a `Bytes` parameter as its UTF-8 bytes; both are valid by type, so the
+  module's check matters only to a caller from C. A text result is `string-to-bytes` of it,
+  which the caller decodes.
 - i. **`Result E (Bytes)` as an export result**: a status, a pointer and a length, so an
   error is a value across the boundary and not a code the port invents. It waits for h and a
   second port that needs it.
