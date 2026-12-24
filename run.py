@@ -20,8 +20,10 @@ import os
 import secrets
 import shlex
 import signal
+import subprocess
 import sys
 import tarfile
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # python3 -I leaves this directory off the path
@@ -63,6 +65,10 @@ def main():
     ap.add_argument('args', nargs='*', help="after --, arguments to the step's script")
     ap.add_argument('-C', dest='port', type=Path, default=Path('.'), help='the port checkout (default: here)')
     ap.add_argument('--list', action='store_true', help="list the port's steps and exit (reads)")
+    ap.add_argument('--names', nargs='?', const='', metavar='RENAMES',
+                    help="report the port's old standard-library names, .cinch files included (reads): "
+                         "portkit/oldnames.py with the lane's Stage 3 tree's tooling/codemod/renames.json, "
+                         "or the file RENAMES (README, n9)")
     ap.add_argument('--sh', metavar='LINE', help='run LINE in the shipped tree, in the build sandbox (a probe)')
     ap.add_argument('--fetch-sandbox', action='store_true', help='with --sh: the fetch sandbox instead')
     ap.add_argument('--window', choices=['open', 'close', 'status'],
@@ -98,6 +104,8 @@ def main():
             print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
             code = code or (got if got != runners.SSH_LOST else 0)
         return code
+    if args.names is not None:
+        return old_names(args, port)
     if args.list:
         for name, s in port.steps.items():
             print(f"{name:14} {s['sandbox']:6}{' timing' if s.get('timing') else ''} {s['help']}")
@@ -146,6 +154,31 @@ def main():
         else:
             r.clean(target, port.name, lane, run_id)
     return code
+
+
+def old_names(args, port):
+    """run.py --names: portkit/oldnames.py over the port, .cinch files included, against the
+    renames table given, else the one in the Stage 3 tree on the machine, read through the
+    runner's fetch sandbox, which takes no build slot."""
+    check = [sys.executable, str(Path(__file__).resolve().parent / 'portkit' / 'oldnames.py'), '--code']
+    if args.names:
+        return subprocess.run([*check, '--renames', args.names, str(port.root)]).returncode
+    r = runners.load(args.runner)
+    target = r.pick(args.target)
+    lane, run_id = port.lane(), f'{os.getpid()}{secrets.token_hex(2)}'
+    if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:
+        sys.exit(f'{r.machine(target)}: shipping the tree failed ({code})')
+    try:
+        code, table = r.run(target, port.name, lane, 'fetch', 'cat "$CINCH_STAGE3_TREE/tooling/codemod/renames.json"',
+                            {}, capture=True, run=run_id)
+    finally:
+        r.clean(target, port.name, lane, run_id)
+    if code != 0 or not table:
+        sys.exit(f'{r.machine(target)}: no tooling/codemod/renames.json in its Stage 3 tree ({code})')
+    with tempfile.NamedTemporaryFile('w', suffix='.json') as f:
+        f.write(table)
+        f.flush()
+        return subprocess.run([*check, '--renames', f.name, str(port.root)]).returncode
 
 
 if __name__ == '__main__':

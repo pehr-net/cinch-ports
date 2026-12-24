@@ -425,7 +425,7 @@ Things a port meets early, each found the hard way once:
 - n5. **Entry files sit at the tree's root.** Cinch finds an imported module relative to the
   entry file's directory, so `main.cinch`, `compare.cinch` and every other program a step builds
   live at the top of the port, beside the directories they import from.
-- n6. **The program's arguments**: `import effect/process`, then `words <- process-args`, a
+- n6. **The program's arguments**: `import effect/process (args)`, then `words <- args`, a
   `Result` of the list of words.
 - n7. **Imperative code over buffers** (guarded byte writes with `put`, `slice` and `copy`, loops
   over a buffer): the tutorial has no chapter on it yet; the standard library's
@@ -441,7 +441,9 @@ Things a port meets early, each found the hard way once:
   codemod tooling/codemod/renames.json`; `python3 portkit/oldnames.py --renames FILE [PATH...]`
   finds what it cannot read, every old name still written in a checkout's READMEs, comments and
   port.json, each with its new name (the file's docstring says how to fetch RENAMES through
-  the runner).
+  the runner). `python3 run.py --names` runs it over a port, its `.cinch` files included, with
+  RENAMES read from the Stage 3 tree your runner builds with, so every port's migration is
+  checked the same way; `--names FILE` uses a table you hold.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
 
