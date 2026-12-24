@@ -1,0 +1,59 @@
+{
+ "about": "What every port's proofs rest on, one row per piece of the compiler and runtime. Read, not run, at read_at. A row's name never changes meaning. \"By hand\" means upstream has the test and its CI does not run it.",
+ "read_at": "dd48b48474aad47897522d8d913bd199ddaefb62",
+ "rows": {
+  "obligation-generation": {
+   "assumed": "The compiler asks for every proof a program needs: one for each byte access, subtraction, division, guarded call and recursive call (compiler/cinch/infer/)",
+   "relied_on_when": "every claim",
+   "tested": "Upstream's programs that must be refused (seed/tests/cinch/), run by hand and on the Rust seed unless Stage 3 is asked for, and the port's own false programs. Nothing shows that the list of proofs asked for is complete"
+  },
+  "arithmetic-checker": {
+   "assumed": "The arithmetic checker accepts only valid evidence (check-proof, compiler/cinch/proof.cinch)",
+   "relied_on_when": "claims about bounds, ranges, output size, or termination by a measure",
+   "tested": "Forged evidence that must be refused (compiler/programs/Run.Proof.cinch), run by hand"
+  },
+  "bit-vector-checker": {
+   "assumed": "The bit-vector checker accepts only valid evidence (check-goal, compiler/cinch/bit-vector-proof.cinch)",
+   "relied_on_when": "claims proved by bv_decide",
+   "tested": "Forged evidence that must be refused (compiler/programs/Run.ProofTerms.cinch), run by hand"
+  },
+  "sat-checker": {
+   "assumed": "The SAT certificate checker accepts only valid certificates (verify-lrat, compiler/cinch/prim-verify/cdcl.cinch)",
+   "relied_on_when": "claims that rest on a prim body marked justify verify",
+   "tested": "nothing",
+   "note": "compiler/programs/Run.PrimVerify.cinch has cases for it, and no upstream test runs that program"
+  },
+  "core-recheck": {
+   "assumed": "The second look at the typed program catches a wrong type or wrong evidence (compiler/cinch/typing.cinch)",
+   "relied_on_when": "every claim, as a safety net",
+   "tested": "Run.ProofTerms.cinch, run by hand. It uses the same two checkers, so it cannot catch a mistake in them, and it does not notice a proof that was never asked for"
+  },
+  "compiler-build": {
+   "assumed": "Stage 3 was compiled correctly from its source (the Rust compiler, the seed, LLVM)",
+   "relied_on_when": "every claim",
+   "tested": "Stage 2 and Stage 3 must come out equal, in upstream's CI. That shows the build is stable, not that it is right"
+  },
+  "lowering": {
+   "assumed": "What the compiler does after checking keeps the program's meaning (compiler/cinch/runtime-ir/, LLVM, the linker)",
+   "relied_on_when": "every claim about the program that runs, not only its source",
+   "tested": "The port's own test suite. cinch verify-codegen can compare one module's LLVM with its source, and runs only on request"
+  },
+  "runtime": {
+   "assumed": "The runtime does what its declarations say (seed/runtime)",
+   "relied_on_when": "every claim about the program that runs",
+   "tested": "The runtime's own Rust tests, run by hand. It also checks byte bounds and Nat subtraction again as the program runs, and stops with exit 71"
+  },
+  "declared-preconditions": {
+   "assumed": "The preconditions declared for built-in operations are strong enough (packages/stdlib/data/bytes.cinch and its siblings)",
+   "relied_on_when": "claims about bounds or no fault",
+   "tested": "nothing",
+   "note": "No test compares a declaration with the runtime. For byte accesses the runtime's own check would stop the program"
+  },
+  "foreign-code": {
+   "assumed": "Foreign functions and unverified prim bodies do what their declarations say",
+   "relied_on_when": "claims whose program calls one; its manifest lists them",
+   "tested": "nothing",
+   "note": "They are declared, not proved. A port that calls one says in its own row what tests it"
+  }
+ }
+}
