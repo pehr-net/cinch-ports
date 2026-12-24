@@ -100,6 +100,8 @@ Ours:
 | `warmup_rounds` | rounds run and dropped before the measured ones |
 | `clock` | what was timed, and with which clock |
 | `notes` | the cases' workload, in a sentence or two |
+| `subject` | what the bench measures, in words a reader without the port's README follows ("read and sum an Arrow IPC file's int64 column"); the report's chart and section titles are made from it. A record without one is titled "(no description)", so the gap shows |
+| `cases` | per case name, one line saying what it times ("sum of 1 M int64 values"), shown beside the name in every chart row and table; a case without one shows "(no description)" |
 
 **`benchmarks`**, Google Benchmark's keys: `name` and `run_name` (`CASE/IMPLEMENTATION`),
 `run_type` (always `iteration`), `repetitions`, `repetition_index` (the round, from 0, counted

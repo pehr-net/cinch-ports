@@ -141,7 +141,38 @@ def run_line(summary):
 
 
 def title(ctx):
+    """The run, briefly: its date and machine."""
     return f"{ctx['date'][:10]} on {ctx['machine']}"
+
+
+# What a record lacks the words for shows as this, so the gap is seen rather than papered over.
+NO_DESCRIPTION = "(no description)"
+UNIT = "milliseconds per call"
+
+
+def subject(ctx):
+    """What the bench measures, as the port's record says it (`subject`)."""
+    return ctx.get("subject") or NO_DESCRIPTION
+
+
+def reference(summary):
+    """The chart's stable name, to cite it and find it again: PORT/BENCH/DATETIME-MACHINE, the
+    port without its `cinch-` prefix and the time as the record's file name has it."""
+    ctx = summary.context
+    when = ctx["date"][:16].replace(":", "")
+    return f"{ctx['port'].removeprefix('cinch-')}/{summary.bench}/{when}-{ctx['machine']}"
+
+
+def full_title(summary):
+    """What was measured, in its unit, and the run: the title of a port's chart and section."""
+    ctx = summary.context
+    return f"{ctx['port']}: {subject(ctx)}, {UNIT} ({ctx['date'][:10]}, {ctx['machine']})"
+
+
+def case_label(summary, case):
+    """A case's short name with the line the record gives it (`cases`)."""
+    desc = (summary.context.get("cases") or {}).get(case.name)
+    return f"{case.name}: {desc}" if desc else f"{case.name} {NO_DESCRIPTION}"
 
 
 # A record is preliminary until a review of its integrity writes `review` into it (README.md,
@@ -190,11 +221,12 @@ def input_note(summary, case, other):
 def times_table(summary):
     """Milliseconds per call, one median per cell; the intervals are in the chart and the record."""
     names = list(summary.implementations)
-    lines = ["| case | " + " | ".join(names) + " |", "|---" * (len(names) + 1) + "|"]
+    lines = ["| case: what it times | " + " | ".join(f"{n}, median ms per call" for n in names) + " |",
+             "|---" * (len(names) + 1) + "|"]
     for case in summary.cases:
         cells = [an.fmt(case.times[n].median) if case.times.get(n) else "" if summary.built(n) else "does not build"
                  for n in names]
-        lines.append(f"| {case.name} | " + " | ".join(cells) + " |")
+        lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
 
@@ -231,7 +263,8 @@ def ratio_table(summary):
     significance and one on any input read differently."""
     main = "Cinch" if summary.bench == "compare" else summary.cinch()
     others = [n for n in summary.implementations if n != summary.cinch() and summary.built(n)]
-    lines = ["| case | " + " | ".join(f"{main} / {n}" for n in others) + " |", "|---" * (len(others) + 1) + "|"]
+    lines = ["| case: what it times | " + " | ".join(f"{main} / {n}, time ratio, lower is faster" for n in others) + " |",
+             "|---" * (len(others) + 1) + "|"]
     notes, comps = set(), []
     for case in summary.cases:
         cells = []
@@ -241,7 +274,7 @@ def ratio_table(summary):
             cells.append(ratio_cell(c))
             if c and (note := input_note(summary, case, n)):
                 notes.add(note)
-        lines.append(f"| {case.name} | " + " | ".join(cells) + " |")
+        lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
     out = "\n".join(lines)
     if line := significance_line(comps):
         out += "\n\n" + line
@@ -261,12 +294,13 @@ def chart(summary, path):
             if t:
                 points.append((t.median, t.low, t.high, an.ROLE_COLOUR[impl["role"]],
                                bool(impl.get("variant")), name, list(case.samples[name].values())))
-        rows.append((case.name, points))
+        rows.append((case_label(summary, case), points))
     per_row = max(len(p) for _, p in rows)
     fig, ax = an.plt.subplots(figsize=(7.5, 0.5 + len(rows) * (0.25 + 0.17 * per_row)))
     an.dot_rows(ax, rows)
-    ax.set_xlabel("milliseconds per call: each round a faint dot, the median a large one with its 95% interval (log scale; lower is faster)")
-    ax.set_title(chart_title(summary.context, f"{summary.context['port']}: {title(summary.context)}"), loc="left", color=an.INK)
+    ax.set_xlabel(f"time, {UNIT} (log scale; lower is faster): each round a faint dot, "
+                  "the median a large one with its 95% interval")
+    ax.set_title(chart_title(summary.context, f"{full_title(summary)}\n{reference(summary)}"), loc="left", color=an.INK)
     ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
     an.save(fig, path)
     stamp_svg(path, "the records in bench/results/ (by a bench run)")
@@ -326,8 +360,9 @@ def label_line(ctx):
 
 
 def section(summary, record_name, svg, level="##", svg_dir="."):
-    return (f"{level} {title(summary.context)}\n\n{label_line(summary.context)}{context_block(summary, record_name)}\n\n"
-            f"![{summary.context['port']}, {title(summary.context)}]({svg_dir}/{svg})\n\n"
+    return (f"{level} {full_title(summary)}\n\n{label_line(summary.context)}Reference: `{reference(summary)}`.\n\n"
+            f"{context_block(summary, record_name)}\n\n"
+            f"![{full_title(summary)}, {reference(summary)}]({svg_dir}/{svg})\n\n"
             f"Milliseconds per call, {unit_words(summary)[0]}:\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
             f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n")
 
@@ -342,7 +377,8 @@ def readme_section(summary, record_name, svg):
                else f"Median of {rounds} rounds after a warm-up, milliseconds")
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
             f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
-            f"![{ctx['port']}, {title(ctx)}](bench/report/{svg})\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
+            f"![{full_title(summary)}, {reference(summary)}](bench/report/{svg})\n\n"
+            f"{full_title(summary)}, reference `{reference(summary)}`.\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
             f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n"
             f"{end}")
 
