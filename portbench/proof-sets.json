@@ -1,0 +1,31 @@
+{
+ "about": "The proof-set templates: per kind of port, one key per property, its line as the registry and tally show it. A key never changes meaning; a revised property gets a new key and the old one is marked retired, never reused. The reasons and sources are in the proof-set notes kept by the prover; this file is the list (README, \"Proofs\").",
+ "kinds": {
+  "parser": {
+   "parser/bounds": {"line": "Memory safety: every byte access in bounds", "retired": false},
+   "parser/no-fault": {"line": "Fault freedom: no trap reachable from any input", "retired": false},
+   "parser/terminates": {"line": "Termination: on every input, including cyclic or self-referencing offsets", "retired": false},
+   "parser/verify-implies-safe-read": {"line": "Verify implies safe read: every reader access on a buffer the validator accepted is in bounds without a further check", "retired": false},
+   "parser/validator-matches-spec": {"line": "Validator correctness: accepts exactly the buffers the format spec admits, against a spec written apart from the code", "retired": false},
+   "parser/round-trip": {"line": "Round-trip: parse after serialize is the identity, and serialize after parse where the format has one encoding", "retired": false},
+   "parser/non-malleable": {"line": "Non-malleability: one value, one encoding, where the format claims a deterministic encoding", "retired": false},
+   "parser/single-fetch": {"line": "Double-fetch freedom: each byte read once, for a buffer another party can change during the read", "retired": false},
+   "parser/bounded-resources": {"line": "Resource bound: allocation and recursion depth bounded by the input's size", "retired": false}
+  },
+  "crypto": {
+   "crypto/bounds-no-fault": {"line": "Memory safety and fault freedom: every access in bounds and no trap reachable", "retired": false},
+   "crypto/matches-standard": {"line": "Functional correctness: equal to a spec transcribed from the standard and kept apart from the implementation", "retired": false},
+   "crypto/secret-independence": {"line": "Secret independence: no branch, index or variable-time operation depends on a secret", "retired": false},
+   "crypto/arithmetic-range": {"line": "Arithmetic range: every intermediate stays within its machine type, or wraps only where the spec reduces modulo the same power of two", "retired": false},
+   "crypto/terminates": {"line": "Termination: including rejection-sampling loops, bounded or declared as diverging", "retired": false},
+   "crypto/spec-passes-kat": {"line": "The spec's own tests: the standard's known-answer tests run against the spec, so a wrong spec is caught", "retired": false}
+  },
+  "kernel": {
+   "kernel/bounds": {"line": "Memory safety: every gather, scatter and slice index in bounds, proved once per buffer or loop where possible", "retired": false},
+   "kernel/no-overflow": {"line": "Fault freedom and arithmetic range: offsets, run lengths and bit widths taken from the data never overflow", "retired": false},
+   "kernel/matches-reference": {"line": "Functional correctness: the kernel equals the obvious element-by-element loop", "retired": false},
+   "kernel/bounded-output": {"line": "Termination and output size: the output length follows from the input's, so a decompressor's output is bounded", "retired": false},
+   "kernel/round-trip": {"line": "Round-trip: for encoders, decode after encode is the identity", "retired": false}
+  }
+ }
+}

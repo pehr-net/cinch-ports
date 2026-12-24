@@ -12,7 +12,9 @@ import sys
 from portkit import strictjson
 
 STATUS = ('planned', 'started', 'conformant', 'complete')
-KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status'}
+KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status', 'proof_kinds'}
+# The proof-set kinds a port's proofs are counted against (portbench/proof-sets.json).
+PROOF_KINDS = ('parser', 'crypto', 'kernel')
 # Optional: how a competitor is reached or what it lacks, where the names alone mislead.
 OPTIONAL = {'note'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
@@ -43,6 +45,9 @@ def faults(doc):
         c = e.get('competitors')
         if not isinstance(c, dict) or set(c) - {'rust', 'python'}:
             out.append(f'{where}: competitors is {{"rust": crate, "python": package}}')
+        k = e.get('proof_kinds')
+        if not isinstance(k, list) or set(k) - set(PROOF_KINDS) or len(set(k)) != len(k):
+            out.append(f'{where}: proof_kinds is a list of {PROOF_KINDS}, each once, or empty')
         if e.get('url') is not None and not str(e['url']).startswith('https://'):
             out.append(f'{where}: url is https, or null while the port is private')
     return out

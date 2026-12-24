@@ -1,0 +1,217 @@
+"""A port's proofs: the claims its port.json states against the proof-set templates
+(portbench/proof-sets.json), the `prove` step that checks them on the runner's machine, and
+the standing the tally computes from that step's result (README, "Proofs").
+
+    python3 -I .portkit/proofs.py run [--opt N]     # the prove step, in the port's tree
+
+A claim is keyed by a template key and is either a proof or an exclusion:
+
+    "proofs": {
+     "parser/verify-implies-safe-read": {
+      "claim": "one line: what is proved, of which code",
+      "status": "partial",
+      "tested": "what is tested rather than proved (status partial only)",
+      "check": "tests/verify.cinch",
+      "proved": ["flatbuffers/verify.cinch", "flatbuffers/view.cinch"],
+      "false": "proofs/false/verify-implies-safe-read"
+     },
+     "parser/single-fetch": {"excluded": "the buffer is the reader's own, never shared"}
+    }
+
+`check` is an entry program whose checked build discharges the proof; `proved` the files the
+proof is about; `false` a directory of entry programs, each a deliberately false version of
+the claim, every one of which Stage 3 must refuse with a proof refusal. The step builds each,
+records a git blob hash of every file it read, and writes PORT_OUT/proofs-result.json, which
+run.py brings back to proofs/result.json. It exits 0 whenever it wrote a result: a claim that
+fails is a fact the result records, not a failure of the step.
+
+The standard library only: this file runs on the machine as it is shipped, and the tally and
+the kit import it, so the refusal pattern and the claim states live here once.
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# What Stage 3 prints when it refuses a proof, as opposed to any other failed build (a typo,
+# a missing import). A false program counts as refused only on one of these.
+REFUSALS = (
+    re.compile(r'PLACEHOLDER-UNTIL-THE-PILOT-SENDS-THE-MESSAGE'),
+)
+
+CLAIM = {'claim', 'check', 'proved', 'false'}
+CLAIM_OPTIONAL = {'status', 'tested'}
+EXCLUSION = {'excluded'}
+# A checked claim is proved, or partial: its check builds, and part of the property is tested
+# rather than proved, which `tested` says.
+STATES = ('proved', 'partial', 'failing', 'stale', 'unchecked')
+RESULT_NAME = 'proofs-result.json'
+TAIL = 12   # lines of a failed build kept in the result
+
+
+def blob(data):
+    """The git blob hash of `data`, as `git rev-parse REF:PATH` gives it."""
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+
+def classify(code, output):
+    """A false program's build: 'refused' (failed with a proof refusal), 'accepted' (it
+    built: the claim's false version was not caught), or 'not a proof refusal' (it failed
+    for some other reason, which proves nothing)."""
+    if code == 0:
+        return 'accepted'
+    return 'refused' if any(p.search(output) for p in REFUSALS) else 'not a proof refusal'
+
+
+def live_keys(sets, kinds):
+    """The template keys of `kinds` not retired, in template order."""
+    return [k for kind in kinds for k, v in sets['kinds'].get(kind, {}).items() if not v['retired']]
+
+
+def split(name):
+    """A claim's name in port.json: KEY, or PART:KEY for one part of a repository that holds
+    several (`deflate:parser/bounds`); (part or None, key)."""
+    part, _, key = name.rpartition(':')
+    return part or None, key
+
+
+def faults(proofs, sets, kinds=None):
+    """What is wrong with port.json's `proofs`, as sentences."""
+    if not isinstance(proofs, dict):
+        return ['proofs must be an object keyed by template key']
+    known = {k: v for kind in sets['kinds'].values() for k, v in kind.items()}
+    out = []
+    for name, c in proofs.items():
+        where = f'proofs[{name!r}]'
+        part, key = split(name)
+        if part is not None and not re.fullmatch(r'[a-z0-9-]+', part):
+            out.append(f'{where}: a part is lower-case letters, digits and hyphens')
+        if key not in known:
+            out.append(f'{where}: not a key of portbench/proof-sets.json')
+        elif known[key]['retired']:
+            out.append(f'{where}: the key is retired; claim its successor')
+        elif kinds is not None and key.split('/')[0] not in kinds:
+            out.append(f"{where}: not a key of this port's kinds {kinds}")
+        if not isinstance(c, dict) or not (set(c) == EXCLUSION or CLAIM <= set(c) <= CLAIM | CLAIM_OPTIONAL):
+            out.append(f"{where} is either {{claim, check, proved, false}} (with status and tested) or {{excluded}}")
+            continue
+        if 'excluded' in c:
+            if not isinstance(c['excluded'], str) or not c['excluded'].strip():
+                out.append(f'{where}: excluded gives the reason, a line')
+            continue
+        if not all(isinstance(c[k], str) and c[k] and not c[k].startswith('/') for k in ('claim', 'check', 'false')):
+            out.append(f'{where}: claim, check and false are non-empty strings, check and false paths in the port')
+        if c.get('status', 'proved') not in ('proved', 'partial'):
+            out.append(f'{where}: status is proved or partial')
+        if (c.get('status') == 'partial') != bool(c.get('tested')):
+            out.append(f'{where}: a partial claim says in `tested` what is tested rather than proved, and only it does')
+        if not (isinstance(c['proved'], list) and c['proved']
+                and all(isinstance(p, str) and p and not p.startswith('/') for p in c['proved'])):
+            out.append(f'{where}: proved is a non-empty list of paths in the port')
+    return out
+
+
+def files_of(claim, root):
+    """Every file a claim's check reads by name: its proved files, its check and each false
+    program, as paths relative to `root` (the tree or the checkout)."""
+    false = sorted(p.relative_to(root).as_posix() for p in (root / claim['false']).glob('*.cinch'))
+    return sorted({*claim['proved'], claim['check'], *false}), false
+
+
+def standing(proofs, result, blob_at, sets, kinds, part=None):
+    """The port's proofs at its ref, from port.json's `proofs`, the committed result (or None)
+    and `blob_at(path)`, the blob hash of a path at the ref (None where it is absent); for a
+    registry part, the claims named PART:KEY, else those named KEY alone:
+    {template, proved, partial, excluded, failing, stale, unchecked, false, refused, claims,
+    tested, problems}."""
+    keys = live_keys(sets, kinds)
+    done = (result or {}).get('claims', {})
+    s = {'template': len(keys), 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {}, 'tested': {}, 'problems': [],
+         **{st: 0 for st in STATES}}
+    for name, c in (proofs or {}).items():
+        claim_part, key = split(name)
+        if claim_part != part:
+            continue
+        if key not in keys:
+            s['problems'].append(f'{key}: not a live key of {kinds}')
+            continue
+        if 'excluded' in c:
+            s['excluded'] += 1
+            s['claims'][key] = 'excluded'
+            continue
+        r = done.get(name)
+        if r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']:
+            state = 'unchecked'
+        elif any(blob_at(p) != h for p, h in r['files'].items()) or set(c['proved']) - set(r['files']):
+            state = 'stale'
+        elif not r['built']:
+            state = 'failing'
+        else:
+            state = 'partial' if c.get('status') == 'partial' else 'proved'
+        if r is not None:
+            s['false'] += len(r['false'])
+            s['refused'] += sum(v == 'refused' for v in r['false'].values())
+        s[state] += 1
+        s['claims'][key] = state
+        if c.get('status') == 'partial':
+            s['tested'][key] = c['tested']
+    return s
+
+
+def sentence(name, kinds, s):
+    """The row's summary, reading alone."""
+    return (f"{name} ({', '.join(kinds) or 'no kind'}): {s['proved']} of {s['template']} keys proved, "
+            f"{s['partial']} partial, {s['excluded']} excluded, {s['failing']} failing, {s['stale']} stale, {s['unchecked']} unchecked; "
+            f"{s['refused']} of {s['false']} false programs refused")
+
+
+def build(entry, out, opt):
+    """Build one entry with the lane's Stage 3, as a port's own stage3 step does; (exit, output)."""
+    env = dict(os.environ, CINCH_SHARED_CACHE=os.environ['CINCH_STAGE3_CACHE'])
+    got = subprocess.run([os.environ['CINCH_PROJECT'], '--stage', os.environ['CINCH_STAGE3'], '--root', '.',
+                          '--out', str(out), '--opt', str(opt), entry],
+                         capture_output=True, text=True, env=env, check=False)
+    return got.returncode, got.stdout + got.stderr
+
+
+def run(argv):
+    opt = argv[argv.index('--opt') + 1] if '--opt' in argv else '2'
+    root = Path('.')
+    doc = json.loads((root / 'port.json').read_text())
+    work = Path(os.environ['PORT_CACHE']) / 'prove'
+    claims = {}
+    for key, c in (doc.get('proofs') or {}).items():
+        if 'excluded' in c:
+            continue
+        names, false = files_of(c, root)
+        code, output = build(c['check'], work / key.replace('/', '-'), opt)
+        r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
+             'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
+        if code:
+            r['tail'] = output.strip().splitlines()[-TAIL:]
+        print(f"{key}: {'proved' if code == 0 else 'FAILING'} ({c['check']})")
+        for f in false:
+            fcode, foutput = build(f, work / (key.replace('/', '-') + '-false'), opt)
+            r['false'][f] = verdict = classify(fcode, foutput)
+            line = f"  {f}: {verdict}"
+            if verdict == 'not a proof refusal':
+                line += ': ' + (foutput.strip().splitlines() or [''])[-1][:200]
+            print(line)
+        claims[key] = r
+    result = {'date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'port_commit': os.environ.get('PORT_COMMIT'),
+              'machine': os.environ.get('PORT_MACHINE'), 'stage3': os.environ.get('CINCH_STAGE3'),
+              'opt': int(opt), 'claims': claims}
+    out = Path(os.environ['PORT_OUT']) / RESULT_NAME
+    out.write_text(json.dumps(result, indent=1) + '\n')
+    print(f'wrote {out}')
+    return 0
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] != ['run']:
+        sys.exit(__doc__.split('\n\n')[1])
+    sys.exit(run(sys.argv[2:]))

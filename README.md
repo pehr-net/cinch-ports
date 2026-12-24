@@ -523,15 +523,19 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private), `note` (optional: how a competitor is reached, or what it lacks) and `status` (`planned`, `started`, `conformant`, or `complete` once m10's checklist,
-g1 to g5, holds). `python3 -m portkit.registry ports.json` checks it.
+private), `note` (optional: how a competitor is reached, or what it lacks), `status`
+(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g5, holds) and
+`proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
+`kernel`, or none; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
 date}`, written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
 among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
-finds the ledger sound (a part counts the entries naming its files, or none). Where each port is
+finds the ledger sound (a part counts the entries naming its files, or none), and its proofs from
+port.json's `proofs`, the committed `proofs/result.json` and each proved file at the ref
+("Proofs"; a part counts the claims named for it, `PART:KEY`). Where each port is
 checked out is the tally user's own, in a local file given to the tally, `{name: {"checkout",
 "ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
 and its speed is the cases under its prefix in the newest record holding any.
@@ -546,6 +550,61 @@ tracking and newest run, then every case, with the machine and compiler on every
 is the form a public page takes: the speed figures of the entries with a record, naming no
 registry and no checkout.
 
+## Proofs
+
+A port's proofs are counted against a proof-set template, one per kind of port (`parser`,
+`crypto`, `kernel`), listed in `portbench/proof-sets.json`: one key per property, such as
+`parser/verify-implies-safe-read`, with the line the tally shows. A key never changes meaning; a
+revised property gets a new key and the old one is marked retired. The registry's `proof_kinds`
+says which templates a port answers to, so a port that states nothing still shows "0 of N".
+
+The port states each claim in port.json's `proofs`, keyed by template key:
+
+```json
+"proofs": {
+ "parser/verify-implies-safe-read": {
+  "claim": "every read through a handle verify returned is in bounds",
+  "check": "tests/verify.cinch",
+  "proved": ["flatbuffers/verify.cinch", "flatbuffers/view.cinch"],
+  "false": "proofs/false/verify-implies-safe-read"
+ },
+ "parser/single-fetch": {"excluded": "the buffer is the reader's own, never shared"}
+}
+```
+
+A repository of several parts names each claim for its part, `"deflate:parser/bounds"`, and
+each part's row counts its own.
+
+- `claim`: one line, what is proved of which code.
+- `status` and `tested`: optional. `"status": "partial"` marks a claim whose check builds while
+  part of the property is tested rather than proved, and `tested` says that part plainly; the
+  tally counts it as partial, never as proved.
+- `check`: an entry program whose build with Stage 3 discharges the proof.
+- `proved`: the files the proof is about.
+- `false`: a directory of entry programs, each a deliberately false version of the claim (a
+  bound one word too loose, say). Every one must be refused, and refused by the prover: a
+  false program that fails for another reason, a typo or a missing import, proves nothing and
+  is reported as "not a proof refusal". The pattern of a refusal lives once, in
+  `portkit/proofs.py`.
+- `excluded`: a property the port leaves out, and why. A complete set names what it does not
+  prove; an exclusion counts toward the template, never as proved.
+
+`run.py prove` runs the kit's step (`portkit/steps/prove.sh`, shipped with `portkit/proofs.py`
+under `.portkit/` in the tree): it builds each check and each false program with the lane's
+Stage 3 (`--opt N`, 2 by default), records a git blob hash of every file it read, and brings
+back `proofs/result.json`. It exits 0 whenever it wrote a result, a failing claim included:
+that is a fact the result records. Commit the result as conformance's is committed.
+
+The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
+it read has changed since), *partial* (the same, for a claim marked partial), *failing* (its check did not build), *stale* (a file changed since
+the result), or *unchecked* (stated, and not yet run, or restated since). Its "Proofs" section
+has one number per cell (keys in the template, proved, partial, excluded, claims failing,
+stale and unchecked, false programs and those refused), each row's sentence
+("cinch-flatbuffers (parser): 0 of 9 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale,
+0 unchecked; 3 of 3 false programs refused"), and each claim's state with what a partial one
+tests; the registry table shows the keys proved beside
+speed. Obligations discharged are recorded as null until Stage 3 reports a count.
+
 ## port.json
 
 One object, strictly parsed (no duplicate keys):
@@ -558,6 +617,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
+| `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
 
 ## upstream.json

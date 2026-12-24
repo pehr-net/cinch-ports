@@ -51,12 +51,13 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(KIT))
-from portkit import ledger, registry, strictjson  # noqa: E402 - after the kit is on the path
+from portkit import ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
 CONFORMANCE_KEYS = {"suite", "passed", "total", "date"}
 NONE = "-"  # a cell with nothing to show, such as a port without a ledger
+PROOF_SETS = strictjson.load(KIT / "portbench" / "proof-sets.json")
 
 
 def git(repo, *args):
@@ -76,6 +77,7 @@ class Entry:
     cases: list = field(default_factory=list)
     conformance: dict | None = None
     upstream: dict | None = None     # portkit.ledger.figures: pending, untriaged, oldest_pending_days
+    proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
     problems: list = field(default_factory=list)
 
     @property
@@ -124,6 +126,28 @@ def find_conformance(entry):
     entry.conformance = doc
 
 
+def find_proofs(entry):
+    """The port's proofs at its ref: port.json's claims (a part's named PART:KEY), the
+    committed proofs/result.json, and each file's blob at the ref, so a proof checked against
+    older code counts as stale."""
+    def show(path):
+        try:
+            return git(entry.repo, "show", f"{entry.ref}:{path}")
+        except subprocess.CalledProcessError:
+            return None
+
+    def blob_at(path):
+        try:
+            return git(entry.repo, "rev-parse", f"{entry.ref}:{path}").strip()
+        except subprocess.CalledProcessError:
+            return None
+    doc = json.loads(show("port.json") or "{}")
+    result = show("proofs/result.json")
+    entry.proofs = proofs.standing(doc.get("proofs"), json.loads(result) if result else None, blob_at,
+                                   PROOF_SETS, entry.port["proof_kinds"], entry.port["part"])
+    entry.problems += entry.proofs["problems"]
+
+
 def find_upstream(entry):
     def show(path):
         try:
@@ -159,6 +183,7 @@ def read(port, local, refs):
     find_record(entry)
     find_conformance(entry)
     find_upstream(entry)
+    find_proofs(entry)
     return entry
 
 
@@ -298,8 +323,35 @@ def overall_row(sp, timed, public):
     overall = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
     machines = ", ".join(sorted({e.summary.context["machine"] for e in timed}))
     compilers = ", ".join(sorted({short_compiler(e.summary.context) for e in timed}))
-    run = f"{machines} | {compilers}" if public else f" | | | | {machines}; {compilers}"
+    run = f"{machines} | {compilers}" if public else f" | | | | | {machines}; {compilers}"
     return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
+
+
+def proofs_section(entries, reference_name):
+    """The Proofs section: a table of each entry's standing against its proof-set template, one
+    number per cell, then each row's sentence and each claim's state (README, "Proofs")."""
+    seen = [e for e in entries if e.proofs is not None]
+    if not seen:
+        return ""
+    cols = ("template", "proved", "partial", "excluded", "failing", "stale", "unchecked", "false", "refused")
+    rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
+            + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
+    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) for e in seen]
+    out = (f"## Proofs\n\n**Each entry's proofs against the proof-set template of its kinds, `{reference_name}`: "
+           f"counts of template keys, of claims by state, and of false programs.** A key is proved when its "
+           f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
+           f"a deliberately wrong version of a claim, counts as refused only when the prover refuses it "
+           f"(portbench/proof-sets.json lists the keys).\n\n"
+           "| entry | kinds | keys in template | keys proved | keys partial | keys excluded | claims failing | "
+           "claims stale | claims unchecked | false programs | false programs refused |\n"
+           "|---|---|---|---|---|---|---|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
+           + "\n".join(f"- {line}" for line in lines))
+    if any(e.proofs["claims"] for e in seen):
+        out += "\n\nEach claim's state, by key; a partial claim says what is tested rather than proved:\n\n" + "\n".join(
+            f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
+                                         for k, st in e.proofs["claims"].items())
+            for e in seen if e.proofs["claims"])
+    return out + "\n\n"
 
 
 def sources_lines(entries, public):
@@ -342,16 +394,17 @@ def write(out, entries, public):
         for e in entries:
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
+            keys = f"{e.proofs['proved']}" if e.proofs else NONE
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
-                        f"{run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
+                        f"{keys} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
                  f"Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**\n\n"
-                 "| entry | library | status | conformance | upstream | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
-                 "|---|---|---|---|---|---|---|---|\n"
+                 "| entry | library | status | conformance | upstream | proof-set keys proved | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
+                 "|---|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
                  "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
         regen = ("How a record is made and what it holds: portbench/README.md. Regenerate: "
@@ -376,7 +429,7 @@ def write(out, entries, public):
         f"| port | case: what it times | machine | compiler | Cinch, median ms per call | "
         f"Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |\n"
         f"|---|---|---|---|---|---|---|\n" + "\n".join(sp.case_rows) + "\n\n"
-        + (sig + "\n\n" if sig else "") +
+        + (sig + "\n\n" if sig else "") + proofs_section(timed if public else entries, reference(timed)) +
         f"## Sources\n\n" + "\n".join(sources_lines(entries, public)) + f"\n\n{regen}\n")
     print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
 

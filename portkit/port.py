@@ -14,11 +14,11 @@ import tempfile
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from portkit import strictjson
+from portkit import proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -30,6 +30,16 @@ LITTER = {'target', '__pycache__', '.cargo', '.git', 'scratch'}
 # Where the packed tree holds the git packages its .cinchlock names (README, "Git dependencies").
 DEPS = '.cinch-deps'
 GIT_DEPS = Path(__file__).resolve().parent / 'git-deps.sh'
+KIT = Path(__file__).resolve().parent.parent
+PROOF_SETS = KIT / 'portbench' / 'proof-sets.json'
+# The step a port with `proofs` is offered unless it names its own `prove`, and the kit's files
+# it ships with, under .portkit/ in the tree (README, "Proofs").
+PROVE = {'help': "check each claim of port.json's proofs: its check built, its false programs refused; "
+                 "the result into proofs/result.json (README, \"Proofs\"); --opt N",
+         'sandbox': 'build', 'script': '.portkit/prove.sh',
+         'bring_back': [{'from': proofs.RESULT_NAME, 'to': 'proofs/result.json', 'as': 'file'}]}
+PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
+               '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py'}
 
 
 def _litter(rel):
@@ -51,6 +61,8 @@ class Port:
             sys.exit(f'{self.path}:\n  ' + '\n  '.join(faults))
         self.name = self.doc['port']
         self.steps = self.doc['steps']
+        if 'proofs' in self.doc and 'prove' not in self.steps:
+            self.steps = {**self.steps, 'prove': PROVE}
         self.results = self.doc.get('results', RESULTS)
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
@@ -72,6 +84,8 @@ class Port:
             if (not isinstance(b, dict) or set(b) - {'subject', 'cases'} or not isinstance(b.get('subject', ''), str)
                     or not all(isinstance(v, str) for v in (b.get('cases') or {}).values())):
                 out.append(f"benches[{name!r}] must hold 'subject' (a line) and 'cases' (a line per case name)")
+        if 'proofs' in d:
+            out += proofs.faults(d['proofs'], strictjson.load(PROOF_SETS))
         steps = d.get('steps')
         if not isinstance(steps, dict) or not steps:
             return [*out, 'steps must be an object of one or more steps']
@@ -134,6 +148,11 @@ class Port:
                 if key in tree:
                     sys.exit(f'{key} is shipped by both {owner[key]} and {name}: a path in the tree belongs to one')
                 tree[key], owner[key] = top / rel, name
+        if 'proofs' in self.doc and self.steps['prove'] is PROVE:
+            for key, path in PROVE_FILES.items():
+                if PurePosixPath(key) in tree:
+                    sys.exit(f'{key} is the kit\'s, for the prove step: a port does not ship it')
+                tree[PurePosixPath(key)] = path
         return tree
 
     def git_deps(self, tree=None):
