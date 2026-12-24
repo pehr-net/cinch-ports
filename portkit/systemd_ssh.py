@@ -55,6 +55,9 @@ COMMON = (
     'PrivatePIDs=yes', 'ProtectKernelTunables=yes', 'ProtectKernelModules=yes', 'ProtectControlGroups=yes',
     'RestrictNamespaces=yes', 'RestrictSUIDSGID=yes', 'LockPersonality=yes', 'CapabilityBoundingSet=',
     'OOMScoreAdjust=800',
+    # A step is PID 1 of its own namespace (PrivatePIDs), where SIGTERM without a handler is
+    # ignored; a stop sends SIGTERM to the whole unit and SIGKILL 10 s later.
+    'TimeoutStopSec=10s',
 )
 
 
@@ -176,7 +179,7 @@ class SystemdSsh(Runner):
         pat = shlex.quote(f'[:] cinch-ports-unit={name}')  # [:] keeps pkill off this line's own shell
         units = shlex.quote(f'{name}*' if not run else f'{name}.service')
         line = (f'pkill -f -- {pat} ; '
-                f'for u in $(systemctl list-units --plain --no-legend --all {units} | cut -d" " -f1); do '
+                f"for u in $(systemctl list-units --plain --no-legend --all {units} | awk '{{print $1}}'); do "
                 f'sudo systemctl stop "$u" && echo "stopped $u"; done')
         got = self.ssh(target, line, capture_output=True, text=True)
         return got.returncode, got.stdout

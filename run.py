@@ -89,7 +89,10 @@ def main():
     if args.stop is not None:
         r = runners.load(args.runner)
         target = r.pick(args.target)
-        code, out = r.stop(target, port.name, port.lane(), args.stop or None)
+        try:
+            code, out = r.stop(target, port.name, port.lane(), args.stop or None)
+        except NotImplementedError:
+            sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
         print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
         return code
     if args.list:
