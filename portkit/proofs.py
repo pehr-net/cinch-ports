@@ -25,8 +25,9 @@ A claim is keyed by a template key and is either a proof or an exclusion:
 `check` is an entry program whose checked build discharges the proof; `proved` the files the
 proof is about; `false` a directory of entry programs, each a deliberately false version of
 the claim, every one of which Stage 3 must refuse with a proof refusal. The step builds each,
-records a git blob hash of every file it read, and writes PORT_OUT/proofs-result.json, which
-run.py brings back to proofs/result.json. It exits 0 whenever it wrote a result: a claim that
+records a git blob hash of every file it read and the compiler that checked them
+(compiler_facts), and writes PORT_OUT/proofs-result.json, which run.py brings back to
+proofs/result.json. It exits 0 whenever it wrote a result: a claim that
 fails is a fact the result records, not a failure of the step.
 
 `cites` names claims of the port's dependencies its proof rests on, each REPOSITORY:NAME with
@@ -42,6 +43,7 @@ the kit import it, so the refusal pattern and the claim states live here once.
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -232,11 +234,11 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
     registry part, the claims named PART:KEY, else those named KEY alone. `cite(cite, recorded)`
     gives a cite's (state, commit, pinned) from the commit the result recorded for it; without
     it every cite is unchecked. A claim proved that cites is counted in `via`, not `proved`:
-    {template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
+    {compiler (what checked them, None where the result does not say), template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
     refused, claims, tested, cites, problems}."""
     keys = live_keys(sets, kinds)
     done = (result or {}).get('claims', {})
-    s = {'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
+    s = {'compiler': (result or {}).get('compiler'), 'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
          'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], **{st: 0 for st in STATES}}
     for name, c in (proofs or {}).items():
         claim_part, key = split(name)
@@ -312,18 +314,56 @@ def build(entry, out, opt):
     return got.returncode, got.stdout + got.stderr
 
 
-def effects_module():
-    """portkit/effects.py: the kit's package where it imports, else the copy shipped beside this
+def kit_module(package, name):
+    """PACKAGE/NAME.py: the kit's package where it imports, else the copy shipped beside this
     file under .portkit/, since the prove step runs this file with `python3 -I`, which puts no
     directory on sys.path."""
+    import importlib
     try:
-        from portkit import effects
+        return importlib.import_module(f'{package}.{name}')
     except ImportError:
         import importlib.util
-        spec = importlib.util.spec_from_file_location('portkit_effects', Path(__file__).with_name('effects.py'))
-        effects = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(effects)
-    return effects
+        spec = importlib.util.spec_from_file_location(f'{package}_{name}', Path(__file__).with_name(f'{name}.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+
+def effects_module():
+    return kit_module('portkit', 'effects')
+
+
+def said(*argv):
+    """The first line a command prints, or None where it cannot be run."""
+    try:
+        got = subprocess.run(argv, capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    return (got.stdout.splitlines() or [None])[0] if got.returncode == 0 else None
+
+
+def compiler_facts(env=os.environ):
+    """What checked the claims, for the result: record.compiler's account of the lane's compiler tree
+    (its upstream commit, each patch with its hash, the hash of its whole diff), the hashes of Stage 3
+    and of the driver, and the target, LLVM and system it built for. `patches` is None where nothing
+    says whether there were any: the runner names a directory that is not there, and no CINCH_BASE,
+    the upstream commit the runner made the tree from. A tree on another commit than that is refused."""
+    patches = env.get('CINCH_PATCHES')
+    base = env.get('CINCH_BASE')
+    c = kit_module('portbench', 'record').compiler(env['CINCH_STAGE3_TREE'], patches)
+    if base and c['upstream_rev'] != base:
+        sys.exit(f"the compiler's tree stands on {c['upstream_rev']}, not on the runner's CINCH_BASE {base}: "
+                 'its patches are not the ones CINCH_PATCHES holds')
+    if not base and not (patches and Path(patches).is_dir()):
+        c['patches'] = None
+    clang = env.get('CINCH_CLANG') or 'clang'
+    try:
+        system = platform.freedesktop_os_release().get('PRETTY_NAME')
+    except OSError:
+        system = platform.system()
+    return {**c, 'stage3_sha256': hashlib.sha256((Path(env['CINCH_STAGE3']) / 'cinch').read_bytes()).hexdigest(),
+            'driver_sha256': hashlib.sha256(Path(env['CINCH_PROJECT']).read_bytes()).hexdigest(),
+            'target': said(clang, '-dumpmachine'), 'llvm': said(clang, '--version'), 'os': system}
 
 
 def intrinsics_fixed():
@@ -482,11 +522,12 @@ def run(argv):
     doc = json.loads((root / 'port.json').read_text())
     lock = (root / '.cinchlock').read_text() if (root / '.cinchlock').exists() else ''
     sources = json.loads(os.environ.get('PORT_SOURCES') or '{}')
+    compiler = compiler_facts()
     claims = prove(doc, root, Path(os.environ['PORT_CACHE']) / 'prove', opt, lock=lock, sources=sources,
                    fixed=intrinsics_fixed())
     result = {'date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'port_commit': os.environ.get('PORT_COMMIT'),
               'machine': os.environ.get('PORT_MACHINE'), 'stage3': os.environ.get('CINCH_STAGE3'),
-              'opt': int(opt), 'claims': claims}
+              'opt': int(opt), 'compiler': compiler, 'claims': claims}
     out = Path(os.environ['PORT_OUT']) / RESULT_NAME
     out.write_text(json.dumps(result, indent=1) + '\n')
     print(f'wrote {out}')
