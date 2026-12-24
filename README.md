@@ -29,6 +29,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
+| `tests/` | The kit's own tests, standard library only: `python3 -m unittest discover -s tests`, or `python3 -m pytest` (pyproject.toml points it at `tests/`, so a copy of the kit under `scratch/` is never collected) |
 
 The driver and watch need only Python 3.11 or newer on the workstation, standard library only;
 portbench's render and tally run under `uv run`, which fetches the plotting and statistics
