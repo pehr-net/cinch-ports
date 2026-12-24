@@ -37,6 +37,12 @@ that machine waits before it starts, and opening one waits for the builds alread
 finish. So the machine is quiet for the timing and for nothing else, and which machine does what
 is the user's configuration, never the kit's.
 
+A machine whose jobs another scheduler admits (Slurm, for one) gives the runner that scheduler's
+two shell lines, `queue` and `unqueue`: a build step then waits for its room there, after any
+timing window. The scheduler starts the unit with CINCH_ROOM set, and such a step takes no
+build slot. A step that was never given room, or was stopped at a limit it had asked for, exits
+75: no verdict on the port.
+
 Each step's unit is named `cinch-ports-PORT-LANE-PID`, so one whose driver was killed is found
 with `systemctl list-units 'cinch-ports-*'`; the driver stops its own unit when interrupted.
 """
@@ -66,9 +72,11 @@ def slot_script(slots_file, target_dir, poll=5):
     in `slots_file`) and runs its arguments holding it. With every slot taken it joins one queue
     (build.queue): the head of the queue polls all the slots every `poll` seconds and takes the
     first to free, so a queued job never waits on one slot while another stands empty. With no
-    arguments it only says whether a slot is free (exit 0) or not (exit 1)."""
+    arguments it only says whether a slot is free (exit 0) or not (exit 1). A job with CINCH_ROOM
+    set has its room from the machine's scheduler and takes no slot."""
     t = target_dir
-    return (f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
+    return ('[ -z "${CINCH_ROOM:-}" ] || [ $# = 0 ] || exec "$@"; '
+            f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
             f'take() {{ for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
             'exec 9>>"$f"; flock -n 9 && return 0; done; exec 9>&-; return 1; }; '
             'if take; then [ $# -gt 0 ] || exit 0; exec "$@"; fi; [ $# -gt 0 ] || exit 1; '
@@ -85,11 +93,17 @@ class SystemdSsh(Runner):
     step gets (a toolchain's homes, the compilers' caches, PATH). `window_file`: where a timing
     window is marked on a machine, a path the ssh login and `user` can both write.
     `stale_minutes`: how old a tree or output with no run to clean it up must be before a ship
-    removes it (a day)."""
+    removes it (a day). `queue`: a function (command, unit, job, timing) giving the shell command
+    that has `command`, a `sudo systemd-run` line starting `unit`, wait for the scheduler's room
+    under the name `job`; with `timing` it should ask for the whole machine. `unqueue`: a function
+    (glob) giving the shell line that cancels the jobs still waiting for units of that name."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
-                 needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT')):
+                 needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None):
+        if (queue is None) != (unqueue is None):
+            raise ValueError('queue and unqueue go together: a queued step must be stoppable')
+        self.queue, self.unqueue = queue, unqueue
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
@@ -222,11 +236,13 @@ class SystemdSsh(Runner):
     def stop(self, target, port, lane, run=None):
         # A run is its unit, running or queued for a slot inside it, and before that the login
         # shell waiting on a timing window, which carries the unit's name as a marker and is the
-        # ssh user's own. Both go; the unit by the route that started it.
+        # ssh user's own. Both go; the unit by the route that started it. A job waiting in the
+        # machine's scheduler goes between them, so it cannot start the unit once units are listed.
         name = self.unit_name(port, lane, run) if run else f'cinch-ports-{port}{lane}-'
         pat = shlex.quote(f'[:] cinch-ports-unit={name}')  # [:] keeps pkill off this line's own shell
         units = shlex.quote(f'{name}*' if not run else f'{name}.service')
-        line = (f'pkill -f -- {pat} ; '
+        waiting = f'{{ {self.unqueue(name if run else name + "*")} ; }} ; ' if self.unqueue else ''
+        line = (f'pkill -f -- {pat} ; {waiting}'
                 f"for u in $(systemctl list-units --plain --no-legend --all {units} | awk '{{print $1}}'); do "
                 f'sudo systemctl stop "$u" && echo "stopped $u"; done')
         got = self.ssh(target, line, capture_output=True, text=True)
@@ -258,7 +274,10 @@ class SystemdSsh(Runner):
         words += [f'--setenv={k}={v}' for k, v in full.items()]
         words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox, run)]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
-        line = prep + shlex.join([*words, *lock, 'bash', '-c', script])
+        start = shlex.join([*words, *lock, 'bash', '-c', script])
+        if self.queue and sandbox == 'build':
+            start = self.queue(start, unit, f'{port}{lane}', timing)
+        line = prep + start
         try:
             got = self.ssh(target, line, capture_output=capture, text=capture)
         except KeyboardInterrupt:
