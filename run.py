@@ -127,6 +127,10 @@ def main():
     # as a build on any machine, and its record is directional (Preliminary).
     timing = bool(step.get('timing')) and bool(args.window_id)
     target = r.pick(args.target, timing=timing, place=True)
+    # Placement asks this of every machine; a named one is asked here, before anything ships or waits.
+    # A command given with --sh is how one looks at a machine, so it always goes.
+    if args.target not in (None, 'any') and step['sandbox'] == 'build' and not args.sh and (why := r.refusal(target, timing)):
+        sys.exit(f'refused before queueing: {why}')
     machine, lane = r.machine(target), port.lane()
     # Each run ships to a tree and an output of its own, so runs of one checkout overlap safely;
     # what a build reuses stays in the lane's PORT_CACHE.
