@@ -451,14 +451,14 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   - a1. a selection, `import data/bytes (len-i64, get)`: those names bare, and nothing else;
     constructors are selected by name, `import data/core (None, Option, Some)`;
   - a2. qualified only, `import data/bytes as bytes`: every name through the alias,
-    `bytes/len-i64`. The alias is the module's last segment unless that collides. A local
-    binding of the same name shadows the alias (`slurp path = ... path/from-string path` does
-    not compile), so name parameters otherwise. This is the form whenever two imports share a
+    `bytes/len-i64`, and none bare (`new` alone is refused). The alias is the module's last
+    segment unless that collides. This is the form whenever two imports share a
     short name the file uses (`concat`, `map`, `from-i64`, `new` from several modules, as Arrow
     found): a selection can bring in only one of them bare, and the qualifier says which.
 
   A whole-module `import data/bytes` brings every export in bare, as Python's `from x import *`
-  does, so a port never writes one. `import M hiding (x)` is the same with exceptions, so it is
+  does (qualified uses, `bytes/len-i64`, work under it too, on both compilers), so a port never
+  writes one. `import M hiding (x)` is the same with exceptions, so it is
   the last resort, for a collision a selection or an alias cannot settle, with a comment on its
   line or the line above saying why. The rule is ours, not Cinch's: the language accepts all
   four forms (its reference, "Import forms"), and upstream's own library mostly writes the
