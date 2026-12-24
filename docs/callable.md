@@ -75,11 +75,14 @@ port. b1 moves the copy into the shared module.
   is the first thing the pilot checks (nobody has built either result shape yet; the routes'
   owner, 2026-12-23). For inflate a
   `max_out` argument bounds that, and the record (c2) shows it.
-- e. **Later, with a compiler patch: `Bytes` as a result.** The generated C wrapper returns a
-  `#[repr(C)]` pair, pointer and length, of a copy the runtime allocates, and the runtime
-  exports one free function. The loader and macro copy it into `bytes` or `Vec<u8>` and free
-  it. That is one run of the call and one copy, and the d pair stays for callers who lend
-  their own memory.
+- e. **With a compiler patch: `Bytes` as a result** (Patch Series 0064, both halves). The
+  export returns the `Bytes` value's own handle, which the caller then owns. The library keeps
+  the three runtime functions that read and release it, renamed with the library's prefix
+  (`<lib>_bytes_len`, `<lib>_bytes_data`, `<lib>_drop`) so two Cinch libraries in one program
+  do not collide. The loader and the macro copy the bytes into `bytes` or `Vec<u8>` and release
+  the handle. That is one run of the call and one copy, and the d pair stays for callers who
+  lend their own memory. A `String` result is still refused: an export returns
+  `string-to-bytes` of it.
 
 **A structure out** is bytes the caller already reads, or several scalar exports: no route
 should invent a record type before a port needs one. For FlatBuffers that means verify (a
@@ -152,7 +155,7 @@ pilot would add:
   and `gzip_decompress` (each bytes in, bytes out through d, with a `max_out` bound),
   port.json's `exports`, and `conformance/routes/` from its gold and malformed cases. Only
   new files, so it does not cross the DEFLATE proof session's work.
-- n2. cinch-bindings: b1 (`route/lend`), d in the loader and the macro, b3. I would ask its
+- n2. cinch-bindings: b1 (`route/lent`), d in the loader and the macro, b3. I would ask its
   owner to review rather than to write.
 - n3. The kit: c1 to c4.
 - n4. Proved on a VM: the route cases from Python and Rust equal to zlib's answers, and the
