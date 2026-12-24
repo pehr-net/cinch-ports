@@ -244,7 +244,7 @@ class FromSource(unittest.TestCase):
 
     def test_a_false_program_is_not_refused_for_what_it_leaves_unused(self):
         harmless = {'main.cinch': 'export f\nf: I64 -> I64\nf x = x\n'}
-        claim = {**SURFACE, 'trusts': ['dep.peek'], 'foreign': ['strlen']}
+        claim = {**SURFACE, 'trusts': {'dep.peek': 'a test'}, 'foreign': ['strlen']}
         docs = {'main': doc([('f', PURE)])}
         for key in ('effects/pure-core', 'effects/foreign-listed'):
             self.assertEqual(effects.from_source(key, claim, harmless, STD)[0], 'failing', key)

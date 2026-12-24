@@ -148,7 +148,7 @@ def lock_pin(lock_text, repo):
 # An effects claim the kit checks from the port's interface (README, "Effects"): no check
 # program; `entry` is the program built to produce the interfaces, `surface` the modules the key
 # is about, `foreign` the allowlist (effects/foreign-listed only), `trusts` what the other keys'
-# source scan found and the claim answers for (optional). effects/bounded-writes takes
+# source scan found, each with the reason it is there (optional). effects/bounded-writes takes
 # an ordinary claim with a check, since the interface cannot answer it (friction 83).
 EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
 
@@ -165,9 +165,10 @@ def effects_faults(where, key, c):
     if not (isinstance(c['surface'], list) and c['surface']
             and all(isinstance(p, str) and p.endswith('.cinch') and not p.startswith('/') for p in c['surface'])):
         out.append(f'{where}: surface is a non-empty list of .cinch files in the port')
-    if 'trusts' in c and not (isinstance(c['trusts'], list) and c['trusts']
-                              and all(isinstance(x, str) and x for x in c['trusts'])):
-        out.append(f'{where}: trusts is a non-empty list of the prims, axioms and raw modules it rests on')
+    if 'trusts' in c and not (isinstance(c['trusts'], dict) and c['trusts']
+                              and all(isinstance(x, str) and x.strip() for x in c['trusts'].values())):
+        out.append(f'{where}: trusts gives each prim, axiom and raw module it rests on its reason, '
+                   '{"MODULE.NAME": "why"}')
     if 'foreign' in c and not (isinstance(c['foreign'], list) and all(isinstance(x, str) and x for x in c['foreign'])):
         out.append(f'{where}: foreign is a list of symbols, empty when the port calls none')
     return out
