@@ -50,12 +50,24 @@ from pathlib import Path
 
 # What Stage 3 prints when it refuses a proof, as opposed to any other failed build (a typo,
 # a missing import). A false program counts as refused only on one of these.
-# A refusal is reported by the checker phase (`bootstrap.check:`) in the words of an obligation;
-# a type error in the same phase, or a name the resolver cannot find, is not one.
+# A refusal is reported by the checker phase (`bootstrap.check:`) in the words of an obligation
+# it could not establish or found false; a type error in the same phase, and anything the
+# resolver reports (`bootstrap.resolve:`, a misspelt name or a dependent handle used across
+# modules), is not one, so a false program cannot pass by failing to resolve.
 REFUSALS = (
-    # An unmet precondition: "function precondition is not established at this call because the
+    # An unmet precondition, a loose bound included (reported at the call the loose bound
+    # cannot establish): "function precondition is not established at this call because the
     # obligation `(q + 4) <= ...` needs `Dec` evidence or a branch fact at this use".
-    re.compile(r'^bootstrap\.check:\d+:\d+: .*precondition is not established.*\bobligation\b', re.M),
+    re.compile(r'^bootstrap\.check:\d+:\d+: function precondition is not established\b', re.M),
+    # A measure not shown to decrease: "could not prove `#[decreases(n)]` decreases on every
+    # recursive call in `spin`".
+    re.compile(r'^bootstrap\.check:\d+:\d+: could not prove `#\[decreases', re.M),
+    # A refinement not established: "refinement predicate is not established for this value
+    # (undischarged refinement obligation) because the obligation `k < 5` ...".
+    re.compile(r'^bootstrap\.check:\d+:\d+: refinement predicate is not established\b', re.M),
+    # An obligation the kernel disproves (a Fin bound): "kernel refl requires definitionally
+    # equal operands; obligation disproved: 7 < 3".
+    re.compile(r'^bootstrap\.check:\d+:\d+: kernel refl requires .*obligation disproved', re.M),
 )
 
 CLAIM = {'claim', 'check', 'proved', 'false'}

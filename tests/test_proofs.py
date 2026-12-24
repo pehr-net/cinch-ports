@@ -22,6 +22,21 @@ REFUSED = ('entry frontend: resident in 1.10 s\ncinch-project: the entry did not
 TYPO = ('entry frontend: resident in 1.06 s\ncinch-project: the entry did not compile:\n'
         'bootstrap.resolve:17:9: unknown name gather-provd (name is not in scope: gather-provd) (in gather-typo.cinch:17:9)\n')
 TYPE_ERROR = 'bootstrap.check:480:47: type mismatch: expected Int, found I64\n'
+# Stage 3, the main lane's series on chatg, on cinch-flatbuffers proofs/samples/, 2026-12-24.
+OTHER_REFUSALS = (
+    'bootstrap.check:5:1: could not prove `#[decreases(n)]` decreases on every recursive call in `spin` '
+    '(in decreases.cinch:5:1)\n',
+    'bootstrap.check:6:18: refinement predicate is not established for this value (undischarged refinement '
+    'obligation) because the obligation `k < 5` needs `Dec` evidence or a branch fact at this use '
+    '(in refine.cinch:6:18)\n',
+    'bootstrap.check:4:19: kernel refl requires definitionally equal operands; obligation disproved: 7 < 3 '
+    '(in fin.cinch:4:19)\n',
+)
+NOT_REFUSALS = (
+    'bootstrap.resolve:4:11: unknown name lenght (name is not in scope: lenght) (in typo.cinch:4:11)\n',
+    'bootstrap.resolve:1:34: resolved scheme needs dictionary, effect or dependent elaboration '
+    '(in handle-cross.cinch:1:34)\n',
+)
 KEY = 'parser/verify-implies-safe-read'
 CLAIM = {'claim': 'every read through a verified handle is in bounds', 'check': 'tests/verify.cinch',
          'proved': ['verify.cinch'], 'false': 'proofs/false/read'}
@@ -33,6 +48,14 @@ class Classify(unittest.TestCase):
 
     def test_a_typo_is_not_a_proof_refusal(self):
         self.assertEqual(proofs.classify(1, TYPO), 'not a proof refusal')
+
+    def test_decreases_refinement_and_a_disproved_obligation_are_refusals(self):
+        for out in OTHER_REFUSALS:
+            self.assertEqual(proofs.classify(1, 'cinch-project: the entry did not compile:\n' + out), 'refused', out)
+
+    def test_nothing_the_resolver_reports_is_a_refusal(self):
+        for out in NOT_REFUSALS:
+            self.assertEqual(proofs.classify(1, out), 'not a proof refusal', out)
 
     def test_a_type_error_in_the_checker_is_not_a_proof_refusal(self):
         self.assertEqual(proofs.classify(1, TYPE_ERROR), 'not a proof refusal')
