@@ -284,16 +284,6 @@ def input_note(summary, case, other):
     return ""
 
 
-def times_table(summary):
-    """Milliseconds per call, one median per cell; the intervals are in the chart and the record."""
-    names = list(summary.implementations)
-    lines = ["| case: what it times | " + " | ".join(f"{n}, median ms per call" for n in names) + " |",
-             "|---" * (len(names) + 1) + "|"]
-    for case in summary.cases:
-        cells = [an.fmt(case.times[n].median) if case.times.get(n) else "" if summary.built(n) else "does not build"
-                 for n in names]
-        lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
-    return "\n".join(lines)
 
 
 # The one mark a ratio cell may carry: no difference shown (an.Comparison.verdict).
@@ -324,24 +314,61 @@ def significance_line(comparisons):
     return f"Every difference is significant at p < {level} ({test}) except those marked {SAME}."
 
 
-def ratio_table(summary):
-    """Cinch's time over each other implementation's, one median ratio per cell, then one line on
-    significance and one on any input read differently."""
+
+
+def tally_line(summary):
+    """How the main implementation compares with each other one, counted over the cases where
+    a difference is shown: "Cinch is faster than arrow-rs in 3 of 4 cases and slower in 1"."""
     main = "Cinch" if summary.bench == "compare" else summary.cinch()
-    others = [n for n in summary.implementations if n != summary.cinch() and summary.built(n)]
-    lines = ["| case: what it times | " + " | ".join(f"{main} / {n}, time ratio, lower is faster" for n in others) + " |",
-             "|---" * (len(others) + 1) + "|"]
+    parts = []
+    for n in summary.implementations:
+        if n == summary.cinch() or not summary.built(n):
+            continue
+        cs = [c for case in summary.cases if (c := case.comparisons.get(n))]
+        if not cs:
+            continue
+        faster = sum(c.verdict == "Cinch faster" for c in cs)
+        slower = sum(c.verdict == "Cinch slower" for c in cs)
+        part = f"faster than {n} in {faster} of {len(cs)} cases"
+        if slower:
+            part += f" and slower in {slower}"
+        parts.append(part)
+    return f"{main} is " + "; ".join(parts) if parts else f"{main} alone"
+
+
+def results_table(summary):
+    """One table, one number per cell: each implementation's median time per call in
+    milliseconds, and beside every other implementation's the main one's time over it. A
+    one-line title states the finding and the units; the significance line and any input read
+    differently follow it."""
+    main = "Cinch" if summary.bench == "compare" else summary.cinch()
+    names = list(summary.implementations)
+    heads, cols = [], []
+    for n in names:
+        heads.append(f"{n}, ms per call")
+        cols.append(("time", n))
+        if n != summary.cinch() and summary.built(n):
+            heads.append(f"{main} / {n}, time ratio, below 1 = {main} faster")
+            cols.append(("ratio", n))
+    lines = ["| case: what it times | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
     notes, comps = set(), []
     for case in summary.cases:
         cells = []
-        for n in others:
-            c = case.comparisons.get(n)
-            comps.append(c)
-            cells.append(ratio_cell(c))
-            if c and (note := input_note(summary, case, n)):
-                notes.add(note)
+        for kind, n in cols:
+            if kind == "time":
+                cells.append(an.fmt(case.times[n].median) if case.times.get(n)
+                             else "" if summary.built(n) else "does not build")
+            else:
+                c = case.comparisons.get(n)
+                comps.append(c)
+                cells.append(ratio_cell(c))
+                if c and (note := input_note(summary, case, n)):
+                    notes.add(note)
         lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
-    out = "\n".join(lines)
+    title_line = (f"**{summary.context.get('subject') or NO_DESCRIPTION}, `{reference(summary)}`: time per call "
+                  f"in milliseconds, and {main}'s time over each other's.** {tally_line(summary)}. A time is the "
+                  f"{unit_words(summary)[0]}; a ratio is {unit_words(summary)[1]}, and below 1 {main} is faster.")
+    out = title_line + "\n\n" + "\n".join(lines)
     if line := significance_line(comps):
         out += "\n\n" + line
     if notes:
@@ -406,11 +433,6 @@ def upstreams_line(ctx):
     return f"- Upstream: {', '.join(pins)}\n" if pins else ""
 
 
-def ratio_intro(summary):
-    if summary.bench == "compare":
-        return f"Cinch's time over each other implementation's, {unit_words(summary)[1]}; below 1, Cinch is faster"
-    return (f"{summary.cinch()}'s time over each other column's, {unit_words(summary)[1]}; below 1, "
-            f"{summary.cinch()} is faster")
 
 
 def extra_lines(summary):
@@ -428,8 +450,7 @@ def section(summary, record_name, svg, level="##", svg_dir="."):
     return (f"{level} {full_title(summary)}\n\n{label_line(summary.context)}Reference: `{reference(summary)}`.\n\n"
             f"{context_block(summary, record_name)}\n\n"
             f"![{full_title(summary)}]({svg_dir}/{svg})\n\n{READING}\n\n"
-            f"Milliseconds per call, {unit_words(summary)[0]}:\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
-            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}{patches_appendix(summary.context)}\n")
+            f"{results_table(summary)}{extra_lines(summary)}{patches_appendix(summary.context)}\n")
 
 
 def readme_section(summary, record_name, svg):
@@ -442,8 +463,8 @@ def readme_section(summary, record_name, svg):
                else f"Median of {rounds} rounds after a warm-up, milliseconds")
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
             f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
-            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
-            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}{patches_appendix(ctx)}\n"
+            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}\n\n{results_table(summary)}{extra_lines(summary)}"
+            f"{patches_appendix(ctx)}\n"
             f"{end}")
 
 
