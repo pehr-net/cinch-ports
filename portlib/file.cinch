@@ -3,24 +3,21 @@
 --   "sources": {"cinch-ports": {"ship": ["portlib"]}}
 -- and import it as `portlib/file`. Taken from cinch-parquet's parquet/load.cinch `slurp`.
 
-import data/bytes
-import data/core
-import data/option
-import data/path
-import data/result
-import data/string
-import effect/file
+import data/bytes as bytes
+import data/core (Err, None, Ok, Option, Some)
+import data/path as path
+import effect/file as file
 
 export slurp
 
--- | The whole of the file at `path`, or None when it cannot be read whole.
+-- | The whole of the file named `name`, or None when it cannot be read whole.
 slurp: String -> [IO] Option Bytes
-slurp path = do
-  st <- fs-stat (path/from-string path)
+slurp name = do
+  st <- file/fs-stat (path/from-string name)
   case st of
     Err _ -> None
     Ok s -> do
-      opened <- file/open (path/from-string path)
+      opened <- file/open (path/from-string name)
       case opened of
         Err _ -> None
         Ok f -> do

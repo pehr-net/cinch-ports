@@ -14,7 +14,7 @@ every tracked text file under PATH (`git ls-files`), and each hit is printed as
     FILE:LINE: OLD -> QUALIFIED (MODULE, KIND)
 
 QUALIFIED being the new name as upstream's docs now write it, behind the module's last segment
-(`process/args`, `bytes/len-i64`, the form `import effect/process` brings into scope), with every
+(`process/args`, `bytes/len-i64`, the form `import effect/process as process` gives), with every
 module that gave the name its new one when two did. Exit 0 when nothing is found, 1
 otherwise, 2 for a bad command line.
 

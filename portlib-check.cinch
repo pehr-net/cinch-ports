@@ -1,10 +1,9 @@
 -- | portlib's check: each module used once, its outcome printed. Exit 0 when every check
 -- passed, 1 otherwise. At the tree root, since Cinch finds modules beside the entry file. Run through the kit itself: `python3 run.py lib-check` in cinch-ports.
 
-import data/core
-import data/option
-import data/string
-import portlib/file
+import data/core (None, Some)
+import data/string as string
+import portlib/file (slurp)
 
 say: String -> [IO] Unit
 say s = ioWrite (string/to-bytes (string/concat s "\n"))

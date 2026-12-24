@@ -437,13 +437,35 @@ Things a port meets early, each found the hard way once:
   literals of each type, or parse digits by hand; a portlib module for it is Next.
 - n9. **Old library names after a pin move.** Upstream's qualified library names (#349, #352;
   on the pin since `078988572`) renamed thousands of standard-library declarations
-  (`bytes-len-i64` is `data/bytes`' `len-i64`). Code moves with upstream's codemod, `cinch fix
+  (`bytes-len-i64` is `data/bytes`' `len-i64`, written `bytes/len-i64` under `import data/bytes
+as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   codemod tooling/codemod/renames.json`; `python3 portkit/oldnames.py --renames FILE [PATH...]`
   finds what it cannot read, every old name still written in a checkout's READMEs, comments and
   port.json, each with its new name (the file's docstring says how to fetch RENAMES through
   the runner). `python3 run.py --names` runs it over a port, its `.cinch` files included, with
   RENAMES read from the Stage 3 tree your runner builds with, so every port's migration is
   checked the same way; `--names FILE` uses a table you hold.
+- n10. **Imports select or qualify; a module's exports never enter a port's scope unasked.**
+  Every import in a port is one of two forms, and the reader of any line can tell where each
+  name in it came from:
+  - a1. a selection, `import data/bytes (len-i64, get)`: those names bare, and nothing else;
+    constructors are selected by name, `import data/core (None, Option, Some)`;
+  - a2. qualified only, `import data/bytes as bytes`: every name through the alias,
+    `bytes/len-i64`. The alias is the module's last segment unless that collides. A local
+    binding of the same name shadows the alias (`slurp path = ... path/from-string path` does
+    not compile), so name parameters otherwise.
+
+  A whole-module `import data/bytes` brings every export in bare, as Python's `from x import *`
+  does, so a port never writes one. `import M hiding (x)` is the same with exceptions, so it is
+  the last resort, for a collision a selection or an alias cannot settle, with a comment on its
+  line or the line above saying why. The rule is ours, not Cinch's: the language accepts all
+  four forms (its reference, "Import forms"), and upstream's own library mostly writes the
+  whole-module one. The prelude, which every module sees unasked, is the language's choice.
+  `python3 portkit/imports.py --stdlib DIR [PATH...]` checks a checkout: it reports each
+  whole-module import with how many names it brings in and which the file uses bare (the
+  selection to write), and each `hiding` without its reason. DIR is the standard library's
+  sources at the pin (the file's docstring says how to fetch them through the runner). A port
+  that fails it moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
 
