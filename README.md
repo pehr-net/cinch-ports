@@ -882,8 +882,8 @@ Interrupted, a runner stops what it started: a step outlives a dropped connectio
 transient systemd unit as a user of its own, the sandboxes as systemd properties
 (`PrivateNetwork=yes` for build; `IPAddressDeny=` every private range, `IPAddressAllow=` the
 resolver, for fetch), optional build slots so a machine runs no more builds than its memory
-holds, and lanes and run ids so two checkouts, or two runs of one, sharing a machine never
-replace each other's tree. Your
+holds, or the scheduler the machine already has (`queue` and `unqueue`), and lanes and run ids
+so two checkouts, or two runs of one, sharing a machine never replace each other's tree. Your
 runner file configures it, with your machines, paths and compilers; it is not edited. Its
 docstring lists what the machine needs.
 

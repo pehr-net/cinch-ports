@@ -1,5 +1,6 @@
 """The build-slot line (portkit.systemd_ssh.slot_script), run here with bash and flock: a queued
 job takes whichever slot frees first, and no more jobs run at once than there are slots."""
+import os
 import shutil
 import subprocess
 import time
@@ -57,6 +58,12 @@ class TestSlots(unittest.TestCase):
             running += 1 if what == 'start' else -1
             peak = max(peak, running)
         self.assertEqual(peak, 2)
+
+    def test_a_job_given_room_by_a_scheduler_takes_no_slot(self):
+        (self.d / 'slots').write_text('0\n')
+        got = subprocess.run(['bash', '-c', self.line, 'slot', 'echo', 'ran'], env={**os.environ, 'CINCH_ROOM': 'given'},
+                             capture_output=True, text=True, timeout=5, check=False)
+        self.assertEqual((got.returncode, got.stdout), (0, 'ran\n'))
 
     def test_with_no_arguments_it_says_whether_a_slot_is_free(self):
         probe = ['bash', '-c', self.line, 'slot']
