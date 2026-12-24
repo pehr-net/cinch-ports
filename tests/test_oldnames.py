@@ -40,17 +40,21 @@ class OldNames(unittest.TestCase):
 
     def test_prose_hits_name_the_new_name_and_module(self):
         self.put({'README.md': 'Call bytes-len, never bytes-len-i64 by hand.\n'})
-        self.assertEqual(self.check(), (1, ['bytes-len -> data/bytes.len (value)',
-                                            'bytes-len-i64 -> data/bytes.len-i64 (value)']))
+        self.assertEqual(self.check(), (1, ['bytes-len -> bytes/len (data/bytes, value)',
+                                            'bytes-len-i64 -> bytes/len-i64 (data/bytes, value)']))
 
     def test_a_name_inside_a_longer_one_is_not_a_hit(self):
         self.put({'README.md': 'my-bytes-len-helper and bytes-lens\n'})
         self.assertEqual(self.check(), (0, []))
 
+    def test_a_name_as_a_path_segment_is_not_a_hit(self):
+        self.put({'README.md': 'See lib/bytes-len.cinch and bytes-len/notes.\n'})
+        self.assertEqual(self.check(), (0, []))
+
     def test_cinch_files_only_with_code(self):
         self.put({'m.cinch': 'import data/bytes\nf b = bytes-len b\n'})
         self.assertEqual(self.check(), (0, []))
-        self.assertEqual(self.check('--code'), (1, ['bytes-len -> data/bytes.len (value)']))
+        self.assertEqual(self.check('--code'), (1, ['bytes-len -> bytes/len (data/bytes, value)']))
 
     def test_ignore_and_changes_files(self):
         self.put({'CHANGES.md': 'bytes-len was renamed\n', 'a.py': 'class T(unittest.TestCase): pass\n'})
@@ -66,7 +70,7 @@ class OldNames(unittest.TestCase):
         got = subprocess.run([sys.executable, str(KIT / 'run.py'), '-C', str(self.repo), '--names', str(self.renames)],
                              capture_output=True, text=True)
         self.assertEqual(got.returncode, 1, got.stderr)
-        self.assertIn('m.cinch:2: bytes-len -> data/bytes.len (value)', got.stdout)
+        self.assertIn('m.cinch:2: bytes-len -> bytes/len (data/bytes, value)', got.stdout)
 
 
 if __name__ == '__main__':
