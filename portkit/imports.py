@@ -13,7 +13,7 @@ A selection and an alias of an ordinary module go on two lines, `import data/byt
 then `import data/bytes as bytes`: on one line both compilers read the selection as a
 module's arguments and refuse it.
 
-and two forms are reported:
+and three forms are reported:
 
 - a whole-module import, `import M` alone, which brings every name M exports into scope bare,
   as Python's `from M import *` does. Each is printed with the names the file uses bare from it,
@@ -23,6 +23,11 @@ and two forms are reported:
 
 - `import M hiding (...)` without a comment on its line or the line above saying why. Hiding
   is the last resort, for a collision a selection or an alias cannot settle.
+
+- `import M (names) as m` where M's source is found and takes no parameters (its file has no
+  `module (...)` header), which both compilers refuse:
+
+      FILE:LINE: import M (...) as ALIAS: M takes no parameters; write the selection and the alias on two lines
 
 The prelude, which every module sees without an import, is the language's and is not reported.
 Exit 0 when nothing is reported, 1 otherwise, 2 for a bad command line.
@@ -93,9 +98,9 @@ def constructors(lines):
 
 
 def imports_of(lines):
-    """[(line number, module, form, names)] for each import: form is 'whole', 'select', 'alias'
-    or 'hiding', and names the selected or hidden names (operators as `(&&)`). A list left open
-    continues on the following lines."""
+    """[(line number, module, form, names)] for each import: form is 'whole', 'select', 'alias',
+    'hiding' or 'instance' (`M (args) as m`), and names the selected or hidden names (operators as
+    `(&&)`) or an instance's arguments. A list left open continues on the following lines."""
     found = []
     for n, line in enumerate(lines, 1):
         m = IMPORT.match(line)
@@ -109,8 +114,9 @@ def imports_of(lines):
         head = text.split('(', 1)[0].strip()
         inner = text[text.find('(') + 1:text.rfind(')')] if '(' in text else ''
         names = {w.strip() for w in inner.split(',') if w.strip()}
-        form = 'hiding' if head == 'hiding' else 'select' if '(' in text and not head \
-            else 'alias' if head.startswith('as') else 'whole'
+        after = text[text.rfind(')') + 1:].strip() if '(' in text else ''
+        form = 'hiding' if head == 'hiding' else 'instance' if '(' in text and not head and after.startswith('as') \
+            else 'select' if '(' in text and not head else 'alias' if head.startswith('as') else 'whole'
         found.append((n, module, form, names))
     return found
 
@@ -249,6 +255,11 @@ def credited(module, whole, names, prelude):
     return text
 
 
+def parameterized(path):
+    """Whether the module in `path` takes parameters: a `module (...)` header at column 0."""
+    return any(re.match(r'module\s*\(', line) for line in path.read_text(errors='replace').splitlines())
+
+
 def check(path, library):
     """The report's lines for one .cinch file."""
     lines = path.read_text(errors='replace').splitlines()
@@ -265,6 +276,13 @@ def check(path, library):
             if not said:
                 out.append(f'{path}:{n}: import {module} hiding: say why in a comment, or select or alias instead')
             continue
+        if form == 'instance':
+            source = library.source(module)
+            if source is not None and not parameterized(source):
+                alias = re.search(r'\)\s*as\s+(\S+)', ' '.join(lines[n - 1:n + 3]))
+                out.append(f'{path}:{n}: import {module} (...) as {alias.group(1) if alias else "m"}: {module} takes no '
+                           'parameters; write the selection and the alias on two lines')
+            continue
         if form != 'whole':
             continue
         names = whole[module]
@@ -277,9 +295,11 @@ def check(path, library):
 
 
 def tracked(root):
+    """The .cinch files git tracks under `root`, or every one there when git tracks none (not a
+    checkout, or a copy left untracked inside one)."""
     got = subprocess.run(['git', '-C', str(root), 'ls-files', '*.cinch'],  # noqa: S603, S607
                          capture_output=True, text=True, check=False)
-    if got.returncode:
+    if got.returncode or not got.stdout.strip():
         return sorted(root.rglob('*.cinch'))
     return [root / f for f in got.stdout.split()]
 

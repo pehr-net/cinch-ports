@@ -70,6 +70,26 @@ class Imports(unittest.TestCase):
                       got.stderr)
         self.assertEqual(got.stderr.count('note:'), 1)
 
+    def test_a_selection_with_an_alias_of_a_plain_module_is_refused(self):
+        (self.lib / 'algebra').mkdir()
+        (self.lib / 'algebra/ordered.cinch').write_text('module (O: Ord)\n\nexport smallest\n\nsmallest: Int\nsmallest = 0\n')
+        (self.repo / 'main.cinch').write_text('import data/bytes (len-i64) as bytes\nimport algebra/ordered (int-ord) as io\n'
+                                              'import data/missing (x) as dm\n\nmain: Int\nmain = io/smallest\n')
+        got = self.run_check()
+        self.assertEqual(got.stdout.splitlines(), [(f'{self.repo}/main.cinch:1: import data/bytes (...) as bytes: data/bytes '
+                                                    'takes no parameters; write the selection and the alias on two lines')])
+        self.assertEqual(got.returncode, 1)
+
+    def test_an_instance_s_arguments_are_not_a_selection(self):
+        sys.path.insert(0, str(KIT / 'portkit'))
+        import imports
+        self.assertEqual(imports.imports_of(['import data/bytes (len-i64) as bytes', 'import data/bytes (get)']),
+                         [(1, 'data/bytes', 'instance', {'len-i64'}), (2, 'data/bytes', 'select', {'get'})])
+
+    def test_a_copy_untracked_inside_a_checkout_is_still_read(self):
+        subprocess.run(['git', 'init', '-q', self.dir.name], check=True)  # noqa: S603, S607
+        self.assertIn('import data/bytes: 3 names in scope bare; used bare: len-i64', self.lines())
+
     def test_a_module_not_found_is_said(self):
         self.assertIn('import data/missing: whole module in scope bare (its exports not found)', self.lines())
 
