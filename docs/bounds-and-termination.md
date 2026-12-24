@@ -63,8 +63,8 @@ pass the field as a parameter.
   with the line and builds without it. Nothing checks that a proved module keeps the line, so the
   claim's text says which modules carry it.
 - c5. **Counting a Nat down** needs no other fact: `#[decreases(left)]`, `if left == 0 then ... else
-  ... (left - 1)`, with the rising index as a second parameter. From SLH-DSA, 15 of its 17 loops;
-  built there on the seed and Stage 3, not yet confirmed on plain dd48b4847.
+  ... (left - 1)`, with the rising index as a second parameter. SLH-DSA's 15 such
+  loops, and its two recursions on a tree's height, build this way.
 
 ## Facts across functions and modules
 
@@ -85,6 +85,13 @@ pass the field as a parameter.
   returns `Result E { b: Bytes | ... }` does not pass where `Result E Bytes` is wanted. The caller
   matches and rewraps: `case f x of Ok b -> Ok b; Err e -> Err e`. Adding a bound to a public
   function's result therefore changes its callers.
+- d8. **A record equal to a standard's, field by field.** Write the standard's record and its
+  operations apart, map the port's record onto it, and prove each operation matches with
+  `by bv_decide`, taking the record as an argument: `(a: Addr) -> ... -> adrs-of (set-kp a v) == ...`.
+  Splitting on the constructor and closing with `refl` is refused. bv_decide declines too
+  ("projection declined") where the call has already become a constructor, as with a function that
+  only builds a record. Call it through a local function that first matches on an arbitrary record
+  (`for-tree` in cinch-slh-dsa's proofs/slh-dsa-address.cinch).
 
 ### Reported by other ports, written but not built
 
@@ -93,8 +100,6 @@ pass the field as a parameter.
   needs patch 0009, with 0003 where the parameters are quantified.
 - d5. Arrow: a size read from a file is multiplied with `checked-mul-i64`, overflow counting as too
   long. A wrapping product can come out small and pass the bounds test.
-- d6. SLH-DSA: to match a standard over a plain record, write the spec's record apart, map the
-  port's onto it, split on the constructor and close with refl. No bv_decide, so no budget.
 
 ## What did not work
 
@@ -102,6 +107,7 @@ pass the field as a parameter.
   (friction 66 and 84). Use c1.
 - e2. A fact a tail loop establishes can't leave it except through the result's type (friction 84).
 - e3. `ring` and `grind` alone do not prove rearranged wrapping sums (friction 89).
+- e4. A lemma's name cannot have a part that is only digits: the parser refuses `leaf-below-8`.
 
 ## bv_decide's budget, and how to split under it
 
