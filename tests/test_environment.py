@@ -16,11 +16,12 @@ from portkit import environment, port, proofs, strictjson  # noqa: E402
 
 SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
 SHARED = {'read_at': 'a' * 40, 'rows': {
-    'checker': {'assumed': 'the checker accepts only true proofs', 'tested': 'forged proofs are refused'},
-    'foreign-code': {'assumed': 'foreign code keeps its contract', 'tested': 'nothing', 'note': 'nobody checks it'}}}
+    'checker': {'assumed': 'the checker accepts only true proofs', 'relied_on_when': 'every claim', 'tested': 'forged proofs are refused'},
+    'foreign-code': {'assumed': 'foreign code keeps its contract', 'relied_on_when': 'claims that call it', 'tested': 'nothing', 'note': 'nobody checks it'}}}
 ROUTES = {'routes': {
     'clock': {'way': 'outward', 'line': 'Clock: reads the time', 'excluded_by': ['effects/pure-core']},
     'files': {'way': 'outward', 'line': 'Files: reads or writes one', 'excluded_by': ['effects/pure-core']},
+    'raw-memory': {'way': 'outward', 'line': 'Raw memory', 'excluded_by': ['effects/pure-core']},
     'memory-exhaustion': {'way': 'inward', 'line': 'Memory running out', 'excluded_by': []}}}
 BOUNDS, PURE = 'parser/bounds', 'effects/pure-core'
 CHECK = 'import inflate (inflate)\n\naxiom sum-matches: (a: I64) -> a == a\n\nmain: Int\nmain = 0\n'
@@ -39,6 +40,7 @@ COMPLETE = {
     'isolation': {
         'clock': {'excluded_by': [PURE], 'not_shown': "what the library's own bodies do"},
         'files': {'used': 'reads the file it is given', 'not_shown': 'nothing'},
+        'raw-memory': {'excluded_by': [PURE], 'not_shown': 'nothing'},
         'memory-exhaustion': {'open': 'the runtime exits 73', 'not_shown': 'when it happens'}}}
 STATES = {BOUNDS: 'proved', PURE: 'proved'}
 
@@ -69,7 +71,7 @@ class FourPorts(unittest.TestCase):
         s = standing(COMPLETE)
         t, i = s['trusted-base'], s['isolation']
         self.assertEqual((t['stated'], t['tested'], t['nothing'], t['not_relied_on']), (2, 2, 0, 1))
-        self.assertEqual((i['excluded'], i['used'], i['open']), (1, 1, 1))
+        self.assertEqual((i['excluded'], i['used'], i['open']), (2, 1, 1))
         self.assertTrue(s['covered'])
         self.assertEqual(environment.sentences('p', s)[-1],
                          'p, environment covered: yes, with 0 rows nothing tests and 1 open route')
@@ -140,6 +142,7 @@ class Form(unittest.TestCase):
         self.refused(lambda e: e['trusted-base'].__setitem__('m', {**own, 'tested': 'nothing; a limit helps'}), 'exactly "nothing"')
         self.refused(lambda e: e['trusted-base']['checker'].__setitem__('tested', 'x'), 'a shared row is answered')
         self.refused(lambda e: e['trusted-base']['checker'].__setitem__('relied_on_by', ['parser/round-trip']), 'no claim of this port')
+        self.refused(lambda e: e['trusted-base'].__setitem__('checker', {'not_relied_on': 'x'}), 'cannot leave it out')
         self.refused(lambda e: e['isolation'].__setitem__('radio', {'used': 'x', 'not_shown': 'y'}), 'not a route')
         self.refused(lambda e: e['isolation']['clock'].pop('not_shown'), 'not_shown says')
         self.refused(lambda e: e['isolation']['clock'].__setitem__('used', 'x'), 'one of excluded_by, used or open')
@@ -149,7 +152,12 @@ class Form(unittest.TestCase):
 
     def test_an_excluded_claim_excludes_no_route(self):
         got = faults(COMPLETE, {**PROOFS, PURE: {'excluded': 'does I/O'}})
-        self.assertEqual(got, [f"environment['isolation']['clock']: {PURE} is no claim of this port"])
+        self.assertEqual(got, [f"environment['isolation'][{r!r}]: {PURE} is no claim of this port" for r in ('clock', 'raw-memory')])
+
+    def test_raw_memory_is_excluded_only_while_the_claim_trusts_nothing(self):
+        got = faults(COMPLETE, {**PROOFS, PURE: {**PROOFS[PURE], 'trusts': ['inflate.load']}})
+        self.assertEqual(len(got), 1)
+        self.assertIn('trusts inflate.load, so the route is used', got[0])
 
     def test_the_shared_files_are_sound(self):
         shared, routes = strictjson.load(port.TRUSTED_BASE), strictjson.load(port.ISOLATION)
@@ -162,6 +170,11 @@ class Form(unittest.TestCase):
 
 
 class Lemmas(unittest.TestCase):
+    def test_a_hole_is_read_by_token_and_not_by_line(self):
+        text = ('#[simp] axiom\n  one: P\n\ntwo: P\ntwo = proof/todo "later"\n\nthree: P\n'
+                "three = f '\"' (by todo) '\"'\n\nfour: Int\nfour = \"\"\"\nby todo\n\"\"\"\n\nimport list/todo\n")
+        self.assertEqual(environment.assumed('a.cinch', text), [f'a.cinch:{n}' for n in ('one', 'two', 'three')])
+
     def test_every_spelling_of_a_hole_is_found_and_words_in_comments_and_strings_are_not(self):
         text = ('-- axiom not-one: todo\naxiom one: P\n\ntwo: (a: Nat) -> P a\ntwo a = by todo "later"\n\n'
                 'three: P\nthree =\n  Proof.todo "x"\n\nfour: P\nfour = by omega <|> todo "y"\n\n'

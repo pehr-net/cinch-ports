@@ -27,9 +27,15 @@ EVERY = 'every claim'
 ROW_NAME = re.compile(r'[a-z0-9][a-z0-9-]*')
 # PATH:NAME, a lemma as a row names it: the module's file, then the definition holding the hole.
 LEMMA = re.compile(r'[\w./-]+\.cinch:\S+')
-SKIP = re.compile(r'"(?:\\.|[^"\\\n])*"|--[^\n]*')
-TOP = re.compile(r'^(?:(?:theorem|lemma|prop)\s+)?([A-Za-z][\w-]*[?!]?)')
-HOLE = re.compile(r'(?<![\w/-])todo(?![\w/-])')
+# What holds no code: a triple-quoted string, a string, a character, a comment to the line's end. A
+# block comment is left in, so a hole written in one is reported rather than one missed.
+SKIP = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])\'|--[^\n]*')
+TOP = re.compile(r'^(?:(?:theorem|lemma|prop)\s+)?([A-Za-z][\w-]*[?!]?)', re.M)
+# The three spellings, read as the compiler reads them, by token and not by line. `proof/todo` is the
+# reference's name for `Proof.todo`; any other PATH/todo is a module.
+HOLE = re.compile(r'(?<![\w/-])axiom\s+([\w-]+[?!]?)\s*:|(?<![\w/-])(?:proof/)?todo(?![\w/-])')
+# The route a claim excludes only while it trusts no source the types do not cover (its `trusts`).
+RAW = 'raw-memory'
 
 
 def split(name):
@@ -40,20 +46,10 @@ def split(name):
 
 def assumed(path, text):
     """[PATH:NAME] of each lemma the source `text` states without proof, in order."""
-    out, holder = [], ''
-    for line in SKIP.sub(lambda m: '""' if m[0][0] == '"' else '', text).splitlines():
-        axiom = re.match(r'\s*axiom\s+([\w-]+[?!]?)\s*:', line)
-        top = TOP.match(line)
-        if axiom:
-            name = axiom[1]
-        else:
-            holder = top[1] if top else holder
-            if not HOLE.search(line):
-                continue
-            name = holder
-        if f'{path}:{name}' not in out:
-            out.append(f'{path}:{name}')
-    return out
+    code = SKIP.sub(lambda m: '\n' * m[0].count('\n') + ('' if m[0][:2] == '--' else ' "" '), text)
+    tops = [(m.start(), m[1]) for m in TOP.finditer(code)]
+    names = [m[1] or next((n for at, n in reversed(tops) if at <= m.start()), '') for m in HOLE.finditer(code)]
+    return list(dict.fromkeys(f'{path}:{n}' for n in names))
 
 
 def declared(module, doc):
@@ -95,8 +91,9 @@ def template_faults(shared, routes, sets):
         out.append('trusted-base.json: read_at is the full upstream commit its rows were read at')
     for name, row in shared['rows'].items():
         where = f'trusted-base.json: {name}'
-        if not ROW_NAME.fullmatch(name) or set(row) - {'assumed', 'tested', 'note'} or not _line(row.get('assumed')):
-            out.append(f'{where}: a row is {{assumed, tested, note}} under a lower-case name')
+        if (not ROW_NAME.fullmatch(name) or set(row) - {'assumed', 'relied_on_when', 'tested', 'note'}
+                or not _line(row.get('assumed')) or not _line(row.get('relied_on_when'))):
+            out.append(f'{where}: a row is {{assumed, relied_on_when, tested, note}} under a lower-case name')
         out += _tested(where, row)
     for name, r in routes['routes'].items():
         where = f'isolation.json: {name}'
@@ -125,6 +122,8 @@ def _trusted_faults(where, rows, claims, shared):
                 out.append(f'{at}: a shared row is answered by relied_on_by or not_relied_on alone; '
                            'its text is in portbench/trusted-base.json')
                 continue
+            if 'not_relied_on' in row and shared['rows'][name]['relied_on_when'] == EVERY:
+                out.append(f'{at}: every claim relies on it, so a port cannot leave it out')
         else:
             if set(row) - {'assumed', 'relied_on_by', 'tested', 'note', 'lemmas'} or not _line(row.get('assumed')):
                 out.append(f"{at}: the port's own row is {{assumed, relied_on_by, tested}}, with note and lemmas")
@@ -170,6 +169,8 @@ def _isolation_faults(where, rows, claims, routes):
                     out.append(f'{at}: {k} cannot exclude this route (portbench/isolation.json)')
                 elif k not in claims:
                     out.append(f'{at}: {k} is no claim of this port')
+                elif name == RAW and claims[k].get('trusts'):
+                    out.append(f'{at}: {k} trusts {", ".join(claims[k]["trusts"])}, so the route is used: say what for')
     return out
 
 

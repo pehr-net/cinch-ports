@@ -8,6 +8,13 @@
     "effects/pure-core"
    ]
   },
+  "standard-streams": {
+   "way": "outward",
+   "line": "Standard input, output and error: reads or writes one",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
   "network": {
    "way": "outward",
    "line": "Network: opens or uses a connection",
@@ -50,12 +57,17 @@
     "effects/foreign-listed"
    ]
   },
+  "raw-memory": {
+   "way": "outward",
+   "line": "Raw memory: loads or stores at an address, undefined values, assembly",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
   "caller-buffers": {
    "way": "outward",
    "line": "The caller's buffers: writes into one",
-   "excluded_by": [
-    "effects/bounded-writes"
-   ]
+   "excluded_by": []
   },
   "input-changed-by-task": {
    "way": "inward",
@@ -67,6 +79,13 @@
   "input-changed-by-foreign-code": {
    "way": "inward",
    "line": "The input changed during a call by foreign code",
+   "excluded_by": [
+    "effects/stable-input"
+   ]
+  },
+  "input-changed-by-another-process": {
+   "way": "inward",
+   "line": "The input changed during a call by another process, as in a mapped file",
    "excluded_by": [
     "effects/stable-input"
    ]

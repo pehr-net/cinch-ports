@@ -767,7 +767,7 @@ clock, or touch nothing and rest on a lemma nobody proved.
 
 - **Trusted base** (`trusted-base`): what the proofs rest on. The checker, the compilers and the
   runtime are the same for every port, so their rows are written once, in
-  `portbench/trusted-base.json`, with what tests each today; `read_at` is the upstream commit they
+  `portbench/trusted-base.json`, with which claims rely on each (`relied_on_when`) and what tests it today; `read_at` is the upstream commit they
   were read at.
 - **Isolation** (`isolation`): what the program can touch, and what can touch its input. The
   routes are in `portbench/isolation.json`, each outward or inward, with the keys whose claim can
@@ -803,18 +803,19 @@ A part's sets are named for it, as its claims are. From DEFLATE's, in cinch-comp
 To fill it in:
 
 - a. Answer every shared row by its name: `relied_on_by`, the claims that rest on it or
-  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file.
+  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a row every claim relies on cannot be
+  left out.
 - b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
   each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
 - c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
   reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
   Each says in `not_shown` what the answer does not show, since a row without it reads as a
-  guarantee.
+  guarantee. `raw-memory` is excluded only while the claim's `trusts` is empty.
 - d. Where the answer is that nothing tests a row, write `"tested": "nothing"` and the reason in
   `note`. That is an answer, and it is counted.
 
 A lemma no row names is refused. Cinch has three spellings of one hole: `axiom NAME:`,
-`Proof.todo` and the tactic `todo`. The kit looks for all three in the files the claims name, and
+`Proof.todo` (`proof/todo` in the reference) and the tactic `todo`. The kit looks for all three in the files the claims name, and
 no step runs while one is unnamed. The prove step then records in `assumed` what each check's
 build took without proof, dependencies included, from the modules' checked interfaces and the
 entry's source, and a claim that assumed a lemma no row names is failing. A row naming a lemma
