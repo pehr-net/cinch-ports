@@ -72,23 +72,17 @@
   "input-changed-by-task": {
    "way": "inward",
    "line": "The input changed during a call by another Cinch task",
-   "excluded_by": [
-    "effects/stable-input"
-   ]
+   "excluded_by": []
   },
   "input-changed-by-foreign-code": {
    "way": "inward",
    "line": "The input changed during a call by foreign code",
-   "excluded_by": [
-    "effects/stable-input"
-   ]
+   "excluded_by": []
   },
   "input-changed-by-another-process": {
    "way": "inward",
    "line": "The input changed during a call by another process, as in a mapped file",
-   "excluded_by": [
-    "effects/stable-input"
-   ]
+   "excluded_by": []
   },
   "memory-exhaustion": {
    "way": "inward",
