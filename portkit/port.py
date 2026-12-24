@@ -18,7 +18,7 @@ from portkit import proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -40,6 +40,12 @@ PROVE = {'help': "check each claim of port.json's proofs: its check built, its f
          'bring_back': [{'from': proofs.RESULT_NAME, 'to': 'proofs/result.json', 'as': 'file'}]}
 PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
                '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py'}
+# The step a port with `exports` is offered unless it names its own `exports`, and its script
+# (README, "Called from Rust and Python").
+EXPORTS = {'help': "build port.json's exports module as a crate and a wheel, and run its route cases "
+                   'from Rust and Python under the leak check (README, "Called from Rust and Python")',
+           'sandbox': 'build', 'script': '.portkit/exports.sh'}
+EXPORTS_FILES = {'.portkit/exports.sh': KIT / 'portkit' / 'steps' / 'exports.sh'}
 
 
 def _litter(rel):
@@ -63,6 +69,8 @@ class Port:
         self.steps = self.doc['steps']
         if 'proofs' in self.doc and 'prove' not in self.steps:
             self.steps = {**self.steps, 'prove': PROVE}
+        if 'exports' in self.doc and 'exports' not in self.steps:
+            self.steps = {**self.steps, 'exports': EXPORTS}
         self.results = self.doc.get('results', RESULTS)
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
@@ -86,6 +94,12 @@ class Port:
                 out.append(f"benches[{name!r}] must hold 'subject' (a line) and 'cases' (a line per case name)")
         if 'proofs' in d:
             out += proofs.faults(d['proofs'], strictjson.load(PROOF_SETS))
+        if 'exports' in d:
+            e = d['exports']
+            if not isinstance(e, dict) or set(e) != {'module', 'cases'} or not all(isinstance(v, str) for v in e.values()):
+                out.append("exports must hold 'module' (the exports module, a .cinch file) and 'cases' (its route cases' directory)")
+            elif not str(e['module']).endswith('.cinch'):
+                out.append('exports: module must be a .cinch file')
         steps = d.get('steps')
         if not isinstance(steps, dict) or not steps:
             return [*out, 'steps must be an object of one or more steps']
@@ -152,6 +166,11 @@ class Port:
             for key, path in PROVE_FILES.items():
                 if PurePosixPath(key) in tree:
                     sys.exit(f'{key} is the kit\'s, for the prove step: a port does not ship it')
+                tree[PurePosixPath(key)] = path
+        if 'exports' in self.doc and self.steps['exports'] is EXPORTS:
+            for key, path in EXPORTS_FILES.items():
+                if PurePosixPath(key) in tree:
+                    sys.exit(f'{key} is the kit\'s, for the exports step: a port does not ship it')
                 tree[PurePosixPath(key)] = path
         return tree
 
