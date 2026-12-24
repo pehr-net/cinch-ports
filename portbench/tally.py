@@ -94,8 +94,12 @@ def find_record(entry):
     repo, ref = entry.repo, entry.ref
     names = [n for n in git(repo, "ls-tree", "--name-only", ref, "bench/results/").split() if n.endswith(".json")]
     best = None
+    try:
+        doc = json.loads(git(repo, "show", f"{ref}:port.json"))
+    except subprocess.CalledProcessError:
+        doc = None
     for name in names:
-        s = an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}"))
+        s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
             continue
         cases = [c for c in s.cases if mine(entry.port, c.name)]

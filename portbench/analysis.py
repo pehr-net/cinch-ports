@@ -188,6 +188,17 @@ class Summary:
         return next((n for n, i in self.implementations.items() if i["role"] == role and "variant" not in i), None)
 
 
+def words(summary, port_doc):
+    """Give a summary the port's words for its bench where its record has none: port.json's
+    `benches[BENCH]`, its `subject` and its `cases`. The record's own words win, case by case."""
+    given = ((port_doc or {}).get("benches") or {}).get(summary.bench) or {}
+    ctx = summary.context
+    if not ctx.get("subject") and given.get("subject"):
+        ctx["subject"] = given["subject"]
+    ctx["cases"] = {**(given.get("cases") or {}), **(ctx.get("cases") or {})}
+    return summary
+
+
 def summarise(record):
     cases = {}
     for b in record["benchmarks"]:

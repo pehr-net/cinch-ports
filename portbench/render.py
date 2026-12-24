@@ -31,6 +31,7 @@ renderer as portbench and nothing else: no repository, no path.
 """
 
 import argparse
+import json
 import re
 import subprocess
 import sys
@@ -445,9 +446,11 @@ def check_copy(port_dir):
 
 
 def records(port_dir):
+    pj = port_dir / "port.json"
+    doc = json.loads(pj.read_text()) if pj.is_file() else None
     out = []
     for path in sorted((port_dir / "bench" / "results").glob("*.json")):
-        out.append((path.name, an.summarise(an.load(path.read_text(), str(path)))))
+        out.append((path.name, an.words(an.summarise(an.load(path.read_text(), str(path))), doc)))
     out.sort(key=lambda r: r[1].context["date"], reverse=True)
     return out
 

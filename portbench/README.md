@@ -100,8 +100,8 @@ Ours:
 | `warmup_rounds` | rounds run and dropped before the measured ones |
 | `clock` | what was timed, and with which clock |
 | `notes` | the cases' workload, in a sentence or two |
-| `subject` | what the bench measures, in words a reader without the port's README follows ("read and sum an Arrow IPC file's int64 column"); the report's chart and section titles are made from it. A record without one is titled "(no description)", so the gap shows |
-| `cases` | per case name, one line saying what it times ("sum of 1 M int64 values"), shown beside the name in every chart row and table; a case without one shows "(no description)" |
+| `subject` | optional: what the bench measures, its key operation and input, where this run's words differ from port.json's `benches` |
+| `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's |
 
 **`benchmarks`**, Google Benchmark's keys: `name` and `run_name` (`CASE/IMPLEMENTATION`),
 `run_type` (always `iteration`), `repetitions`, `repetition_index` (the round, from 0, counted
@@ -183,8 +183,10 @@ reads nothing else. So those carry the chart alone, and everything else goes bel
   load, the compiler and its patches, the method, the tables. Every column header there names
   its unit, and every ratio column its direction.
 
-A port supplies the words, `subject` and `cases`, through `record.context`; render.py and
-tally.py hold no port's text. A record without them shows "(no description)" where they go,
+A port supplies the words, `subject` and `cases`, in its port.json's `benches`, keyed by bench
+(the kit's README, "port.json"); they describe the bench rather than one run, so every record
+of it, old ones included, is shown with them. A record may also carry its own through
+`record.context`, which win case by case. render.py and tally.py hold no port's text. A record without them shows "(no description)" where they go,
 so the gap is seen in the port's own report. The tally follows the same rules: its title is the
 finding over the ports (the geometric means against the Rust crates and the Python packages),
 its subtitle what a row is, its reference `ports/tally/DATE` and Preliminary where any run is.

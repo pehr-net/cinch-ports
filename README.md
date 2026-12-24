@@ -270,9 +270,9 @@ Done: `compare` runs every case on all three, and the answers agree.
 ### m7. Benchmarks: the record, and the Preliminary label
 
 A chart is read by its title and one subtitle line, so a record says in words what its bench
-measures (`subject`: the key operation and its input) and what each case times (`cases`);
-render.py makes the title the finding, with its unit and direction (portbench/README.md,
-"Reading a chart without its paragraph"). Give them from the first record.
+measures (`subject`: the key operation and its input) and what each case times (`cases`),
+in port.json's `benches`; render.py makes the title the finding, with its unit and direction
+(portbench/README.md, "Reading a chart without its paragraph"). Give them with the first record.
 
 A comparison writes one **record**: Google Benchmark's JSON, a `context` describing the run
 and one `benchmarks` entry per measured round per implementation, so every summary is computed
@@ -523,6 +523,7 @@ One object, strictly parsed (no duplicate keys):
 | `ship` | the port's paths that go to the runner's machine, directories whole; build output, caches, `.git`, `scratch/` and editor litter never ship |
 | `sources` | optional: other repositories laid over the tree's root, each `{"ship": [paths]}` or `{"ship_file": "ship.json"}` (that repository's own list); found beside the port, or where `--source NAME=PATH` says. A path two repositories ship is refused. Each source's commit reaches the step as `$PORT_SOURCES` |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
+| `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
 
 ## upstream.json

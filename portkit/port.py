@@ -15,7 +15,7 @@ from portkit import strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -62,6 +62,10 @@ class Port:
         for name, src in (d.get('sources') or {}).items():
             if not isinstance(src, dict) or len(set(src) & SOURCE) != 1 or set(src) - SOURCE:
                 out.append(f"sources[{name!r}] must hold exactly one of 'ship' (a list) or 'ship_file' (its list's file)")
+        for name, b in (d.get('benches') or {}).items():
+            if (not isinstance(b, dict) or set(b) - {'subject', 'cases'} or not isinstance(b.get('subject', ''), str)
+                    or not all(isinstance(v, str) for v in (b.get('cases') or {}).values())):
+                out.append(f"benches[{name!r}] must hold 'subject' (a line) and 'cases' (a line per case name)")
         steps = d.get('steps')
         if not isinstance(steps, dict) or not steps:
             return [*out, 'steps must be an object of one or more steps']
