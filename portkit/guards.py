@@ -245,9 +245,10 @@ def proofs_module():
     return module
 
 
-def ask(entry, out, limit):
+def ask(entry, out, limit, seed_too=True):
     """Both compilers on `entry` in the current directory: {seed: (answer, first line), stage3: ...}.
-    A build stopped by `limit` seconds is no proof refusal."""
+    A build stopped by `limit` seconds is no proof refusal. Without `seed_too` the seed is not
+    run: it does not build the unedited program, so its answer to an edit says nothing."""
     proofs = proofs_module()
 
     def said(name, argv, env, read):
@@ -260,12 +261,14 @@ def ask(entry, out, limit):
         hit = next((x for x in lines if read(1, x) == 'refused'), lines[-1] if lines else '')
         return {'compiler': name, 'answer': read(code, text), 'exit': code, 'said': '' if code == 0 else hit[:300]}
     # The seed looks for a module beside its entry, Stage 3 under --root: the seed gets a copy at the root.
-    beside = Path(f'guards-{Path(entry).name}')
-    beside.write_bytes(Path(entry).read_bytes())
-    try:
-        seed = said('seed', [os.environ['CINCH'], 'check', beside.name], dict(os.environ), seed_answer)
-    finally:
-        beside.unlink()
+    seed = {'compiler': 'seed', 'answer': 'not asked', 'exit': None, 'said': ''}
+    if seed_too:
+        beside = Path(f'guards-{Path(entry).name}')
+        beside.write_bytes(Path(entry).read_bytes())
+        try:
+            seed = said('seed', [os.environ['CINCH'], 'check', beside.name], dict(os.environ), seed_answer)
+        finally:
+            beside.unlink()
     return {'seed': seed,
             'stage3': said('stage3', [os.environ['CINCH_PROJECT'], '--stage', os.environ['CINCH_STAGE3'], '--root', '.',
                                       '--out', str(out), '--opt', '0', entry],
@@ -290,7 +293,7 @@ def run(name, limit, wait):
         row |= {'seed': answers['seed'], 'stage3': answers['stage3'],
                 'verdict': verdict(row.pop('seed_builds'), answers['seed']['answer'], answers['stage3']['answer'])}
         result['programs'].append(row)
-        print(f"{row['verdict']:16} {row['file']}:{row.get('line', '')} {row.get('kind', 'false program')} {row.get('guard', '')}", flush=True)
+        print(f"{row['verdict']:16} stage3 {row['stage3']['answer']:8} {row['file']}:{row.get('line', '')} {row.get('kind', 'false program')} {row.get('guard', '')}", flush=True)
 
     for f in sorted(p.relative_to(root).as_posix() for p in (root / claim['false']).glob('*.cinch')):
         # A hand-written false program has no unedited twin, so the seed's refusal stands by itself.
@@ -306,7 +309,7 @@ def run(name, limit, wait):
         try:
             for e in found[:left]:
                 file.write_text(edited(text, e))
-                note({'file': path, **e, 'seed_builds': seed_builds}, ask(claim['check'], out, wait))
+                note({'file': path, **e, 'seed_builds': seed_builds}, ask(claim['check'], out, wait, seed_too=seed_builds))
         finally:
             file.write_bytes(data)
         if left is not None:
@@ -317,8 +320,12 @@ def run(name, limit, wait):
     for row in result['programs']:
         counts[row['verdict']] = counts.get(row['verdict'], 0) + 1
     result['counts'] = counts
+    alone = [row['stage3']['answer'] for row in result['programs'] if row['verdict'] == 'seed-cannot-say']
+    result['stage3_alone'] = {a: alone.count(a) for a in sorted(set(alone))}
     (Path(os.environ['PORT_OUT']) / 'guards-result.json').write_text(json.dumps(result, indent=1) + '\n')
     print(', '.join(f'{v} {k}' for k, v in sorted(counts.items())) + f"; {len(result['unseen'])} conditions not seen")
+    if alone:
+        print('of the programs the seed cannot judge, Stage 3 alone:', ', '.join(f'{v} {k}' for k, v in result['stage3_alone'].items()))
 
 
 def main():
