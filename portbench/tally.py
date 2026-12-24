@@ -453,7 +453,7 @@ def proofs_section(entries, reference_name):
 
 def environment_section(entries):
     """The Environment section: for each entry that states one, its trusted base and its isolation,
-    each with its own figures, and whether both are complete (README, "Environment")."""
+    each with its own figures, and whether they are answered and closed (README, "Environment")."""
     seen = [e for e in entries if e.environment is not None]
     if not seen:
         return ""
@@ -462,13 +462,13 @@ def environment_section(entries):
         t, i = (e.environment.get(w) for w in environment.SETS)
         cells = [t[k] if t else NONE for k in ("stated", "tested", "nothing")] + [
             i[k] if i else NONE for k in ("excluded", "used", "open")]
-        return f"| {e.name} | " + " | ".join(map(str, cells)) + f" | {'yes' if e.environment['covered'] else 'no'} |"
+        return f"| {e.name} | " + " | ".join(map(str, cells)) + f" | {'yes' if e.environment['answered'] else 'no'} | {'yes' if e.environment['closed'] else 'no'} |"
     return ("## Environment\n\n**What each entry's proofs rest on (Trusted base) and what its program can touch or be "
-            "touched by (Isolation).** The two are scored apart. An environment is covered when every row and every "
-            "route of both is answered; an answer may be that nothing tests a row, or that a route cannot be "
-            "excluded, and those are counted.\n\n"
+            "touched by (Isolation).** The two are scored apart. An environment is answered when every row and every "
+            "route of both has an answer; an answer may be that nothing tests a row, or that a route is open. It is "
+            "closed when, besides, something tests every row a claim relies on and no route is open.\n\n"
             "| entry | rows stated | rows tested | rows nothing tests | routes excluded by a check | routes used | "
-            "routes that cannot be excluded | environment covered |\n|---|---|---|---|---|---|---|---|\n"
+            "routes that cannot be excluded | answered | closed |\n|---|---|---|---|---|---|---|---|---|\n"
             + "\n".join(row(e) for e in seen) + "\n\n"
             + "\n".join(f"- {line}" for e in seen for line in environment.sentences(e.name, e.environment)) + "\n\n")
 

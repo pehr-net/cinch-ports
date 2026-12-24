@@ -102,7 +102,16 @@ def template_faults(shared, routes, sets):
             out.append(f'{where}: a route is {{way: outward or inward, line, excluded_by}} under a lower-case name')
         else:
             out += [f'{where}: {k} is not a key of proof-sets.json' for k in r['excluded_by'] if k not in known]
+    out += [f'isolation.json: beneath: {k} is a line under a key of proof-sets.json'
+            for k, line in routes.get('beneath', {}).items() if k not in known or not _line(line)]
     return out
+
+
+def _beneath(row, routes):
+    """Whether what a route's answer does not show is said for all such routes at once: every key
+    that excludes it has a line in isolation.json's `beneath`."""
+    by = row.get('excluded_by')
+    return bool(isinstance(by, list) and by and all(k in routes.get('beneath', {}) for k in by))
 
 
 def _claims(proofs, part):
@@ -154,7 +163,8 @@ def _isolation_faults(where, rows, claims, routes):
         if not answers or len(answers) != 1 or set(row) - answers - {'not_shown'}:
             out.append(f'{at}: a route is answered by one of excluded_by, used or open, with not_shown')
             continue
-        if not _line(row.get('not_shown')) or _says_nothing(row['not_shown']):
+        if not ('not_shown' not in row and _beneath(row, routes)) and (
+                not _line(row.get('not_shown')) or _says_nothing(row['not_shown'])):
             out.append(f'{at}: not_shown says what the answer does not show, or exactly "nothing"')
         for k in ('used', 'open'):
             if k in row and not _line(row[k]):
@@ -230,7 +240,9 @@ def lemma_faults(env, proofs, text_at):
 def standing(env, proofs, part, states, recorded, shared, routes, text_at):
     """The part's two sets as the tally shows them, or None where it states neither. `states` is
     each claim's state now ({key: state}), `recorded` whether the prove result lists what each
-    claim's build assumed. {set: {stated, missing, problems, complete, ...its figures}, covered}."""
+    claim's build assumed. {set: {stated, missing, problems, complete, ...its figures}, answered,
+    closed}: answered when both sets are complete, closed when besides that something tests every
+    row a claim relies on and no route is open."""
     prefix = f'{part}:' if part else ''
     have = {w: (env or {}).get(prefix + w) for w in SETS}
     if have['trusted-base'] is None and have['isolation'] is None:
@@ -260,7 +272,9 @@ def standing(env, proofs, part, states, recorded, shared, routes, text_at):
             'used': sum('used' in r for r in rows.values()), 'open': sum('open' in r for r in rows.values()),
             'open_routes': [n for n, r in rows.items() if 'open' in r],
             'missing': missing, 'problems': problems, 'complete': not missing and not problems}
-    return {**out, 'covered': all(out.get(w, {}).get('complete') for w in SETS)}
+    answered = all(out.get(w, {}).get('complete') for w in SETS)
+    return {**out, 'answered': answered,
+            'closed': answered and not out['trusted-base']['nothing'] and not out['isolation']['open']}
 
 
 def _n(count, one, many):
@@ -268,7 +282,7 @@ def _n(count, one, many):
 
 
 def sentences(name, s):
-    """An entry's lines in the tally: one per set, then whether the environment is covered."""
+    """An entry's lines in the tally: one per set, then whether the environment is answered and whether it is closed."""
     def ends(x):
         return ''.join([f"; not answered: {', '.join(x['missing'])}" if x['missing'] else '',
                         *(f'; {p}' for p in x['problems'])])
@@ -283,11 +297,12 @@ def sentences(name, s):
         out.append(f"{name}, Isolation: {_n(i['excluded'], 'route', 'routes')} excluded by a check, {i['used']} used, {i['open']} that "
                    f"cannot be excluded today{routes}{ends(i)}")
     lacking = [TITLES[w] for w in SETS if not s.get(w, {}).get('complete')]
-    if s['covered']:
-        out.append(f"{name}, environment covered: yes, with {_n(t['nothing'], 'row', 'rows')} nothing tests "
-                   f"and {_n(i['open'], 'open route', 'open routes')}")
+    if not s['answered']:
+        out.append(f"{name}, environment: not answered ({' and '.join(lacking)} not complete), so not closed")
     else:
-        out.append(f"{name}, environment covered: no ({' and '.join(lacking)} not complete)")
+        figures = (f"{t['tested']} of {t['stated']} rows tested, {i['excluded']} of {i['stated']} routes excluded"
+                   + (f", {i['used']} used" if i['used'] else ''))
+        out.append(f"{name}, environment: answered, {'and closed' if s['closed'] else 'not closed'}: {figures}")
     return out
 
 
@@ -295,9 +310,9 @@ def page(env, shared, routes):
     """The stated environment as Markdown, a table per set, each answer beside what it does not show."""
     out = []
 
-    def table(title, head, rows):
+    def table(title, head, rows, above=''):
         cells = [[str(c).replace('|', '\\|') for c in r] for r in (head, ['---'] * len(head), *rows)]
-        out.append(f'## {title}\n\n' + '\n'.join('| ' + ' | '.join(r) + ' |' for r in cells) + '\n')
+        out.append(f'## {title}\n\n{above}' + '\n'.join('| ' + ' | '.join(r) + ' |' for r in cells) + '\n')
     for name, rows in env.items():
         part, which = split(name)
         title = f'{part}: {TITLES[which]}' if part else TITLES[which]
@@ -310,11 +325,13 @@ def page(env, shared, routes):
                  r['tested'] + (f": {r['note']}" if r.get('note') else '')] for n, r in full])
             left = [n for n in shared['rows'] if n not in rows]
         else:
+            keys = dict.fromkeys(k for r in rows.values() if _beneath(r, routes) for k in r['excluded_by'])
+            above = ''.join(f"Not shown by {k}, for any route it excludes: {routes['beneath'][k]}.\n\n" for k in keys)
             table(title, ['Route', 'Way', 'Answer', 'What the answer does not show'], [
                 [routes['routes'][n]['line'], routes['routes'][n]['way'],
                  f"excluded by {', '.join(r['excluded_by'])}" if 'excluded_by' in r else
                  f"used: {r['used']}" if 'used' in r else f"cannot be excluded today: {r['open']}",
-                 r['not_shown']] for n, r in rows.items()])
+                 r.get('not_shown', 'as said above')] for n, r in rows.items()], above)
             left = [n for n in routes['routes'] if n not in rows]
         if left:
             out.append(f"Not answered: {', '.join(left)}.\n")

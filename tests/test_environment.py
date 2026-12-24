@@ -18,7 +18,7 @@ SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
 SHARED = {'read_at': 'a' * 40, 'rows': {
     'checker': {'assumed': 'the checker accepts only true proofs', 'relied_on_when': 'every claim', 'tested': 'forged proofs are refused'},
     'foreign-code': {'assumed': 'foreign code keeps its contract', 'relied_on_when': 'claims that call it', 'tested': 'nothing', 'note': 'nobody checks it'}}}
-ROUTES = {'routes': {
+ROUTES = {'beneath': {'effects/pure-core': "what the library's own bodies do"}, 'routes': {
     'clock': {'way': 'outward', 'line': 'Clock: reads the time', 'excluded_by': ['effects/pure-core']},
     'files': {'way': 'outward', 'line': 'Files: reads or writes one', 'excluded_by': ['effects/pure-core']},
     'raw-memory': {'way': 'outward', 'line': 'Raw memory', 'excluded_by': ['effects/pure-core']},
@@ -66,37 +66,46 @@ def standing(env, states=STATES, recorded=True, files=FILES):
 
 
 class FourPorts(unittest.TestCase):
-    def test_a_complete_port_is_covered_and_each_set_has_its_own_figures(self):
+    def test_a_complete_port_is_answered_and_each_set_has_its_own_figures(self):
         self.assertEqual(faults(COMPLETE), [])
         s = standing(COMPLETE)
         t, i = s['trusted-base'], s['isolation']
         self.assertEqual((t['stated'], t['tested'], t['nothing'], t['not_relied_on']), (2, 2, 0, 1))
         self.assertEqual((i['excluded'], i['used'], i['open']), (2, 1, 1))
-        self.assertTrue(s['covered'])
+        self.assertEqual((s['answered'], s['closed']), (True, False))
         self.assertEqual(environment.sentences('p', s)[-1],
-                         'p, environment covered: yes, with 0 rows nothing tests and 1 open route')
+                         'p, environment: answered, not closed: 2 of 2 rows tested, 2 of 4 routes excluded, 1 used')
+
+    def test_closed_needs_every_relied_row_tested_and_no_open_route(self):
+        def shut(e):
+            e['isolation']['memory-exhaustion'] = {'used': 'x', 'not_shown': 'nothing'}
+        s = standing(but(shut))
+        self.assertTrue(s['closed'])
+        self.assertIn('answered, and closed: 2 of 2 rows tested, 2 of 4 routes excluded, 2 used', environment.sentences('p', s)[-1])
+        self.assertFalse(standing(but(shut, NOTHING_ROW))['closed'])
+        self.assertFalse(standing(but(shut), {**STATES, PURE: 'stale'})['closed'])
 
     def test_a_row_nothing_tests_is_answered_and_counted(self):
         self.assertEqual(faults(NOTHING_ROW), [])
         s = standing(NOTHING_ROW)
-        self.assertEqual((s['covered'], s['trusted-base']['nothing']), (True, 1))
+        self.assertEqual((s['answered'], s['closed'], s['trusted-base']['nothing']), (True, False, 1))
         lines = environment.sentences('p', s)
         self.assertIn('1 with nothing testing them (memory)', lines[0])
-        self.assertIn('yes, with 1 row nothing tests', lines[-1])
+        self.assertIn('answered, not closed: 2 of 3 rows tested', lines[-1])
 
     def test_an_undeclared_lemma_is_refused_and_leaves_the_trusted_base_incomplete(self):
         got = environment.lemma_faults(UNDECLARED, PROOFS, FILES.get)
         self.assertEqual(got, [f"environment['trusted-base']: {LEMMA} is stated without proof, and no row names it"])
         s = standing(UNDECLARED)
-        self.assertEqual((s['covered'], s['trusted-base']['complete'], s['isolation']['complete']), (False, False, True))
+        self.assertEqual((s['answered'], s['trusted-base']['complete'], s['isolation']['complete']), (False, False, True))
 
-    def test_one_set_alone_is_scored_and_does_not_cover(self):
+    def test_one_set_alone_is_scored_and_is_no_answer(self):
         s = standing(HALF)
         self.assertTrue(s['trusted-base']['complete'])
-        self.assertFalse(s['covered'])
-        self.assertEqual(environment.sentences('p', s)[-1], 'p, environment covered: no (Isolation not complete)')
+        self.assertFalse(s['answered'])
+        self.assertEqual(environment.sentences('p', s)[-1], 'p, environment: not answered (Isolation not complete), so not closed')
         other = standing({'isolation': COMPLETE['isolation']})
-        self.assertEqual(environment.sentences('p', other)[-1], 'p, environment covered: no (Trusted base not complete)')
+        self.assertEqual(environment.sentences('p', other)[-1], 'p, environment: not answered (Trusted base not complete), so not closed')
 
     def test_a_port_that_states_none_has_no_line(self):
         self.assertIsNone(standing(None))
@@ -111,22 +120,32 @@ class Page(unittest.TestCase):
         self.assertIn('| foreign-code | foreign code keeps its contract | none: it calls none | nothing: nobody checks it |', text)
         self.assertIn("| Clock: reads the time | outward | excluded by effects/pure-core | what the library's own bodies do |", text)
         self.assertNotIn('Not answered', text)
+        self.assertEqual(text.count("Not shown by effects/pure-core, for any route it excludes: what the library's own bodies do."), 1)
         self.assertIn('Not answered: files.', environment.page(
             but(lambda e: e['isolation'].pop('files')), SHARED, ROUTES))
+
+
+class Beneath(unittest.TestCase):
+    def test_what_a_key_never_looks_at_is_said_once_and_not_by_the_port(self):
+        short = but(lambda e: e['isolation']['clock'].pop('not_shown'))
+        self.assertEqual(faults(short), [])
+        self.assertIn('| excluded by effects/pure-core | as said above |', environment.page(short, SHARED, ROUTES))
+        self.assertTrue(faults(but(lambda e: e['isolation']['files'].pop('not_shown'))))
+        self.assertTrue(faults(but(lambda e: e['isolation']['clock'].__setitem__('not_shown', ''))))
 
 
 class Complete(unittest.TestCase):
     def test_a_shared_row_or_a_route_left_out_is_named(self):
         s = standing(but(lambda e: (e['trusted-base'].pop('checker'), e['isolation'].pop('files'))))
-        self.assertEqual((s['trusted-base']['missing'], s['isolation']['missing'], s['covered']), (['checker'], ['files'], False))
+        self.assertEqual((s['trusted-base']['missing'], s['isolation']['missing'], s['answered']), (['checker'], ['files'], False))
 
     def test_a_route_counts_as_excluded_only_while_its_claim_is_proved(self):
         s = standing(COMPLETE, {**STATES, PURE: 'stale'})
-        self.assertEqual((s['isolation']['excluded'], s['covered']), (0, False))
+        self.assertEqual((s['isolation']['excluded'], s['answered']), (0, False))
         self.assertIn('clock: rests on effects/pure-core, which is stale', s['isolation']['problems'])
 
-    def test_a_result_that_does_not_record_what_was_assumed_covers_nothing(self):
-        self.assertFalse(standing(COMPLETE, recorded=False)['covered'])
+    def test_a_result_that_does_not_record_what_was_assumed_is_no_answer(self):
+        self.assertFalse(standing(COMPLETE, recorded=False)['answered'])
 
 
 class Form(unittest.TestCase):
@@ -144,7 +163,7 @@ class Form(unittest.TestCase):
         self.refused(lambda e: e['trusted-base']['checker'].__setitem__('relied_on_by', ['parser/round-trip']), 'no claim of this port')
         self.refused(lambda e: e['trusted-base'].__setitem__('checker', {'not_relied_on': 'x'}), 'cannot leave it out')
         self.refused(lambda e: e['isolation'].__setitem__('radio', {'used': 'x', 'not_shown': 'y'}), 'not a route')
-        self.refused(lambda e: e['isolation']['clock'].pop('not_shown'), 'not_shown says')
+        self.refused(lambda e: e['isolation']['memory-exhaustion'].pop('not_shown'), 'not_shown says')
         self.refused(lambda e: e['isolation']['clock'].__setitem__('used', 'x'), 'one of excluded_by, used or open')
         self.refused(lambda e: e['isolation']['files'].update(not_shown='nothing much'), 'exactly "nothing"')
         self.refused(lambda e: e['isolation'].__setitem__('clock', {'excluded_by': [BOUNDS], 'not_shown': 'x'}), 'cannot exclude')

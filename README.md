@@ -777,8 +777,8 @@ clock, or touch nothing and rest on a lemma nobody proved.
 
 - **Trusted base** (`trusted-base`): what the proofs rest on. The checker, the compilers and the
   runtime are the same for every port, so their rows are written once, in
-  `portbench/trusted-base.json`, with which claims rely on each (`relied_on_when`) and what tests it today; `read_at` is the upstream commit they
-  were read at.
+  `portbench/trusted-base.json`, with which claims rely on each (`relied_on_when`) and what
+  tests it today; `read_at` is the upstream commit they were read at.
 - **Isolation** (`isolation`): what the program can touch, and what can touch its input. The
   routes are in `portbench/isolation.json`, each outward or inward, with the keys whose claim can
   exclude it.
@@ -804,7 +804,7 @@ A part's sets are named for it, as its claims are. From DEFLATE's, in cinch-comp
   }
  },
  "deflate:isolation": {
-  "clock": {"excluded_by": ["effects/pure-core"], "not_shown": "what the standard library's own bodies do"},
+  "clock": {"excluded_by": ["effects/pure-core"]},
   "memory-exhaustion": {"open": "the runtime stops the program with exit code 73", "not_shown": "how much memory a call needs"}
  }
 }
@@ -813,14 +813,16 @@ A part's sets are named for it, as its claims are. From DEFLATE's, in cinch-comp
 To fill it in:
 
 - a. Answer every shared row by its name: `relied_on_by`, the claims that rest on it or
-  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a row every claim relies on cannot be
-  left out.
+  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a
+  row every claim relies on cannot be left out.
 - b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
   each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
 - c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
   reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
   Each says in `not_shown` what the answer does not show, since a row without it reads as a
-  guarantee. `raw-memory` is excluded only while the claim's `trusts` is empty.
+  guarantee. What a key's check never looks at is written once, under `beneath` in
+  `portbench/isolation.json`, and printed above the table: a route those keys exclude needs no
+  `not_shown`, unless there is more to say. `raw-memory` is excluded only while the claim's `trusts` is empty.
 - d. Where the answer is that nothing tests a row, write `"tested": "nothing"` and the reason in
   `note`. That is an answer, and it is counted.
 
@@ -833,9 +835,11 @@ that is no longer there is refused too.
 
 The tally scores the two sets apart: rows stated, tested, and with nothing testing them; routes
 excluded, used, and open. A route counts as excluded only while each claim it names is proved.
-**Environment covered** is yes when both sets are complete, every shared row and every route
-answered, and it always shows how many rows nothing tests and how many routes are open. A port
-that states neither set has no line there.
+Two results follow, never one yes. **Answered**: every shared row and every route of both sets has
+an answer, which is what the check enforces. **Closed**: besides, something tests every row a claim
+relies on, and no route is open. An environment can be answered and far from closed, and the line
+gives both sets' figures. A route the program uses does not keep it from being closed, and is
+counted. A port that states neither set has no line there.
 
 ```bash
 python3 -m portkit.environment ../cinch-compression   # its sets as tables, each answer beside what it does not show

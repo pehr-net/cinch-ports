@@ -1,5 +1,8 @@
 {
- "about": "Every route by which a port's program can touch the world, or the world its input: each port answers each route in its port.json (README, \"Environment\"). `excluded_by` lists the proof-set keys whose claim can put the route out of reach. A name never changes meaning.",
+ "about": "Every route by which a port's program can touch the world, or the world its input: each port answers each route in its port.json (README, \"Environment\"). `excluded_by` lists the proof-set keys whose claim can put the route out of reach. `beneath` gives, for a key, what its check never looks at: it holds for every route that key excludes, so a port does not repeat it. A name never changes meaning.",
+ "beneath": {
+  "effects/pure-core": "what the standard library's own bodies do. The check trusts them; `python3 -m portkit.library` (portkit/library.py) lists the primitives a port's modules reach there"
+ },
  "routes": {
   "files": {
    "way": "outward",
