@@ -79,6 +79,19 @@ class Tree(unittest.TestCase):
         self.commit('First fix')
         self.assertIsNone(record.compiler(self.tree, self.patches)['upstream_rev'])
 
+    def test_a_patch_commit_is_never_named_upstream_when_only_some_titles_match(self):
+        self.commit('First fix')
+        self.commit('Second fix, retitled')
+        (self.tree / 'a').write_text('and an uncommitted change')
+        self.assertIsNone(record.compiler(self.tree, self.patches)['upstream_rev'])
+
+    def test_the_drivers_source_key_is_read_from_its_path(self):
+        driver = self.d / 'base.driver' / 'abc123' / 'release' / 'cinch-project'
+        driver.parent.mkdir(parents=True)
+        driver.write_text('driver')
+        self.assertEqual(self.facts(CINCH_PROJECT=str(driver))['driver_key'], 'abc123')
+        self.assertIsNone(self.facts()['driver_key'])
+
     def test_a_plain_compiler_is_recorded_as_one(self):
         c = self.facts(CINCH_BASE=self.base, CINCH_PATCHES=str(self.d / 'none'))
         self.assertEqual((c['upstream_rev'], c['patches'], c['tree_diff_sha256']), (self.base, [], None))

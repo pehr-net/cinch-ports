@@ -86,10 +86,14 @@ def upstream_base(tree, patches):
     commits = [line.partition("\t")[::2] for line in log]
     if not commits:
         return None
+    def carries(subject, p):
+        return bool(p.get("subject")) and subject.startswith(p["subject"])
+
     top = commits[:len(patches)][::-1]
-    if len(commits) == len(patches) + 1 and all(
-            p.get("subject") and subject.startswith(p["subject"]) for p, (_, subject) in zip(patches, top)):
+    if len(commits) == len(patches) + 1 and all(carries(s, p) for p, (_, s) in zip(patches, top)):
         return commits[-1][0]
+    if any(carries(s, p) for p in patches for _, s in commits):
+        return None  # some patches are commits here and some are not
     return commits[0][0] if git(tree, "diff", "HEAD", "--name-only") else None
 
 

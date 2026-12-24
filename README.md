@@ -671,7 +671,7 @@ under `.portkit/` in the tree): it builds each check and each false program with
 Stage 3 (`--opt N`, 2 by default), records a git blob hash of every file it read, and brings
 back `proofs/result.json`. The result also says what checked the claims, under `compiler`: the
 upstream commit, each patch with its SHA-256 (none for plain upstream), the hashes of Stage 3 and
-of the driver, and the target, LLVM and system. A compiler whose tree does not bear out its
+of the driver, the key of the driver's sources where the runner names it, and the target, LLVM and system. A compiler whose tree does not bear out its
 patches is recorded as not identified, and one that stands on another commit than the runner's
 `CINCH_BASE` is refused. It exits 0 whenever it wrote a result, a failing claim included:
 that is a fact the result records. Commit the result as conformance's is committed.

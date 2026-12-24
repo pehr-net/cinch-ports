@@ -345,7 +345,8 @@ def said(*argv):
 def compiler_facts(env=os.environ):
     """What checked the claims, for the result: record.compiler's account of the lane's compiler tree
     (its upstream commit, each patch with its hash, the hash of its whole diff), the hashes of Stage 3
-    and of the driver, and the target, LLVM and system it built for. `patches` is None where nothing
+    and of the driver, the key of the driver's sources where its path holds one (`X.driver/KEY/`; two
+    builds of one source may differ in their bytes), and the target, LLVM and system it built for. `patches` is None where nothing
     says whether there were any: the runner names a directory that is not there, and no CINCH_BASE,
     the upstream commit the runner made the tree from. A tree on another commit than that is refused."""
     patches = env.get('CINCH_PATCHES')
@@ -357,12 +358,14 @@ def compiler_facts(env=os.environ):
     if not base and not (patches and Path(patches).is_dir()):
         c['patches'] = None
     clang = env.get('CINCH_CLANG') or 'clang'
+    driver = re.search(r'\.driver/([^/]+)/', env['CINCH_PROJECT'])
     try:
         system = platform.freedesktop_os_release().get('PRETTY_NAME')
     except OSError:
         system = platform.system()
     return {**c, 'stage3_sha256': hashlib.sha256((Path(env['CINCH_STAGE3']) / 'cinch').read_bytes()).hexdigest(),
             'driver_sha256': hashlib.sha256(Path(env['CINCH_PROJECT']).read_bytes()).hexdigest(),
+            'driver_key': driver and driver[1],
             'target': said(clang, '-dumpmachine'), 'llvm': said(clang, '--version'), 'os': system}
 
 
@@ -526,7 +529,7 @@ def run(argv):
     claims = prove(doc, root, Path(os.environ['PORT_CACHE']) / 'prove', opt, lock=lock, sources=sources,
                    fixed=intrinsics_fixed())
     result = {'date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'port_commit': os.environ.get('PORT_COMMIT'),
-              'machine': os.environ.get('PORT_MACHINE'), 'stage3': os.environ.get('CINCH_STAGE3'),
+              'machine': os.environ.get('PORT_MACHINE'),
               'opt': int(opt), 'compiler': compiler, 'claims': claims}
     out = Path(os.environ['PORT_OUT']) / RESULT_NAME
     out.write_text(json.dumps(result, indent=1) + '\n')
