@@ -53,7 +53,7 @@
    "assumed": "Foreign functions and unverified prim bodies do what their declarations say",
    "relied_on_when": "claims whose program calls one; its manifest lists them",
    "tested": "nothing",
-   "note": "They are declared, not proved. A port that calls one says in its own row what tests it"
+   "note": "They are declared, not proved. A port that calls one says in its own row what tests it. The manifest does not list every such promise: a foreign import that promises a range for its result must carry #[trust-contract], which the manifest records, except where the symbol's name starts with cinch_. The exception is meant for the runtime's own functions, but it goes by the name alone, so any program can use it and nothing records that it did (compiler/cinch/foreign.cinch)"
   }
  }
 }
