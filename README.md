@@ -816,7 +816,8 @@ To fill it in:
   `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a
   row every claim relies on cannot be left out.
 - b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
-  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
+  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`. `prims` names in the
+  same way the prims whose bodies nothing proves, a dependency's included.
 - c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
   reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
   Each says in `not_shown` what the answer does not show, since a row without it reads as a
@@ -832,6 +833,13 @@ no step runs while one is unnamed. The prove step then records in `assumed` what
 build took without proof, dependencies included, from the modules' checked interfaces and the
 entry's source, and a claim that assumed a lemma no row names is failing. A row naming a lemma
 that is no longer there is refused too.
+
+A prim whose body nothing proves is an assumption too, and `assumed` lists it as `FILE.cinch:prim:NAME`.
+A port's own, and its dependencies', are named in a row's `prims`; one no row names fails the claim.
+The standard library's need no names: the shared row `foreign-code` answers for them, and a claim
+whose build took one fails while that row says `not_relied_on`. The record is not all of them. A
+library module the compiler has built beforehand leaves no interface in a port's build, so what it
+assumes is not listed.
 
 The tally scores the two sets apart: rows stated, tested, and with nothing testing them; routes
 excluded, used, and open. A route counts as excluded only while each claim it names is proved.
