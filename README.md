@@ -709,15 +709,22 @@ program built to produce the interfaces, the modules the key is about and, for
   (friction 83), so the kit cannot answer it; it is claimed the ordinary way, with a check
   program.
 
-The prove step builds the entry with `cinch-project --keep`, reads each module's interface
-with the runner's `CINCH_IFACE` command, and records each key as proved, failing (naming the
-export and its type, or the symbol) or *unanswered* (what the interface lacks, such as a
-dependency's interface or a type it does not describe). Nothing is guessed: a port never passes
-because the kit could not see. False programs work as for other claims: a copy of a surface
-module the check must fail (an export that gains `[IO]`, an unlisted foreign import), refused
-when the check fails it, and "not a proof refusal" when it does not build. The tally notes under
-each effects claim what it rests on, the soundness of Cinch's effect checker, from
-`rests_on` in proof-sets.json.
+The prove step builds the entry with `cinch-project`, which leaves each module's checked
+interface in its output, and reads those of the port's and its dependencies' modules with the
+command `CINCH_IFACE` names (by default the lane's `cinch-bootstrap inspect-package`; `FILE
+module NAME` is added). A standard-library module counts only for the types it marks
+`#[capability]`: its foreign symbols are the compiler's. A surface module must be one the
+entry imports, since the entry itself has no interface. The step records each key as proved,
+failing (naming the export and its type, or the symbol) or *unanswered* (what the interface
+lacks, such as a dependency's interface or a type it does not describe). Nothing is guessed: a
+port never passes because the kit could not see.
+
+A false program is an entry, `X.cinch` in the `false` directory, importing from the directory
+`X` beside it a version of a surface module that breaks the claim: an export that gains
+`[IO]`, or an unlisted foreign import. Those modules are its surface. It counts as refused
+when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
+answer for it. The tally notes under each effects claim what it rests on, the soundness of
+Cinch's effect checker, from `rests_on` in proof-sets.json.
 
 ## port.json
 
