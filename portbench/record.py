@@ -161,12 +161,15 @@ def place(host=None):
 
 
 def context(port, machine, executable, compiler_info, build, implementations, warmup_rounds, clock, notes="",
-            port_commit=None, sources=None, upstreams=None, host=None):
+            port_commit=None, sources=None, upstreams=None, host=None, subject=None, cases=None):
     """The record's `context`: Google Benchmark's keys first, then ours (portbench/README.md).
     `port_commit` is the port's commit as the workstation's infra script read it, `-dirty`
     appended when the shipped tree held uncommitted changes. `sources` maps each other
     repository the build read (the bindings, the patch series) to its commit, read the same way.
     `upstreams` is the port's pins, as `upstreams(path)` reads them from its upstream.json.
+    `subject` says what the bench measures, in words a reader without the port's README follows
+    ("verify and read an Arrow file footer"), and `cases` maps each case's name to a line saying
+    what it times ("sum of 1 M int64 values"); a report's titles and rows are made from them.
 
     `implementations` maps each implementation's name to {"role": cinch|rust|python, "package",
     "version", and optionally "variant" (a second way to the same library, left out of the
@@ -201,6 +204,8 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "warmup_rounds": warmup_rounds,
         "clock": clock,
         "notes": notes,
+        "subject": subject,
+        "cases": cases or {},
         "place": place(host if host is not None else os.environ.get("PORT_HOST")),
         "stat_start": stat(),
         "own_start": _own(),

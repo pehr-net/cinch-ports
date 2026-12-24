@@ -40,6 +40,7 @@ import argparse
 import json
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -215,28 +216,61 @@ def speed(entries):
                 notes.add(f"{case.name}: Cinch reads {case.inputs[s.cinch()]} input, "
                           f"{' and '.join(trusting)} {case.inputs[trusting[0]]}")
             out.case_rows.append(
-                f"| {e.name} | {case.name} | {ctx['machine']}, {ctx['num_cpus']} cores | {short_compiler(ctx, brief=True)} | "
+                f"| {e.name} | {render.case_label(s, case)} | {ctx['machine']}, {ctx['num_cpus']} cores | {short_compiler(ctx, brief=True)} | "
                 f"{an.fmt(case.times[s.cinch()].median)} | {render.ratio_cell(comps['rust'])} | {render.ratio_cell(comps['python'])} |")
             out.comparisons += [comps[r] for r in ROLES]
             points = [(c.ratio.median, c.ratio.low, c.ratio.high, an.ROLE_COLOUR[role], False,
                        f"Cinch / {an.ROLE_LABEL[role]}", rounds_ratio(case, s.cinch(), heads[role]))
                       for role in ROLES if (c := comps[role])]
-            out.chart_rows.append((f"{e.name}: {case.name}", points))
+            if points:  # a case no competitor ran against Cinch has no ratio to draw
+                out.chart_rows.append((f"{e.name}: {tally_label(s, case)}", points))
         out.means[e.name] = {role: gmean(v) for role, v in ratios.items()}
         out.notes[e.name] = sorted(notes)
     return out
 
 
+def tally_label(summary, case):
+    """A tally row's case: its description first where the record gives one, else the short
+    name alone (the port's own report shows the gap)."""
+    desc = (summary.context.get("cases") or {}).get(case.name)
+    return f"{desc} ({case.name})" if desc else case.name
+
+
+def reference(timed):
+    """The tally chart's stable name: ports/tally/DATE, the newest run it holds."""
+    return f"ports/tally/{max((e.summary.context['date'][:10] for e in timed), default='none')}"
+
+
+def title(sp):
+    """The tally chart's title: the finding, the geometric means over the ports, in words."""
+    means = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
+    said = [f"{render.times_word(means[r])} than the {an.ROLE_LABEL[r]}" for r in ROLES if means[r]]
+    return (f"Cinch Ports: Cinch is {' and '.join(said)}, geometric mean over {len(sp.means)} ports "
+            f"(time ratio, lower is faster)")
+
+
+def subtitle(timed):
+    """The one line under it: what a row is, the reference, and Preliminary where any run is."""
+    parts = ["newest run per port, a row per case", reference(timed)]
+    if any(render.preliminary(e.summary.context) for e in timed):
+        parts.append("Preliminary, not all reviewed")
+    return " · ".join(parts)
+
+
 def chart(sp, timed, path, edit):
     an.setup()
-    fig, ax = an.plt.subplots(figsize=(7.5, 0.6 + 0.45 * len(sp.chart_rows)))
+    fig, ax = an.plt.subplots(figsize=(9.5, 0.6 + 0.45 * len(sp.chart_rows)))
     an.dot_rows(ax, sp.chart_rows, ref_line=1)
-    ax.set_xlabel("Cinch's time over the competitor's: each round a faint dot, the median a large one with its "
-                  "95% interval (log scale; below 1, Cinch is faster)")
-    unreviewed = any(render.preliminary(e.summary.context) for e in timed)
-    ax.set_title((f"{render.SHORT_LABEL}\n" if unreviewed else "") + "Cinch Ports: each port's newest run",
-                 loc="left", color=an.INK)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    ax.set_xlabel("time ratio, Cinch's time over the competitor's (log scale; below 1, Cinch is faster)")
+    # Each side of the 1.0 line says which way it reads, so a glance needs no axis text.
+    side = an.mpl.transforms.blended_transform_factory(ax.transData, ax.transAxes)
+    for text, ha in (("Cinch faster \u2190 ", "right"), (" \u2192 Cinch slower", "left")):
+        ax.text(1, 1.005, text, transform=side, ha=ha, va="bottom", color=an.INK_2, fontsize=9)
+    # The title wraps to the plot's width, and the legend sits under the axis, so the chart is
+    # no wider than its data.
+    ax.set_title(textwrap.fill(title(sp), 88) + f"\n{subtitle(timed)}", loc="left", color=an.INK, pad=16)
+    below = an.mpl.transforms.offset_copy(ax.transAxes, fig=fig, y=-42, units="points")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0), bbox_transform=below, ncol=2, frameon=False)
     an.save(fig, path)
     render.stamp_svg(path, edit, SOURCE)
 
@@ -294,7 +328,7 @@ def write(out, entries, public):
         rows = [f"| {e.name} | {e.summary.context['machine']} | {short_compiler(e.summary.context)} | "
                 f"{g(sp.means[e.name]['rust'])} | {g(sp.means[e.name]['python'])} |" for e in timed]
         ports = ("Geometric mean over the port's cases:\n\n"
-                 "| port | machine | compiler | Cinch / Rust | Cinch / Python |\n|---|---|---|---|---|\n"
+                 "| port | machine | compiler | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, True) + "\n\n"
                  "The all-ports row is the geometric mean of the ports' means, each port counted once.")
         regen = "Regenerated by the Cinch Ports tally from each port's committed records."
@@ -309,7 +343,7 @@ def write(out, entries, public):
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), and the geometric mean "
                  "over its cases of its newest run.\n\n"
-                 "| entry | library | status | conformance | upstream | newest run | Cinch / Rust | Cinch / Python |\n"
+                 "| entry | library | status | conformance | upstream | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
                  "|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
                  "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
@@ -327,10 +361,11 @@ def write(out, entries, public):
         f"round of one process. The chart shows every round and each median's 95% interval; the line "
         f"under the cases says which differences are significant. A figure holds for its machine and "
         f"compiler, which every row names.\n\n"
-        f"![Cinch's time over the Rust crate's and the Python package's, per port and case](results.svg)\n\n"
+        f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
         f"## Per case\n\n"
-        f"| port | case | machine | compiler | Cinch, ms | Cinch / Rust | Cinch / Python |\n"
+        f"| port | case: what it times | machine | compiler | Cinch, median ms per call | "
+        f"Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |\n"
         f"|---|---|---|---|---|---|---|\n" + "\n".join(sp.case_rows) + "\n\n"
         + (sig + "\n\n" if sig else "") +
         f"## Sources\n\n" + "\n".join(sources_lines(entries, public)) + f"\n\n{regen}\n")
