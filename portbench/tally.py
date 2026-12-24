@@ -40,6 +40,7 @@ import argparse
 import json
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -221,10 +222,18 @@ def speed(entries):
             points = [(c.ratio.median, c.ratio.low, c.ratio.high, an.ROLE_COLOUR[role], False,
                        f"Cinch / {an.ROLE_LABEL[role]}", rounds_ratio(case, s.cinch(), heads[role]))
                       for role in ROLES if (c := comps[role])]
-            out.chart_rows.append((f"{e.name}: {render.case_label(s, case)}", points))
+            if points:  # a case no competitor ran against Cinch has no ratio to draw
+                out.chart_rows.append((f"{e.name}: {tally_label(s, case)}", points))
         out.means[e.name] = {role: gmean(v) for role, v in ratios.items()}
         out.notes[e.name] = sorted(notes)
     return out
+
+
+def tally_label(summary, case):
+    """A tally row's case: its description first where the record gives one, else the short
+    name alone (the port's own report shows the gap)."""
+    desc = (summary.context.get("cases") or {}).get(case.name)
+    return f"{desc} ({case.name})" if desc else case.name
 
 
 def reference(timed):
@@ -242,19 +251,26 @@ def title(sp):
 
 def subtitle(timed):
     """The one line under it: what a row is, the reference, and Preliminary where any run is."""
-    parts = ["each port's newest run, one row per case", reference(timed)]
+    parts = ["newest run per port, a row per case", reference(timed)]
     if any(render.preliminary(e.summary.context) for e in timed):
-        parts.append("Preliminary: not every run reviewed for integrity")
+        parts.append("Preliminary, not all reviewed")
     return " · ".join(parts)
 
 
 def chart(sp, timed, path, edit):
     an.setup()
-    fig, ax = an.plt.subplots(figsize=(7.5, 0.6 + 0.45 * len(sp.chart_rows)))
+    fig, ax = an.plt.subplots(figsize=(9.5, 0.6 + 0.45 * len(sp.chart_rows)))
     an.dot_rows(ax, sp.chart_rows, ref_line=1)
     ax.set_xlabel("time ratio, Cinch's time over the competitor's (log scale; below 1, Cinch is faster)")
-    ax.set_title(f"{title(sp)}\n{subtitle(timed)}", loc="left", color=an.INK)
-    ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
+    # Each side of the 1.0 line says which way it reads, so a glance needs no axis text.
+    side = an.mpl.transforms.blended_transform_factory(ax.transData, ax.transAxes)
+    for text, ha in (("Cinch faster \u2190 ", "right"), (" \u2192 Cinch slower", "left")):
+        ax.text(1, 1.005, text, transform=side, ha=ha, va="bottom", color=an.INK_2, fontsize=9)
+    # The title wraps to the plot's width, and the legend sits under the axis, so the chart is
+    # no wider than its data.
+    ax.set_title(textwrap.fill(title(sp), 88) + f"\n{subtitle(timed)}", loc="left", color=an.INK, pad=16)
+    below = an.mpl.transforms.offset_copy(ax.transAxes, fig=fig, y=-42, units="points")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0), bbox_transform=below, ncol=2, frameon=False)
     an.save(fig, path)
     render.stamp_svg(path, edit, SOURCE)
 

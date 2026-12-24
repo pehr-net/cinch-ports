@@ -185,9 +185,12 @@ reads nothing else. So those carry the chart alone, and everything else goes bel
 
 A port supplies the words, `subject` and `cases`, through `record.context`; render.py and
 tally.py hold no port's text. A record without them shows "(no description)" where they go,
-so the gap is seen. The tally follows the same rules: its title is the finding over the ports
-(the geometric means against the Rust crates and the Python packages), its subtitle what a row
-is, its reference `ports/tally/DATE` and Preliminary where any run is.
+so the gap is seen in the port's own report. The tally follows the same rules: its title is the
+finding over the ports (the geometric means against the Rust crates and the Python packages),
+its subtitle what a row is, its reference `ports/tally/DATE` and Preliminary where any run is.
+The two sides of its 1.0 line say "Cinch faster" and "Cinch slower" on the chart itself. A row
+shows the case's description where the record gives one and its short name otherwise, and a
+case no competitor ran against Cinch has no ratio, so it has no row.
 
 ## Preliminary figures
 
