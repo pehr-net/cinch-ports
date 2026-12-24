@@ -180,14 +180,21 @@ reads nothing else. So those carry the chart alone, and everything else goes bel
 - c3. **Each row label reads alone**: the case's description first (the record's `cases`), its
   short name after in brackets.
 - c4. **Below the chart, never needed to read it**: how to read the marks, the machine and its
-  load, the compiler and its patches, the method, the tables. Every column header there names
-  its unit, and every ratio column its direction.
+  load, the compiler and its patches, the method, the tables.
+- c5. **A table holds one number per cell**: a time and its ratio are two columns, a range is a
+  low and a high column, a median's interval stays in the chart and the record. Each table opens
+  with a title line saying what it measures, its reference and its unit; every numeric header
+  names its unit ("cinch-arrow, ms per call"), and every ratio header its direction ("Cinch /
+  arrow-rs, time ratio, below 1 = Cinch faster"). A reader runs an eye down a column of numbers
+  and compares them; two numbers in a cell defeat that, and some viewers (the Claude desktop app
+  among them) cut a wrapped cell short, so a short cell is also one that is read whole. The
+  same holds for a table a port writes by hand.
 
 A port supplies the words, `subject` and `cases`, in its port.json's `benches`, keyed by bench
 (the kit's README, "port.json"); they describe the bench rather than one run, so every record
 of it, old ones included, is shown with them. A record may also carry its own through
-`record.context`, which win case by case. render.py and tally.py hold no port's text. A record without them shows "(no description)" where they go,
-so the gap is seen in the port's own report. The tally follows the same rules: its title is the
+`record.context`, which win case by case. render.py and tally.py hold no port's text. A
+record without them shows "(no description)" where they go, so the gap is seen in the port's own report. The tally follows the same rules: its title is the
 finding over the ports (the geometric means against the Rust crates and the Python packages),
 its subtitle what a row is, its reference `ports/tally/DATE` and Preliminary where any run is.
 The two sides of its 1.0 line say "Cinch faster" and "Cinch slower" on the chart itself. A row
