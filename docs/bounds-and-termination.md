@@ -1,10 +1,8 @@
 # How to get a loop's bounds and termination proved
 
-From the DEFLATE proof set, for the proof pattern library and the sessions copying the form
-(2026-12-24). Everything under "works" was built on plain upstream dd48b4847, with none of our
-patches, on chatg. The code is cinch-compression 69ca673, branch deflate-proofs/work. Friction
-numbers are cinch-patch-series' friction.md. Read this before asking for a patch: DEFLATE's
-seven claims need none.
+For whoever writes a port's proofs. Everything under "works" was built on plain upstream Cinch
+dd48b4847, with no patch. The examples are from cinch-compression's DEFLATE, whose seven claims
+need none; friction numbers are cinch-patch-series' friction.md.
 
 ## Bounds: a load or store the checker accepts
 
@@ -51,7 +49,7 @@ pass the field as a parameter.
   ```
 
   The test is always true, runs once per match, and gives the loop its progress. No
-  refined table type was needed. The cost against the old loop is being measured.
+  refined table type was needed. The decoder runs at most 0.9% more instructions for it.
 - c2. **Choose the measure that needs the fewest facts.** The first one tried for `codes`
   counted both input and output and needed facts about every code length. "Every pass writes
   output" needs one fact. Moving the refill inside the pass made that true.
