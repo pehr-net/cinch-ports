@@ -669,7 +669,11 @@ is stale as well when the lock pins another commit than the one it was proved ag
 `run.py prove` runs the kit's step (`portkit/steps/prove.sh`, shipped with `portkit/proofs.py`
 under `.portkit/` in the tree): it builds each check and each false program with the lane's
 Stage 3 (`--opt N`, 2 by default), records a git blob hash of every file it read, and brings
-back `proofs/result.json`. It exits 0 whenever it wrote a result, a failing claim included:
+back `proofs/result.json`. The result also says what checked the claims, under `compiler`: the
+upstream commit, each patch with its SHA-256 (none for plain upstream), the hashes of Stage 3 and
+of the driver, the key of the driver's sources where the runner names it, and the target, LLVM and system. A compiler whose tree does not bear out its
+patches is recorded as not identified, and one that stands on another commit than the runner's
+`CINCH_BASE` is refused. It exits 0 whenever it wrote a result, a failing claim included:
 that is a fact the result records. Commit the result as conformance's is committed.
 
 The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
@@ -678,7 +682,8 @@ the result), or *unchecked* (stated, and not yet run, or restated since). Its "P
 has one number per cell (keys in the template, proved, proved via dependencies, partial,
 excluded, claims failing, stale and unchecked, false programs and those refused), each row's
 sentence ("cinch-flatbuffers (parser): 0 of 9 keys proved, 1 partial, 0 excluded, 0 failing,
-0 stale, 0 unchecked; 3 of 3 false programs refused", with ", 1 via cinch-flatbuffers" after
+0 stale, 0 unchecked; 3 of 3 false programs refused; checked with plain upstream
+`dd48b4847`", or the patches it was checked with, with ", 1 via cinch-flatbuffers" after
 the keys proved where a claim proved through a cite), and each claim's state with what a
 partial one tests and each cite's commit and state. "Keys proved" counts only claims that cite
 nothing, so a port is never complete through its dependencies alone; the registry table shows
@@ -847,7 +852,8 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
-  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and
+  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, with
+  `CINCH_BASE`, the upstream commit, where the runner knows it (portkit/runner.py), and
   `PORT_HOST`, the physical machine a virtual one runs on (which it cannot see), for a record
   to name; and `CINCH_STORE`, a Cinch package store the build sandbox writes, for a port with
   git dependencies ("Git dependencies");

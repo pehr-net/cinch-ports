@@ -22,6 +22,8 @@ PLACES, as absolute paths on the machine that runs the step, and makes sure each
                         upstream revision and diff)
     CINCH_PROJECT the driver that builds a program of several modules with Stage 3
     CINCH_PATCHES the directory of patches that tree was built with, for the record
+    CINCH_BASE    optional: the upstream commit the runner made that tree from, which the prove step
+                  holds it to; with it, no patches means plain upstream
     CINCH_STAGE3_CACHE  Stage 3's shared build cache
 
 A runner may set more (a Rust toolchain's homes, its own cache paths); a step reads only these

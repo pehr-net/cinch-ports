@@ -78,6 +78,25 @@ def upstreams(path):
             for name, u in doc["upstreams"].items()}
 
 
+def upstream_base(tree, patches):
+    """The upstream commit under `patches` in the compiler's tree: below the commits that carry them,
+    one each and in order, where the tree committed them; its HEAD where it has none, or holds them
+    as uncommitted changes; None where the tree does not bear out the patches it is said to have."""
+    log = (git(tree, "log", "--first-parent", f"-{len(patches) + 1}", "--format=%H%x09%s") or "").splitlines()
+    commits = [line.partition("\t")[::2] for line in log]
+    if not commits:
+        return None
+    def carries(subject, p):
+        return bool(p.get("subject")) and subject.startswith(p["subject"])
+
+    top = commits[:len(patches)][::-1]
+    if len(commits) == len(patches) + 1 and all(carries(s, p) for p, (_, s) in zip(patches, top)):
+        return commits[-1][0]
+    if any(carries(s, p) for p in patches for _, s in commits):
+        return None  # some patches are commits here and some are not
+    return commits[0][0] if git(tree, "diff", "HEAD", "--name-only") else None
+
+
 def compiler(tree, patches_dir=None, name="Cinch Stage 3"):
     """What built the port: the compiler tree's upstream revision and the patches applied to it.
 
@@ -93,11 +112,12 @@ def compiler(tree, patches_dir=None, name="Cinch Stage 3"):
             if subject := patch_subject(data):
                 entry["subject"] = subject
             patches.append(entry)
-    diff = git(tree, "diff", "HEAD")
+    base = upstream_base(tree, patches)
+    diff = git(tree, "diff", base or "HEAD")
     return {
         "name": name,
-        "upstream_rev": git(tree, "rev-parse", "HEAD"),
-        "upstream_date": git(tree, "log", "-1", "--format=%cs"),
+        "upstream_rev": base,
+        "upstream_date": git(tree, "log", "-1", "--format=%cs", base) if base else None,
         "patches": patches,
         "tree_diff_sha256": hashlib.sha256(diff.encode()).hexdigest() if diff else None,
     }

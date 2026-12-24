@@ -394,6 +394,22 @@ def rests_on(key):
     return f"; rests on {note}" if note else ""
 
 
+def checked_on(s):
+    """Which compiler an entry's claims were last checked with, as the end of its sentence; empty
+    where no claim has a result."""
+    if not any(st not in ("excluded", "unchecked") for st in s["claims"].values()):
+        return ""
+    c = s["compiler"]
+    if c is None:
+        return "; the compiler that checked them was not recorded"
+    if not c["upstream_rev"] or c["patches"] is None:
+        return "; the compiler that checked them could not be identified"
+    base = f"upstream `{c['upstream_rev'][:9]}`"
+    if c["patches"]:
+        return f"; checked with {base} and patches {render.patch_numbers(c['patches'])}, not with plain upstream"
+    return f"; checked with {base} and changes no patch names" if c.get("tree_diff_sha256") else f"; checked with plain {base}"
+
+
 def proofs_section(entries, reference_name):
     """The Proofs section: a table of each entry's standing against its proof-set template, one
     number per cell, then each row's sentence and each claim's state (README, "Proofs")."""
@@ -404,7 +420,7 @@ def proofs_section(entries, reference_name):
             "refused")
     rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
             + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
-    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) for e in seen]
+    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) + checked_on(e.proofs) for e in seen]
     out = (f"## Proofs\n\n**Each entry's proofs against the proof-set template of its kinds, `{reference_name}`: "
            f"counts of template keys, of claims by state, and of false programs.** A key is proved when its "
            f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
