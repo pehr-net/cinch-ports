@@ -68,10 +68,11 @@ COMMON = (
 
 
 def slot_script(slots_file, target_dir, poll=5):
-    """A bash line that takes any free build slot (build.lock, build.lock.1, ... up to the count
-    in `slots_file`) and runs its arguments holding it. With every slot taken it joins one queue
-    (build.queue): the head of the queue polls all the slots every `poll` seconds and takes the
-    first to free, so a queued job never waits on one slot while another stands empty. With no
+    """A bash line that joins one queue (build.queue) and runs its arguments holding a build slot
+    (build.lock, build.lock.1, ... up to the count in `slots_file`): the head of the queue takes
+    any free slot, polling them all every `poll` seconds while none is, so a queued job never
+    waits on one slot while another stands empty. Every job joins, a slot free or not, so none
+    passes those already waiting. With no
     arguments it only says whether a slot is free (exit 0) or not (exit 1). A job with CINCH_ROOM
     set has its room from the machine's scheduler and takes no slot."""
     t = target_dir
@@ -79,7 +80,7 @@ def slot_script(slots_file, target_dir, poll=5):
             f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
             f'take() {{ for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
             'exec 9>>"$f"; flock -n 9 && return 0; done; exec 9>&-; return 1; }; '
-            'if take; then [ $# -gt 0 ] || exit 0; exec "$@"; fi; [ $# -gt 0 ] || exit 1; '
+            'if [ $# = 0 ]; then take; exit; fi; '
             f'exec 8>>{t}/build.queue; flock 8; until take; do sleep {poll}; done; exec 8>&-; exec "$@"')
 
 
