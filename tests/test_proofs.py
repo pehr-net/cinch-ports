@@ -31,11 +31,19 @@ OTHER_REFUSALS = (
     '(in refine.cinch:6:18)\n',
     'bootstrap.check:4:19: kernel refl requires definitionally equal operands; obligation disproved: 7 < 3 '
     '(in fin.cinch:4:19)\n',
+    # cinch-patch-series refuse/false_lemma, the same Stage 3.
+    'bootstrap.check:6:19: tactic plan `omega` could not prove `(n + 1) <= n`; counterexample: n = 0 falsifies '
+    'the goal (in successor_not_below_is_refused.cinch:6:19)\n',
+    'bootstrap.check:10:25: tactic `bv_decide` could not prove `x == 0`: bv_decide could not produce an '
+    'independently checked certificate for this actual Core goal: disproved (in pad.cinch:10:25)\n',
 )
 NOT_REFUSALS = (
     'bootstrap.resolve:4:11: unknown name lenght (name is not in scope: lenght) (in typo.cinch:4:11)\n',
     'bootstrap.resolve:1:34: resolved scheme needs dictionary, effect or dependent elaboration '
     '(in handle-cross.cinch:1:34)\n',
+    'bootstrap.check:7:1: foreign import `labs` has a refined return type, but external C return guarantees '
+    'are not checked automatically; either return the plain C type and validate it in Cinch, or add '
+    '`#[trust-contract]` (in plain_symbol_refined_result_is_refused.cinch:7:1)\n',
 )
 KEY = 'parser/verify-implies-safe-read'
 CLAIM = {'claim': 'every read through a verified handle is in bounds', 'check': 'tests/verify.cinch',
@@ -53,7 +61,7 @@ class Classify(unittest.TestCase):
         for out in OTHER_REFUSALS:
             self.assertEqual(proofs.classify(1, 'cinch-project: the entry did not compile:\n' + out), 'refused', out)
 
-    def test_nothing_the_resolver_reports_is_a_refusal(self):
+    def test_nothing_the_resolver_reports_nor_a_trust_gate_is_a_refusal(self):
         for out in NOT_REFUSALS:
             self.assertEqual(proofs.classify(1, out), 'not a proof refusal', out)
 

@@ -68,7 +68,13 @@ REFUSALS = (
     # An obligation the kernel disproves (a Fin bound): "kernel refl requires definitionally
     # equal operands; obligation disproved: 7 < 3".
     re.compile(r'^bootstrap\.check:\d+:\d+: kernel refl requires .*obligation disproved', re.M),
+    # A lemma a tactic cannot prove: "tactic plan `omega` could not prove `(n + 1) <= n`;
+    # counterexample: n = 0", "tactic `bv_decide` could not prove ...: disproved".
+    re.compile(r'^bootstrap\.check:\d+:\d+: tactic (plan )?`[^`]+` could not prove\b', re.M),
 )
+# A foreign import's unchecked return guarantee ("has a refined return type, but external C return
+# guarantees are not checked automatically") is a refusal to trust, not a proof refusal: a false
+# program refused for it says nothing of the claim.
 
 CLAIM = {'claim', 'check', 'proved', 'false'}
 CLAIM_OPTIONAL = {'status', 'tested', 'cites'}
