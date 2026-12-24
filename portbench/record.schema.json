@@ -45,7 +45,7 @@
       "upstream_date": {"type": ["string", "null"]},
       "patches": {"type": "array", "items": {
        "type": "object", "required": ["file", "sha256"],
-       "properties": {"file": {"type": "string"}, "sha256": {"type": "string"}}}},
+       "properties": {"file": {"type": "string"}, "sha256": {"type": "string"}, "subject": {"type": "string"}}}},
       "tree_diff_sha256": {"type": ["string", "null"]}
      }
     },

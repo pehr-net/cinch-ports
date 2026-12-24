@@ -103,6 +103,29 @@ def compilers_list(ctx):
     return "\n".join(lines)
 
 
+def patch_number(file):
+    """`0003-x.patch` as `0003`; a file without a leading number as itself."""
+    m = re.match(r"(\d+)", file)
+    return m.group(1) if m else file
+
+
+def patches_appendix(ctx):
+    """Each column's patches, by number and subject, and the revision they apply to: the
+    tables head a column only with its count, and a reader who wants the list finds it here."""
+    blocks = []
+    for n, i in ctx["implementations"].items():
+        c = i.get("compiler")
+        if not c or not c.get("patches"):
+            continue
+        rev = c.get("upstream_rev") or "unknown"
+        lines = [f"- {patch_number(p['file'])}: {p.get('subject') or p['file']}" for p in c["patches"]]
+        blocks.append(f"**{n}**: {c['name']} at upstream `{rev}` ({c.get('upstream_date') or 'date unknown'}), "
+                      f"{len(c['patches'])} patches:\n\n" + "\n".join(lines))
+    if not blocks:
+        return ""
+    return "\n\nAppendix: the patches each column was built with.\n\n" + "\n\n".join(blocks)
+
+
 def not_built_lines(summary):
     """One line per implementation that did not build, with its error."""
     return "\n".join(f"- {n} does not build: {i.get('reason') or 'no reason recorded'}"
@@ -406,7 +429,7 @@ def section(summary, record_name, svg, level="##", svg_dir="."):
             f"{context_block(summary, record_name)}\n\n"
             f"![{full_title(summary)}]({svg_dir}/{svg})\n\n{READING}\n\n"
             f"Milliseconds per call, {unit_words(summary)[0]}:\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
-            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n")
+            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}{patches_appendix(summary.context)}\n")
 
 
 def readme_section(summary, record_name, svg):
@@ -420,7 +443,7 @@ def readme_section(summary, record_name, svg):
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
             f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
             f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}\n\n{times_table(summary)}{extra_lines(summary)}\n\n"
-            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}\n"
+            f"{ratio_intro(summary)}:\n\n{ratio_table(summary)}{patches_appendix(ctx)}\n"
             f"{end}")
 
 
