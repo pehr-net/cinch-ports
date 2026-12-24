@@ -138,6 +138,15 @@ class Counting(unittest.TestCase):
     def test_a_facade_passes_on_only_what_it_imported(self):
         self.assertEqual(set(self.imports.Library([self.lib]).exports('data/narrow')), {'is-ok'})
 
+    def test_an_export_list_continues_on_its_indented_lines(self):
+        (self.lib / 'data/keys.cinch').write_text(
+            'export Key (..), key-of,\n  -- the private half\n  private-key-parameters, (<+>)\n'
+            'export Wrap (\n  ..\n)\n\ndata Key\n  | Public: Key\n  | ContextTooLong: Key\n\n'
+            'data Wrap\n  | Wrapped: Wrap\n\nkey-of: Int\nkey-of = 0\n\nhidden: Int\nhidden = 0\n')
+        names = self.imports.Library([self.lib]).exports('data/keys')
+        self.assertEqual(set(names), {'Key', 'Public', 'ContextTooLong', 'key-of', 'private-key-parameters', '(<+>)',
+                                      'Wrap', 'Wrapped'})
+
     def test_an_open_list_continues_and_operators_are_names(self):
         lines = ['import data/bool hiding (', '  (&&),', '  not)', 'import data/list (concat) -- one', 'import data/string']
         self.assertEqual(self.imports.imports_of(lines), [(1, 'data/bool', 'hiding', {'(&&)', 'not'}),

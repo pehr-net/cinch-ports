@@ -29,7 +29,7 @@ which the kit fetches with
 
     python3 run.py --sh 'tar -C "$CINCH_STAGE3_TREE"/packages/stdlib -cz .' > scratch/stdlib.tgz
 
-An export list is its `export` lines (`T (..)` adds the constructors of T's data declaration,
+An export list is its `export` statements, each with its indented continuation lines (`T (..)` adds the constructors of T's data declaration,
 `export x/name` that name, and `export module X` the names of X its own import of X brought into
 scope: all of them, a selection's, or all but those it hides, as both compilers do); a module
 without one exports every top-level declaration. Each name is traced to the module that declares
@@ -109,6 +109,23 @@ def imports_of(lines):
     return found
 
 
+def export_lists(lines):
+    """The text of each `export` statement with its continuation joined to it: the indented
+    lines after it (comment lines among them add nothing), and any line up to the `)` closing a
+    list left open. A blank line or a line at column 0 with no list open ends it."""
+    found = []
+    for n, line in enumerate(lines):
+        if not EXPORT.match(line):
+            continue
+        text, more = code_of(line).removeprefix('export').strip(), n + 1
+        while more < len(lines) and lines[more].strip() and (
+                lines[more][:1] in (' ', '\t') or text.count('(') > text.count(')')):
+            text += ' ' + code_of(lines[more]).strip()
+            more += 1
+        found.append(text.strip())
+    return found
+
+
 class Library:
     """Export lists of modules, read from the checkout's and the standard library's sources, as
     {name: the module that declares it}."""
@@ -149,7 +166,7 @@ class Library:
         """The names one item of an export list exports, with their declaring modules."""
         if item.startswith('module '):
             return self.reexported(item.split()[1], forms, seen)
-        if t := re.match(r'([A-Z]\w*)\s*\(\.\.\)', item):
+        if t := re.match(r'([A-Z]\w*)\s*\(\s*\.\.\s*\)', item):
             home = self.home(t.group(1), here, own, forms, seen)
             return dict.fromkeys({t.group(1), *self.constructors(home).get(t.group(1), [])}, home)
         if not item:
@@ -178,11 +195,10 @@ class Library:
         own = defined(lines) | {c for cs in ctors.values() for c in cs}
         forms = {mod: (form, names) for _, mod, form, names in imports_of(lines) if form != 'alias'}
         listed, names = False, {}
-        for line in lines:
-            if m := EXPORT.match(line):
-                listed = True
-                for item in re.split(r',\s*(?![^()]*\))', m.group(1)):
-                    names.update(self.item(item.strip(), module, own, forms, (*seen, module)))
+        for text in export_lists(lines):
+            listed = True
+            for item in re.split(r',\s*(?![^()]*\))', text):
+                names.update(self.item(item.strip(), module, own, forms, (*seen, module)))
         if not listed:
             for line in lines:
                 if m := TOP.match(line):
