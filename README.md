@@ -137,8 +137,8 @@ format), by full commit, with its licence read at that commit:
   `-- Upstream (upstream.json): google/flatbuffers v26.12.11 at 2dd7856f4, rust/flatbuffers/src/verifier.rs.`
   A file that cannot carry a header (a binary gold file) is named, with the commit, in its
   directory's README.md.
-- b5. `python3 ../cinch-ports/watch.py . --check` checks the file and every header; it runs
-  nothing.
+- b5. `python3 ../cinch-ports/watch.py . --check` checks the file, every header, and that NOTICE
+  and LICENSE.* credit what the files follow (m9); it runs nothing.
 - b6. Start the ledger: the first `python3 ../cinch-ports/watch.py .` writes
   `upstream-ledger.json` with each followed upstream's `since` at its pin. Add under `at_pin`
   what the followed implementation has at the pin that you have not taken yet (a technique, a
@@ -354,11 +354,16 @@ asks for (Apache projects do).
 The port's own work is Apache-2.0, in LICENSE. Code that follows an upstream's source, translated
 or not, keeps that upstream's terms as well: name it in NOTICE with its copyright line, and where
 its licence is not Apache-2.0, commit the licence's own text beside the code as
-`LICENSE.NAME`. Packages carry NOTICE and those files. Code written from a specification alone
+`LICENSE.NAME`, NAME being its key in upstream.json. Packages carry NOTICE and those files. Code written from a specification alone
 owes no such licence, and NOTICE then says so. Record each upstream's licence at its pin (m3);
 moving a pin is a licence re-validation.
 
-Done: README, NOTICE and LICENSE as above.
+`watch.py . --check` looks for both: for each upstream whose content a file of ours follows
+(`modules`, `copies`), `OWNER/NAME` in NOTICE, and `LICENSE.NAME` where its role is `ported-from` or
+`reference` and its licence is neither Apache-2.0 nor public domain. Where only its specification was
+read, its role is `format-spec`. The copyright line itself is for you to check.
+
+Done: README, NOTICE and LICENSE as above, and `watch.py . --check` finds nothing.
 
 ### m10. Keeping up with upstream
 
