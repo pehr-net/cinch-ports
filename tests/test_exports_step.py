@@ -111,14 +111,14 @@ class Check(unittest.TestCase):
             return subprocess.run([sys.executable, '-I', str(Path(exports.__file__).resolve()), 'check'], cwd=root, capture_output=True, text=True, check=False,
                                   timeout=30, env={'PATH': os.environ['PATH'], 'PORT_CACHE': tmp, 'CINCH_PROJECT': str(driver), 'CINCH_STAGE3': 's3', 'CINCH_STAGE3_CACHE': 'c'})
 
-    def test_it_ends_where_the_objects_are_made(self):
-        done = self.step('echo "entry: built (link skipped) in 3.5 s" >&2; sleep 60; echo linked')
+    def test_it_asks_the_driver_for_the_objects_alone(self):
+        done = self.step('exit 0')
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared demo.cinch')
-        self.assertNotIn('\nlinked', done.stdout)
+        self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared --compile-only demo.cinch')
+        self.assertIn('demo.cinch compiles; nothing was linked', done.stdout)
 
-    def test_a_driver_that_ends_before_that_has_not_compiled_it(self):
-        for script in ('echo "unknown name x" >&2; exit 1', 'exit 0', 'kill -9 $$'):
+    def test_a_driver_that_fails_or_is_stopped_has_not_compiled_it(self):
+        for script in ('echo "unknown name x" >&2; exit 1', 'kill -9 $$'):
             with self.subTest(script=script):
                 done = self.step(script)
                 self.assertEqual(done.returncode, 1)
