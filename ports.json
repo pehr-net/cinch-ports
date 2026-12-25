@@ -75,7 +75,7 @@
   {"name": "cinch-dwarf", "repo": "cinch-dwarf", "part": null, "cases": null,
    "library": "DWARF debugging data", "competitors": {"rust": "gimli", "python": "pyelftools"},
    "note": "the search for the line that covers an address is judged by GNU readelf and addr2line on one C program only",
-   "url": null, "status": "conformant",
+   "url": "https://github.com/pehr-net/cinch-dwarf", "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-wasm", "repo": "cinch-wasm", "part": null, "cases": null,
    "library": "WebAssembly binary format", "competitors": {"rust": "wasmparser"},
