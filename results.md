@@ -476,7 +476,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-compression/brotli](https://github.com/pehr-net/cinch-compression): no checkout given
 - [cinch-compression/bzip2](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
 - [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa) at `aefb76a5a` (origin/main): `bench/results/2026-12-25T0725-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
-- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa): no record committed at `origin/speed/no-cincha` yet
+- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa): no record committed at `origin/main` yet
 - [cinch-semver](https://github.com/pehr-net/cinch-semver): no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
