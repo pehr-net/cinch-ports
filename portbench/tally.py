@@ -341,7 +341,7 @@ def reference(timed):
 def title(sp):
     """The tally chart's title: the finding, the geometric means over the ports, in words."""
     means = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
-    said = [f"{render.times_word(means[r])} than the {an.ROLE_LABEL[r]}" for r in ROLES if means[r]]
+    said = [render.against_words(means[r], f"the {an.ROLE_LABEL[r]}") for r in ROLES if means[r]]
     return (f"Cinch Ports: Cinch is {' and '.join(said)}, geometric mean over {len(sp.means)} ports "
             f"(time ratio, lower is faster)")
 
@@ -418,6 +418,14 @@ def rests_on(key):
     return f"; rests on {note}" if note else ""
 
 
+def held(s):
+    """What follows "proved" where the claims were checked with patches proof-sets.json lists as held
+    (`held_patches`): the proofs stand only with those patches, and are due again without them."""
+    used = {p["file"][:4] for p in (s["compiler"] or {}).get("patches") or []}
+    found = sorted(used & set(PROOF_SETS.get("held_patches") or ()))
+    return f" with patches now held ({', '.join(found)})" if found else ""
+
+
 def checked_on(s):
     """Which compiler an entry's claims were last checked with, as the end of its sentence; empty
     where no claim has a result."""
@@ -443,8 +451,9 @@ def proofs_section(entries, reference_name):
     cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "unanswered", "false",
             "refused")
     rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
-            + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
-    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) + checked_on(e.proofs) for e in seen]
+            + " | ".join(str(e.proofs[c]) + (held(e.proofs) if c == "proved" and e.proofs[c] else "") for c in cols) + " |" for e in seen]
+    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs).replace(" proved", " proved" + held(e.proofs), 1)
+             + checked_on(e.proofs) for e in seen]
     out = (f"## Proofs\n\n**Each entry's proofs against the proof-set template of its kinds, `{reference_name}`: "
            f"counts of template keys, of claims by state, and of false programs.** A key is proved when its "
            f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
@@ -459,7 +468,7 @@ def proofs_section(entries, reference_name):
            + "\n".join(f"- {line}" for line in lines))
     if any(e.proofs["claims"] for e in seen):
         out += "\n\nEach claim's state, by key; a partial claim says what is tested rather than proved:\n\n" + "\n".join(
-            f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
+            f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (held(e.proofs) if st in ("proved", "partial") else "") + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
                                          + cites_text(e.proofs["cites"].get(k))
                                          + "".join(f"\n    - {r}" for r in e.proofs["reasons"].get(k, []))
                                          + rests_on(k)
@@ -531,7 +540,7 @@ def write(out, entries, public):
         for e in entries:
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
-            keys = f"{e.proofs['proved']}" if e.proofs else NONE
+            keys = f"{e.proofs['proved']}" + (held(e.proofs) if e.proofs["proved"] else "") if e.proofs else NONE
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "

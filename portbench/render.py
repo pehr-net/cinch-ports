@@ -199,6 +199,12 @@ def times_word(r):
     return f"{an.fmt_speed(r)}x slower" if r > 1 else f"{an.fmt_speed(1 / r)}x faster"
 
 
+def against_words(r, other):
+    """`times_word` and what it is measured against, as one phrase."""
+    said = times_word(r)
+    return f"{said} {'as' if said == 'about as fast' else 'than'} {other}"
+
+
 def headline_impl(summary, case):
     """The library a case's finding names: its Rust crate, else the first other library it ran,
     never a variant (a second way to the same library)."""
@@ -218,7 +224,7 @@ def finding(summary):
     libs = sorted({n for _, n, _ in found})
     against = libs[0] if len(libs) == 1 else " and ".join(libs)
     if len(found) == 1:
-        return f"{port} is {times_word(found[0][2])} than {against} ({DIRECTION})"
+        return f"{port} is {against_words(found[0][2], against)} ({DIRECTION})"
     lo, hi = min(found, key=lambda f: f[2]), max(found, key=lambda f: f[2])
     return (f"{port} against {against}: from {times_word(lo[2])} ({lo[0].name}) "
             f"to {times_word(hi[2])} ({hi[0].name}) ({DIRECTION})")

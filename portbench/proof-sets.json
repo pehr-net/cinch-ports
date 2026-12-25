@@ -35,6 +35,7 @@
    "effects/stable-input": {"line": "Stable input: nothing changes the input's bytes during a call", "retired": false}
   }
  },
+ "held_patches": ["0003", "0009"],
  "rests_on": {
   "effects": "the soundness of Cinch's effect checker, under audit"
  }
