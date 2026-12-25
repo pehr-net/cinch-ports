@@ -72,18 +72,22 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 71,rapidhash,rapidhash,4.5.1,MIT OR Apache-2.0,15.7,none found,none,,the author's C code,no,,no,no,no,no
 72,Unicode line breaking,unicode-linebreak,0.1.5,Apache-2.0,15.3,uniseg,Python,0.1,Unicode's LineBreakTest.txt,no,,no,no,no,no
 73,Argon2,argon2,0.6.0,MIT OR Apache-2.0,14.8,argon2-cffi,C,87,the authors' C code and vectors,no,,no,no,no,no
-74,DNS messages,hickory-proto,0.26.4,MIT OR Apache-2.0,14.6,dnspython,Python,360,dnspython,no,,no,no,no,no
-75,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,yes,yes,no
-76,MessagePack,rmp-serde,1.3.1,MIT,13,msgpack,C,243,"msgpack, in C",no,,no,no,no,no
-77,Snappy,snap,1.1.2,BSD-3-Clause,13.0,python-snappy,"cramjam, Rust",11,Google's C++ library,yes,cinch-compression,yes,yes,yes,no
-78,scrypt,scrypt,0.12.0,MIT OR Apache-2.0,12.8,hashlib (standard library),C,,RFC 7914; OpenSSL,no,,no,no,no,no
-79,Arrow IPC,arrow-ipc,60.2.0,Apache-2.0,12.5,pyarrow,C++,407,Arrow's integration files,no,cinch-arrow,yes,yes,no,no
-80,Parquet,parquet,60.2.0,Apache-2.0,11,pyarrow,C++,407,parquet-testing; Arrow C++,no,cinch-parquet,yes,yes,no,no
-81,secp256k1 signatures,k256,0.14.0,Apache-2.0 OR MIT,10.7,ecdsa,Python,39.6,"libsecp256k1, in C; Wycheproof",no,,no,no,no,no
-82,JSONPath,jsonpath-rust,1.0.13,MIT,10.4,jsonpath-ng,Python,78,"the JSONPath compliance test suite, for RFC 9535",no,,no,no,no,no
-83,OpenEXR images,exr,1.74.3,BSD-3-Clause,10.4,OpenEXR,C++,1.2,the format's C++ library and its openexr-images,no,,no,no,no,no
-84,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
-85,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
-86,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
-87,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,yes,no
-88,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,yes,no
+74,Arrow compute kernels,arrow-select,60.2.0,Apache-2.0,14.7,pyarrow,C++,407,Arrow C++'s compute functions,no,,no,no,no,no
+75,DNS messages,hickory-proto,0.26.4,MIT OR Apache-2.0,14.6,dnspython,Python,360,dnspython,no,,no,no,no,no
+76,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,yes,yes,no
+77,MessagePack,rmp-serde,1.3.1,MIT,13,msgpack,C,243,"msgpack, in C",no,,no,no,no,no
+78,Snappy,snap,1.1.2,BSD-3-Clause,13.0,python-snappy,"cramjam, Rust",11,Google's C++ library,yes,cinch-compression,yes,yes,yes,no
+79,scrypt,scrypt,0.12.0,MIT OR Apache-2.0,12.8,hashlib (standard library),C,,RFC 7914; OpenSSL,no,,no,no,no,no
+80,Arrow IPC,arrow-ipc,60.2.0,Apache-2.0,12.5,pyarrow,C++,407,Arrow's integration files,no,cinch-arrow,yes,yes,no,no
+81,Parquet,parquet,60.2.0,Apache-2.0,11,pyarrow,C++,407,parquet-testing; Arrow C++,no,cinch-parquet,yes,yes,no,no
+82,secp256k1 signatures,k256,0.14.0,Apache-2.0 OR MIT,10.7,ecdsa,Python,39.6,"libsecp256k1, in C; Wycheproof",no,,no,no,no,no
+83,JSONPath,jsonpath-rust,1.0.13,MIT,10.4,jsonpath-ng,Python,78,"the JSONPath compliance test suite, for RFC 9535",no,,no,no,no,no
+84,OpenEXR images,exr,1.74.3,BSD-3-Clause,10.4,OpenEXR,C++,1.2,the format's C++ library and its openexr-images,no,,no,no,no,no
+85,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
+86,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
+87,Safetensors,safetensors,0.8.0,Apache-2.0,6.2,safetensors,the same Rust,94,"MLX's reader, in C++; tinygrad's, in Python",no,,no,no,no,no
+88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,no,no,no
+89,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
+90,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,yes,no
+91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,,no,no,no,no
+92,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,yes,no

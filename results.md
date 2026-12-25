@@ -20,7 +20,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 
 | entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|---|---|
-| cinch-arrow | Apache Arrow IPC | conformant | - | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
+| cinch-arrow | Apache Arrow IPC | conformant | 91 of 91 (arrow-testing's gold integration files, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
 | cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
 | cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
@@ -39,6 +39,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 0 | unchecked |  |  |  |
 | cinch-siphash | SipHash | started | - | 0 pending | 0 | 58 cases, 2026-12-25 |  |  |  |
 | cinch-encoding | Character encodings | started | - | - | - | - |  |  |  |
+| cinch-nats | NATS client protocol | started | - | 0 pending | 0 | unchecked |  |  |  |
 | **all ports** |  | | | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.98** | **0.583** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
@@ -94,6 +95,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-dwarf | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 | cinch-wasm | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cinch-siphash | crypto, effects | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-nats | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 
 - cinch-arrow (parser, kernel, effects): 0 of 19 keys proved, 1 partial, 0 excluded, 0 failing, 5 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-flatbuffers (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
@@ -112,6 +114,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-dwarf (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 - cinch-wasm (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
 - cinch-siphash (crypto, effects): 0 of 11 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-nats (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
@@ -300,6 +303,21 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
+- cinch-nats:
+  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: unchecked
+  - `parser/no-fault`: unchecked
+  - `parser/terminates`: unchecked
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
 
 ## Environment
 
@@ -318,6 +336,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-semver | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
 | cinch-unicode | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
 | cinch-dwarf | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
+| cinch-nats | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
 
 - cinch-arrow, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
 - cinch-arrow, Isolation: 0 routes excluded by a check, 1 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is stale; standard-streams: rests on effects/pure-core, which is stale; network: rests on effects/pure-core, which is stale; environment-variables: rests on effects/pure-core, which is stale; processes: rests on effects/pure-core, which is stale; clock: rests on effects/pure-core, which is stale; randomness: rests on effects/pure-core, which is stale; foreign-calls: rests on effects/foreign-listed, which is stale
@@ -352,6 +371,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-dwarf, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
 - cinch-dwarf, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
 - cinch-dwarf, environment: not answered (Trusted base and Isolation not complete), so not closed
+- cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
+- cinch-nats, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
+- cinch-nats, environment: not answered (Trusted base and Isolation not complete), so not closed
 
 ## Sources
 
@@ -374,5 +396,6 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-wasm: no record committed at `main` yet
 - cinch-siphash: no record committed at `main` yet
 - cinch-encoding: no checkout given
+- cinch-nats: no record committed at `main` yet
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").
