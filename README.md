@@ -422,44 +422,29 @@ Done: the report runs with no `!` lines, `--check` passes, and nothing untriaged
 ### m11. Called from Rust and Python
 
 Every port can be called as a library from Rust and from Python: a crate and a wheel, laid out as
-crates.io and PyPI take them. Two commands, the same in every port:
+crates.io and PyPI take them. Three commands, the same in every port:
 
 ```bash
+python3 ../cinch-ports/run.py exports-check   # looks for the known mistakes, then compiles the module alone, in minutes: run it first
 python3 ../cinch-ports/run.py package    # builds both, into scratch/packages/; publishes nothing
 python3 ../cinch-ports/run.py exports    # builds both, installs each offline, runs the cases from both languages
 ```
 
-The port writes the first four of these and nothing else: no Rust, no Python, no build script
-(docs/callable.md has the design).
+How to write them, in order and with an example of each kind of function, is cinch-bindings'
+[docs/callable.md](https://github.com/pehr-net/cinch-bindings/blob/main/docs/callable.md), and
+what went wrong for others is in callable-lessons.md beside it. Here is what the kit asks of a
+port. It writes the first four of these and nothing else: no Rust, no Python, no build script
+([docs/callable.md](docs/callable.md) says why).
 
-- x1. **An exports module** at the tree's root, `<port>.cinch`, of thin `foreign export`
-  wrappers over the port's own API. A byte string comes in as a `RawPtr U8` and the integer
-  after it, its length; one goes out through a buffer the caller lends, a `RawPtr U8` named
-  `out` and the integer `cap` after it. cinch-bindings' `route/lent` reads the one and writes
-  the other, and is the module's only unsafe code. The export returns the result's length when
-  it fits in `cap`, the length it needs when it does not (writing nothing), and a negative
-  code for the port's own refusals, which its header lists. An export with no `out` returns a
-  number as it is. Rust and Python see none of the pointers: they pass bytes and get bytes back,
-  or a `CinchError` (Python) or `Err(Error { code })` (Rust). The packages are named by the file.
+- x1. **An exports module** at the tree's root, `<port>.cinch`: thin `foreign export` wrappers over
+  the port's own API, whose only unsafe code is cinch-bindings' `route/lent`. Bytes and integers
+  go in, bytes or a number come out, and each refusal has a code its header lists. The packages are
+  named by the file.
 - x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
-  names, taken from the port's gold and malformed cases. Each case has a `name` (`PART/...` in a
-  repository of several ports), the `export` as Python names it, its `args` in the caller's
-  order, and one answer:
-
-  ```json
-  {"cases": [
-    {"name": "deflate/raw", "export": "inflate", "args": [{"file": "raw.bin"}, -1], "output_len": 49, "output_sha256": "28c3..."},
-    {"name": "deflate/bad", "export": "inflate", "args": [{"hex": "07"}, -1], "error": 1},
-    {"name": "verify/good", "export": "verify", "args": [{"file": "key"}, {"file": "msg"}, {"file": "sig"}], "returns": 1}
-  ]}
-  ```
-
-  An argument is a file's bytes, bytes in hex, or an integer, true or false. An answer is the
-  output's length and SHA-256, the number returned, or the code it is refused with. Have at
-  least one case of each export that succeeds and one that is refused.
-- x3. **`package.toml`**, Cinch's own manifest, with a `[publish]` table (cinch-bindings'
-  project/README.md, "Publishing to PyPI and crates.io"): the version, licence and description
-  both packages carry, and the page a user reads on PyPI and crates.io (`readme`).
+  names, taken from the port's gold and malformed cases. At least one case of each export succeeds
+  and one is refused. In a repository of several ports a case's name starts with `PART/`.
+- x3. **`package.toml`**, with a `[publish]` table: the version, licence and description both
+  packages carry, and the page a user reads on PyPI and crates.io (`readme`).
 - x4. **`exports` in port.json**: `{"module": "<port>.cinch", "cases": "conformance/routes"}`, with
   the module, the cases, `package.toml` and the files it names in `ship`, and cinch-bindings'
   `project` shipped as a source (it holds the routes, the loader, the macro and the case harness).

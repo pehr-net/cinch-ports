@@ -43,6 +43,7 @@ class ExportsStep(unittest.TestCase):
     def test_offered_and_shipped(self):
         port = self.port(exports={'module': 'demo.cinch', 'cases': 'cases'})
         self.assertEqual(port.steps['package']['args'], ['package'])
+        self.assertEqual(port.steps['exports-check']['args'], ['check'])
         self.assertEqual(port.steps['exports']['bring_back'],
                          [{'from': exports.RESULT_NAME, 'to': 'cases/result.json', 'as': 'file'}])
         self.assertIn('cases/result.json', port.results)
@@ -66,7 +67,7 @@ class ExportsStep(unittest.TestCase):
 
     def test_not_offered_without_exports(self):
         port = self.port()
-        self.assertFalse({'package', 'exports'} & set(port.steps))
+        self.assertFalse({'exports-check', 'package', 'exports'} & set(port.steps))
         with tarfile.open(fileobj=io.BytesIO(port.pack())) as tar:
             self.assertNotIn('.portkit/exports.sh', tar.getnames())
 
@@ -82,6 +83,34 @@ class ExportsStep(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(SystemExit) as e:
                 self.port(exports=bad)
             self.assertIn('exports', str(e.exception))
+
+
+class Check(unittest.TestCase):
+    """`exports-check` with a stand-in for lint.py and for the driver: it runs both, whatever the
+    first says, and passes only when both do."""
+
+    def step(self, lint, build):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / 'project/cases').mkdir(parents=True)
+            (root / 'project/cases/lint.py').write_text(f'import sys; print("lint", *sys.argv[1:]); sys.exit({lint})\n')
+            driver = root / 'driver'
+            driver.write_text(f'#!/bin/sh\necho "driver $*"; exit {build}\n')
+            driver.chmod(0o755)
+            (root / 'port.json').write_text(json.dumps({'exports': {'module': 'demo.cinch', 'cases': 'cases'}}))
+            return subprocess.run([sys.executable, '-I', str(Path(exports.__file__).resolve()), 'check'], cwd=root, capture_output=True, text=True, check=False,
+                                  env={'PORT_CACHE': tmp, 'CINCH_PROJECT': str(driver), 'CINCH_STAGE3': 's3', 'CINCH_STAGE3_CACHE': 'c'})
+
+    def test_both_run_and_both_must_pass(self):
+        for lint, build, said in ((0, 0, None), (1, 0, 'lint.py found faults'), (0, 1, 'the module does not compile'),
+                                  (1, 1, 'lint.py found faults and the module does not compile')):
+            with self.subTest(lint=lint, build=build):
+                done = self.step(lint, build)
+                self.assertIn('lint demo.cinch cases', done.stdout)
+                self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared demo.cinch')
+                self.assertEqual(done.returncode, 1 if said else 0)
+                if said:
+                    self.assertEqual(done.stderr.strip(), f'exports: {said}')
 
 
 class Standing(unittest.TestCase):
