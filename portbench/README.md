@@ -33,7 +33,8 @@ This one, run in the port's checkout, rewrites `bench/report/` (a README.md with
 newest first, and one SVG chart per record) and the README's speed section between
 `<!-- portbench:begin -->` and `<!-- portbench:end -->`. A port with more than one bench
 (a record's `bench`) gives each other bench its own pair, `<!-- portbench:begin NAME -->` and
-`<!-- portbench:end NAME -->`, filled from that bench's newest record. It reads nothing but
+`<!-- portbench:end NAME -->`, filled from that bench's newest record. The speed section takes the newest
+record of Cinch without patches; the newest one made with patches of ours fills the pair named `patched`. It reads nothing but
 the records, so a rerun writes the same bytes.
 
 ```bash
@@ -229,7 +230,7 @@ meets the reviewed method ("Integrity"). Where it does not:
   record's section in it, at the top of the README's speed section, and in every chart's
   subtitle. The label names the record's machine, its `load_avg` at the start of the run and its
   `clock`, and says the figures have not been reviewed for integrity.
-- tally.py does the same at the top of results.md, naming each entry whose newest record is
+- tally.py does the same at the top of results.md, naming each entry whose newest record without patches is
   unreviewed, and in the subtitle of results.svg.
 
 The label is driven by the records alone. record.py checks the record against the method as it

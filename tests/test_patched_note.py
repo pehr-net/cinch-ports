@@ -3,8 +3,10 @@ reader's own build, and an upstream pinned as an archive is named by its hash.""
 import json
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'portbench'))
 try:
@@ -30,14 +32,30 @@ class PatchedNote(unittest.TestCase):
         self.assertIn('`cinch build`', note)
         self.assertNotIn('0011', note)
 
-    def test_a_tally_names_the_ports_whose_compiler_was_patched(self):
-        mixed = render.patched_note([ctx(), ctx('0074-x.patch')], ['plain', 'patched'])
-        self.assertTrue(mixed.startswith('For patched, Cinch was built with patches of ours'), mixed)
-        self.assertIn('every other figure is of Cinch without patches', mixed)
-        several = render.patched_note([ctx('0074-x.patch')] * 3 + [ctx()], ['a', 'b', 'c', 'plain'])
-        self.assertTrue(several.startswith('For a, b and c, Cinch was built'), several)
-        self.assertTrue(render.patched_note([ctx('0074-x.patch')], ['patched']).startswith('Cinch was built here'))
-        self.assertEqual(render.patched_note([ctx()], ['plain']), '')
+    def test_a_record_with_any_change_of_ours_is_not_cinch_as_it_is(self):
+        plain = {'compiler': {'patches': [], 'tree_diff_sha256': None}, 'implementations': {}}
+        self.assertFalse(render.patched(plain))
+        self.assertTrue(render.as_users_build(plain))
+        for c in ({'patches': [{'file': '0074-x.patch'}]}, {'patches': None}, {'patches': [], 'tree_diff_sha256': 'ab'}):
+            self.assertTrue(render.patched({'compiler': c, 'implementations': {}}), c)
+            self.assertTrue(render.patched({**plain, 'implementations': {'cinch': {'compiler': c}}}), c)
+
+    def test_a_readme_gives_patched_figures_in_a_section_of_their_own(self):
+        with tempfile.TemporaryDirectory() as d:
+            port = Path(d)
+            (port / 'bench' / 'results').mkdir(parents=True)
+            (port / 'bench' / 'results' / '1.json').write_text('{}')
+            (port / 'README.md').write_text('\n'.join(x for b in ('compare', 'patched') for x in render.markers(b)))
+            for ours, plain, own in (([ctx('0074-x.patch')], 'Not timed yet with Cinch as it is', 'FIGURES 0'), ([ctx('0074-x.patch'), ctx()], 'FIGURES 1', 'FIGURES 0')):
+                recs = [(f'{n}.json', types.SimpleNamespace(bench='compare', context={**c, 'port': 'p', 'review': 1})) for n, c in enumerate(ours)]
+                true = render.readme_section
+                fake = lambda s, name, svg, bench: true(s, name, svg, bench) if s is None else f'{render.markers(bench)[0]}FIGURES {name[0]}{render.markers(bench)[1]}'
+                with (mock.patch.object(render, 'records', lambda _, r=recs: r), mock.patch.object(render, 'chart'), mock.patch.object(render, 'section', lambda *a: ''),
+                      mock.patch.object(render, 'readme_section', fake), mock.patch.object(sys, 'argv', ['render.py', d])):
+                    render.main()
+                first, second = (port / 'README.md').read_text().split(render.markers('patched')[0])
+                self.assertIn(plain, first)
+                self.assertIn(own, second)
 
     def test_scalar_imports_need_the_driver_wherever_the_patch_is_recorded(self):
         for c in (ctx('0011-x.patch'), ctx(own=['0011-x.patch'])):

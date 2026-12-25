@@ -43,6 +43,7 @@ import record  # this directory's record.py: the method's checks
 HERE = Path(__file__).resolve().parent
 SOURCE = "portbench render.py"
 BEGIN, END = "<!-- portbench:begin -->", "<!-- portbench:end -->"
+PATCHED = "patched"   # the README section of the comparison made with patches of ours
 
 
 def markers(bench):
@@ -73,9 +74,8 @@ def patch_numbers(patches):
     return ", ".join(runs) or "none"
 
 
-def patched_note(ctxs, names=()):
-    """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any.
-    `names`, one for each of `ctxs`, says whose figures those are where the others' compiler had none."""
+def patched_note(ctxs):
+    """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any."""
     files = [p["file"] for ctx in ctxs for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx["implementations"].values())]
              for p in (c or {}).get("patches") or []]
     driver = ("These programs were built with an option of our driver, `cinch-project --scalar-imports`, which "
@@ -83,20 +83,21 @@ def patched_note(ctxs, names=()):
               if any((ctx.get("build") or {}).get("scalar_imports") for ctx in ctxs) else "")
     if not files:
         return driver
-    whose = [n for n, ctx in zip(names, ctxs, strict=False) if patched_note([{**ctx, "build": {}}])]
-    where, figures = "Cinch was built here", "these figures"
-    if 0 < len(whose) < len(ctxs):
-        where = f"For {', '.join(whose[:-1])}{' and ' if len(whose) > 1 else ''}{whose[-1]}, Cinch was built"
-        figures = "those figures; every other figure is of Cinch without patches"
-    return (f"{where} with patches of ours that Cinch does not have yet, so a program you build with "
-            f"Cinch's own `cinch build` may be slower than {figures}."
+    return ("Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with "
+            "Cinch's own `cinch build` may be slower than these figures."
             + (" Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it."
                if any(patch_number(f) == "0011" for f in files) else "")) + (" " + driver if driver else "")
 
 
+def patched(ctx):
+    """Whether Cinch had changes of ours in a record: patches, a tree that differs, or patches nobody recorded."""
+    compilers = [c for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx.get("implementations", {}).values())] if c]
+    return any(c.get("patches", ()) is None or c.get("patches") or c.get("tree_diff_sha256") for c in compilers)
+
+
 def as_users_build(ctx):
-    """Whether a record's program was built as `cinch build` builds one: without the driver's `--scalar-imports`."""
-    return not (ctx.get("build") or {}).get("scalar_imports")
+    """Whether a record's program was built as `cinch build` builds one: by Cinch as it is, without the driver's `--scalar-imports`."""
+    return not (ctx.get("build") or {}).get("scalar_imports") and not patched(ctx)
 
 
 def compiler_text(c):
@@ -523,9 +524,12 @@ def section(summary, record_name, svg, level="##", svg_dir="."):
             f"{results_table(summary)}{extra_lines(summary)}{patches_appendix(summary.context)}\n")
 
 
-def readme_section(summary, record_name, svg):
+def readme_section(summary, record_name, svg, bench):
+    begin, end = markers(bench)
+    if summary is None:
+        return (f"{begin}\n<!-- {header('the records in bench/results/ (by a bench run)')} -->\n\n"
+                f"**Not timed yet with Cinch as it is.** Every run so far was of Cinch with patches of ours that it does not have.\n{end}")
     ctx = summary.context
-    begin, end = markers(summary.bench)
     rounds = max(len(s) for c in summary.cases for s in c.samples.values())
     return (f"{begin}\n<!-- {header('the records in bench/results/ (by a bench run)')} -->\n\n"
             f"{label_line(ctx)}{title(ctx)}: {machine_line(ctx)}; {compiler_line(ctx)}. "
@@ -607,14 +611,17 @@ def main():
     text = readme.read_text()
     newest = {}
     # Newest first, so the first of each bench is its newest; one built with `--scalar-imports` only where there is no other.
+    # The comparison is of Cinch as it is; one of a patched Cinch has a section of its own, `patched`.
     for name, summary in sorted(recs, key=lambda r: not as_users_build(r[1].context)):
-        newest.setdefault(summary.bench, (name, summary))
+        newest.setdefault(PATCHED if summary.bench == "compare" and patched(summary.context) else summary.bench, (name, summary))
+    if PATCHED in newest:
+        newest.setdefault("compare", (None, None))
     for bench, (name, summary) in newest.items():
         begin, end = markers(bench)
         if begin in text and end in text:
             head, rest = text.split(begin, 1)
             _, tail = rest.split(end, 1)
-            text = head + readme_section(summary, name, Path(name).with_suffix(".svg").name) + tail
+            text = head + readme_section(summary, name, name and Path(name).with_suffix(".svg").name, bench) + tail
             print(f"{readme}: {bench} section rewritten")
         else:
             print(f"{readme}: no {begin} ... {end} markers, {bench} left out", file=sys.stderr)

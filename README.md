@@ -339,6 +339,15 @@ covered, and an unreviewed record renders with "Preliminary" at the top of the r
 speed section and every chart. A port drops the label by a reviewed record, never by editing a
 report.
 
+**A port's headline is Cinch as it is, without patches.** That is what someone who installs Cinch will get.
+
+- e11. The README's speed section, its chart, and every sentence about the port's speed come from a record of
+  Cinch without patches. They name the options of the driver that built it (`--opt 2`, and any other).
+- e12. Figures of a Cinch with patches of ours go in a section of their own, between `<!-- portbench:begin patched -->`
+  and `<!-- portbench:end patched -->`, after the headline. The results page leaves them out.
+- e13. Until there is a record without patches, the speed section says that the port has not been timed yet with
+  Cinch as it is. If a trial shows it slower there, the README says so, and that it was a trial.
+
 Done: one committed record, its report, and the README's speed section rendered from it.
 
 ### m8. Friction to the Patch Series
@@ -519,7 +528,7 @@ a function a more exact type, the other wraps it.
   follows. Agreement with the library a port was translated from shows a faithful translation, not
   that both are right; where no independent judge is known, the README says that;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
-  and the README's speed section is rendered from it, labelled Preliminary until
+  of Cinch without patches (e11), and the README's speed section is rendered from it, labelled Preliminary until
   the record is reviewed (m7); `bench/checks.json` says what each side checks of its input, and the record is
   made with both sides checking the same things, or the README says why they can't (e7 to e10);
 - g4. friction items are filed with numbers, and the README cites them;

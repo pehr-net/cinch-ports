@@ -85,6 +85,7 @@ class Entry:
     commit: str = ""                 # the commit that last wrote the record
     record: str = ""                 # its name under bench/results/
     summary: an.Summary | None = None
+    patched: bool = False            # whether it has a record made with patches of ours, which this page leaves out
     cases: list = field(default_factory=list)
     conformance: dict | None = None
     upstream: dict | None = None     # portkit.ledger.figures: pending, untriaged, oldest_pending_days
@@ -129,9 +130,10 @@ def find_record(entry):
         s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
             continue
-        if not render.as_users_build(s.context):   # its figures are the port's report's, never this table's
-            continue
         cases = [c for c in s.cases if registry.owns(c.name, entry.port["cases"], entry.others)]
+        if not render.as_users_build(s.context):   # its figures are the port's report's, never this page's
+            entry.patched |= bool(cases) and render.patched(s.context)
+            continue
         if cases and (best is None or s.context["date"] > best[1].context["date"]):
             best = (name, s, cases)
     if best:
@@ -610,7 +612,7 @@ def sources_lines(entries, public):
             lines.append(f"- {named} at `{e.commit}` ({e.ref}): `bench/results/{e.record}`, "
                          f"{render.title(e.summary.context)}; its full report is the repository's bench/report/README.md")
         elif not public:
-            lines.append(f"- {named}: " + ("no checkout given" if e.repo is None else f"no record committed at `{e.ref}` yet"))
+            lines.append(f"- {named}: " + ("no checkout given" if e.repo is None else "its records are of a Cinch with patches of ours; none yet of Cinch as it is" if e.patched else f"no record committed at `{e.ref}` yet"))
         if not public:
             lines += [f"  - {p}" for p in e.problems]
     return lines
@@ -626,7 +628,8 @@ def write(out, entries, public):
     out.mkdir(parents=True, exist_ok=True)
     chart(sp, timed, out / "results.svg", edit)
     unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
-    patched = render.patched_note([e.summary.context for e in timed], [e.name for e in timed])
+    waiting = [e.name for e in entries if e.patched and not e.summary]
+    waiting = " and ".join(filter(None, [", ".join(waiting[:-1]), *waiting[-1:]]))
     note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + ". What of a ratio is due to that has not been measured."
             if any(sp.notes.values()) else "")
     if any("checks not compared" in c.values() for c in sp.checks.values()):
@@ -648,7 +651,7 @@ def write(out, entries, public):
         rows = []
         for e in entries:
             ctx = e.summary.context if e.summary else None
-            run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
+            run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else "none yet of Cinch without patches" if e.patched else ""
             keys = each_line(e, lambda x: f"{x.proofs['proved']}" + (held(x.proofs) if x.proofs["proved"] else "") if x.proofs else NONE)
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {each_line(e, conformance_cell)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {mean(e.name, 'rust')} | {mean(e.name, 'python')} |")
@@ -678,7 +681,10 @@ def write(out, entries, public):
         f"round of one process. The chart shows every round and each median's 95% interval; the line "
         f"under the cases says which differences are significant. A figure holds for its machine and "
         f"compiler, which every row names.\n\n"
-        + (f"{patched}\n\n" if patched else "") +
+        + ("Every figure is of Cinch as it is, without patches of ours, built by our driver `cinch-project` at "
+           + " or ".join(sorted({f"`--opt {e.summary.context['build']['opt']}`" for e in timed})) + "."
+           + (f" {waiting} {'have' if ' and ' in waiting else 'has'} been timed only on a Cinch with patches of ours, which this page leaves out; "
+              "Cinch as it is may be much slower there." if waiting else "") + "\n\n") +
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
         + ("" if public else coverage_section(entries)) +

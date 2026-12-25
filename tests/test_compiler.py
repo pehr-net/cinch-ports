@@ -163,20 +163,22 @@ class Said(unittest.TestCase):
             self.assertEqual((tally.released(d, 'main'), tally.released(d, 'v0.1.1')), ('0.1.2', '0.1.1'))
 
     def test_the_page_takes_the_newest_record_a_user_could_build(self):
-        built = {'bench/results/1.json': None, 'bench/results/2.json': False, 'bench/results/3.json': True}
+        built = {'bench/results/1.json': None, 'bench/results/2.json': False, 'bench/results/3.json': True, 'bench/results/4.json': False}
 
         def git(repo, *args):
             return ' '.join(built) if args[0] == 'ls-tree' else 'abc' if args[0] == 'log' else args[1].partition(':')[2]
 
         def summary(name):
             return types.SimpleNamespace(bench='compare', cases=[types.SimpleNamespace(name='c')],
-                                         context={'date': name, 'build': {'scalar_imports': built[name]}})
+                                         context={'date': name, 'build': {'scalar_imports': built[name]},
+                                                  'compiler': {'patches': [{'file': '0074-x.patch'}] if '4' in name else []}})
         entry = tally.Entry({'name': 'a', 'cases': None}, 'main', Path())
         with (mock.patch.object(tally, 'git', git), mock.patch.object(tally.json, 'loads', lambda t: {}),
               mock.patch.object(tally.an, 'load', lambda text, origin: text), mock.patch.object(tally.an, 'summarise', summary),
               mock.patch.object(tally.an, 'words', lambda s, doc: s)):
             tally.find_record(entry)
         self.assertEqual(entry.record, '2.json')
+        self.assertTrue(entry.patched)
 
 
 class Shipped(unittest.TestCase):
