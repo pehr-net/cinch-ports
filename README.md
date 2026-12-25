@@ -614,7 +614,11 @@ is packed, and reaches the step as `$PORT_COMMIT`; the record comes back from th
 Two runs of one checkout at once (a probe while a compare runs, a chain of steps started twice)
 are kept apart the same way, one level down: each invocation of `run.py` gets a run id, and
 `PORT_TREE` and `PORT_OUT` carry it too, so a second ship never replaces the tree a running
-step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs. The
+step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs: a second
+run of the kit's `prove`, `exports` or `guards` waits for the first. A step of the port's own that
+builds under `PORT_CACHE` does the same (`flock "$PORT_CACHE/NAME.lock"`), or builds in a
+directory of its own, since `cinch-project` keeps its work at fixed names under `--out` and two
+builds into one directory can take each other's program and report success. The
 driver removes the run's tree and output when its step ends and anything it brings back is
 back; `--keep` leaves them and prints where. What a killed run leaves has no writer to remove
 it, so every ship of a port removes that port's trees and outputs a day old, in any lane: a
