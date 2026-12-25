@@ -25,7 +25,8 @@ Last, every export is given one large input for each argument that is bytes: 16 
 export's first accepted case, repeated, its other arguments unchanged. Any answer or refusal will do, the same
 from both; a crash, a leak or no answer in LARGE_SECONDS fails the step. It shows that the length alone does
 not end a caller's process, and not that every input of that length is handled: most formats refuse the
-repetition after its first copy.
+repetition after its first copy. That is for a long route case that succeeds (`without_long`), which
+the port writes, and without which the tally does not count the export as callable.
 
 Standard library only: this runs with `python3 -I`.
 """
@@ -53,6 +54,7 @@ CRATE_LIMIT = 10 << 20   # bytes, what crates.io takes
 LARGE = 16 << 20         # bytes, one large input
 LARGE_LEAST = 1 << 20    # the smallest size port.json may state for a slow export
 LARGE_SECONDS = 120
+LONG = 500_000           # bytes, in or out, of a long route case: at 4 bytes an item, a frame each fills CASE_STACK
 # The harness's own crates (project/cases/check.rs), which a machine's crate cache must hold:
 # the build sandbox has no network.
 HARNESS = {'serde_json': '1.0.157', 'sha2': '0.11.3'}
@@ -61,9 +63,12 @@ HARNESS = {'serde_json': '1.0.157', 'sha2': '0.11.3'}
 def faults(entry, shipped):
     """What is wrong with port.json's `exports`, as sentences; `shipped(path)` says whether `ship`
     covers a path."""
-    if (not isinstance(entry, dict) or set(entry) - {'large'} != {'module', 'cases'}
-            or not all(isinstance(v, str) and v for k, v in entry.items() if k != 'large')):
-        return ["exports must hold 'module' (the exports module, a .cinch file) and 'cases' (its route cases' directory), and may hold 'large'"]
+    if (not isinstance(entry, dict) or set(entry) - {'large', 'bounded'} != {'module', 'cases'}
+            or not all(isinstance(entry[k], str) and entry[k] for k in ('module', 'cases'))):
+        return ["exports must hold 'module' (the exports module, a .cinch file) and 'cases' (its route cases' directory), and may hold 'large' and 'bounded'"]
+    bounded = entry.get('bounded', {})
+    if not isinstance(bounded, dict) or not all(isinstance(why, str) and why for why in bounded.values()):
+        return ['exports: bounded is {export: why no input it accepts can be long}']
     large = entry.get('large', {})
     if not isinstance(large, dict) or not all(type(n) is int and LARGE_LEAST <= n < LARGE for n in large.values()):
         return [f"exports: large is {{export: bytes}}, a size from {LARGE_LEAST} to under {LARGE} for an export too slow for {LARGE}"]
@@ -84,24 +89,42 @@ def blob(data):
     return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
-def standing(entry, result, blob_at, prefix=None, others=()):
+def without_long(entry, listed, answers, size_of):
+    """The exports among the cases `listed` that take bytes and have no long case that succeeded: one of
+    LONG bytes, an argument's or the answer's, not a refusal, and among `answers`, {case: answer}. An export
+    port.json calls `bounded` needs none. `size_of(name)` is the bytes of a file beside the cases."""
+    longest = {}
+    for case in listed:
+        sizes = [size_of(a['file']) if 'file' in a else len(a['hex']) // 2 for a in case['args'] if isinstance(a, dict)]
+        if not sizes or case['export'] in entry.get('bounded', {}):
+            continue
+        said = answers.get(case['name'], 'refused').split()
+        if said[0] == 'bytes':
+            sizes.append(int(said[1]))
+        longest[case['export']] = max(longest.get(case['export'], 0), 0 if said[0] == 'refused' or 'error' in case else max(sizes))
+    return sorted(e for e, n in longest.items() if n < LONG)
+
+
+def standing(entry, result, blob_at, prefix=None, others=(), listed=(), size_of=None):
     """{'state', 'cases', 'date'} of the port's exports at a ref, for the tally: port.json's
     `exports`, the committed result (or None) and `blob_at(path)`; for a registry part, the
     cases whose names start with `prefix`, and for a whole repository those under none of `others`,
     its parts' prefixes. None where the port, or the part, exports nothing.
-    `large` says whether every export was also given its large inputs.
+    `large` says whether every export was also given its large inputs, and `short` names those without
+    a long case that succeeded (`without_long`), by the cases `listed` at the ref.
     `unchecked` without a result, `stale` when a file it was made from has changed since."""
     from portkit import registry    # the tally's side only: the step's own runs stand alone
     if not entry:
         return None
     if not result:
-        return {'state': 'unchecked', 'cases': 0, 'date': None, 'large': False} if prefix is None else None
+        return {'state': 'unchecked', 'cases': 0, 'date': None, 'large': False, 'short': []} if prefix is None else None
     mine = [c for c in result['cases'] if registry.owns(c, prefix, others)]
     if not mine:
         return None
     stale = result['module'] != entry['module'] or any(blob_at(p) != h for p, h in result['files'].items())
     return {'state': 'stale' if stale else 'passed', 'cases': len(mine), 'date': result['date'][:10],
-            'large': 'large' in result}
+            'large': 'large' in result,
+            'short': without_long(entry, [c for c in listed if registry.owns(c['name'], prefix, others)], result['cases'], size_of)}
 
 
 def fail(message):
@@ -363,6 +386,10 @@ def test(entry, out, made):
         print(f'{n}: rust {by_rust.get(n)}, python {by_python.get(n)}')
     if differ or not rust or not py:
         fail('not every case holds from both languages')
+    if unknown := sorted(set(entry.get('bounded', {})) - {c['export'] for c in listed}):
+        fail(f'bounded names {", ".join(unknown)}, which no route case calls')
+    if short := without_long(entry, listed, by_rust, lambda name: (cases / name).stat().st_size):
+        print(f'exports: not yet callable by the kit\'s measure, no route case of {LONG:,} bytes that succeeds: {", ".join(short)}')
     large = run_large(entry, listed, cases, {'rust': [program], 'python': by_check}, away)
     edges = boundary(python, imported, cases, away)
     inputs = [*reached(entry['module']), 'package.toml',

@@ -27,8 +27,8 @@ proof is about; `false` a directory of entry programs, each a deliberately false
 the claim, every one of which Stage 3 must refuse with a proof refusal. The step builds each,
 records a git blob hash of every file it read and the compiler that checked them
 (compiler_facts), and writes PORT_OUT/proofs-result.json, which run.py brings back to
-proofs/result.json. It exits 0 whenever it wrote a result: a claim that
-fails is a fact the result records, not a failure of the step.
+proofs/result.json. Its last line counts the claims that
+fail and the false programs that were not refused; with any, it exits 3, and the result comes back all the same.
 
 `cites` names claims of the port's dependencies its proof rests on, each REPOSITORY:NAME with
 NAME as that repository's port.json writes it (PART:KEY for a part). The step records, per
@@ -107,6 +107,9 @@ WORST = ('proved', 'partial', 'unanswered', 'unchecked', 'stale', 'failing')
 REPO = re.compile(r'[a-z0-9][a-z0-9-]*')
 RESULT_NAME = 'proofs-result.json'
 TAIL = 12   # lines of a failed build kept in the result
+
+
+UNHELD = 3  # portkit.runner's, which this file, shipped alone, cannot import
 
 
 def blob(data):
@@ -614,6 +617,18 @@ def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, f
     return claims
 
 
+def unheld(claims, env):
+    """(the claims of a prove result that fail, the false programs Stage 3 did not refuse), as names: the state
+    standing() would give each, on the tree the step ran in."""
+    def failing(name, r):
+        if 'outcome' in r:
+            return r['outcome'] == 'failing'
+        return (not r['built'] or any(x['faults'] for x in r.get('copies', {}).values())
+                or bool(environment_module().undeclared(env, split(name)[0], r.get('assumed') or [])))
+    return ([n for n, r in claims.items() if failing(n, r)],
+            [f for r in claims.values() for f, got in r['false'].items() if got != 'refused'])
+
+
 def run(argv):
     opt = argv[argv.index('--opt') + 1] if '--opt' in argv else '2'
     root = Path('.')
@@ -629,7 +644,10 @@ def run(argv):
     out = Path(os.environ['PORT_OUT']) / RESULT_NAME
     out.write_text(json.dumps(result, indent=1) + '\n')
     print(f'wrote {out}')
-    return 0
+    failing, accepted = unheld(claims, doc.get('environment'))
+    print(f"{len(claims)} claims run: {len(failing)} failing{': ' + ', '.join(failing) if failing else ''}; {sum(len(r['false']) for r in claims.values())} "
+          f"false programs: {len(accepted)} not refused{': ' + ', '.join(accepted) if accepted else ''}")
+    return UNHELD if failing or accepted else 0
 
 
 if __name__ == '__main__':

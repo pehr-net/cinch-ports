@@ -162,10 +162,8 @@ pass the field as a parameter.
 - c5. **Counting a Nat down** needs no other fact: `#[decreases(left)]`, `if left == 0 then ... else
   ... (left - 1)`, with the rising index as a second parameter. SLH-DSA's 15 such
   loops, and its two recursions on a tree's height, build this way.
-- c7. **No attribute proves a stack claim.** Stage 3 at `dd48b4847` accepts a false `#[stack("constant")]`,
-  `#[recursion("tail")]`, `#[recursion("none")]` or `#![profile("jpl")]` without a message, and any name
-  it does not know, so a misspelt attribute says nothing either. It does refuse a false `#[no-alloc]`.
-  State a stack claim by c6, or as read from the source or tested on a long input, and say which.
+- c7. **Do not rest a stack claim on an attribute** (`#[stack(...)]`, `#[recursion(...)]`, `#![profile(...)]`).
+  State it by c6, or as read from the source or tested on a long input, and say which.
 
 ## Facts across functions and modules
 
@@ -199,8 +197,7 @@ pass the field as a parameter.
 - d4. Arrow: b2 holds for a field or `len-i64`. When the load's precondition calls a function of your
   own (`i < window-len w`), a let-bound copy gives no fact about it, and on plain Stage 3 neither does
   a guard that calls it again. State the bound over a field or `len-i64` instead. The two patches that
-  read such a guard, 0009 and 0003, are held: with them a fact about a buffer can outlive a write to it.
-  Do not rest a claim on a proof about a buffer's contents across a write; restate it after the write.
+  read such a guard, 0009 and 0003, are held.
 - d5. Arrow: a size read from a file is multiplied with `checked-mul-i64`, overflow counting as too
   long. A wrapping product can come out small and pass the bounds test.
 
@@ -253,8 +250,8 @@ piece below passed on plain dd48b4847; the two assembled Adler-32 proofs are not
   and state one lemma per length, under the loop's own stop test. Protocol Buffers' varints, up to
   ten bytes over every I64, pass in the budget: they use shifts, masks and ORs, no 64-bit sums. This
   does not show that the loop takes the steps in order; that is left to tests.
-- g7. **Write a bound as a mask.** Where comparisons bound two variables that are then ORed and shifted,
-  `bv_decide` can say "disproved" of a true lemma. The bound as a mask, `bit-and-i64 c 0x1FFFFF`, proves it.
+- g7. **Write a bound as a mask** where two bounded variables are then ORed and shifted: `bv_decide` proves
+  the lemma with `bit-and-i64 c 0x1FFFFF`, and may not with the bound as a comparison.
 - g8. **Write a measure's constant in decimal**: `#[decreases]` took `1114112` and not `0x110000`.
 
 ## Show the proof is about something

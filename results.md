@@ -2,19 +2,19 @@
 
 # Cinch Ports: results
 
-**Preliminary.** The figures of cinch-arrow, cinch-parquet, cinch-ml-dsa, cinch-slh-dsa are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
+**Preliminary.** The figures of cinch-arrow, cinch-parquet are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
 
 Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: below 1, Cinch is faster. It is the median over rounds of the two times measured in the same round of one process. The chart shows every round and each median's 95% interval; the line under the cases says which differences are significant. A figure holds for its machine and compiler, which every row names.
 
 Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with Cinch's own `cinch build` may be slower than these figures. Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it.
 
-![Cinch Ports: Cinch is 3.1x slower than the Rust crate and about as fast as the Python package, geometric mean over 6 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25 · Preliminary, not all reviewed](results.svg)
+![Cinch Ports: Cinch is 3.1x slower than the Rust crate and 1.2x faster than the Python package, geometric mean over 5 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25 · Preliminary, not all reviewed](results.svg)
 
 Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
 
 ## Per port
 
-Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and from Python through the port's packages (stale: a file they were made from has changed since), and the geometric mean over its cases of its newest run.
+Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack; no long input yet: the exports without a case of 500,000 bytes that succeeds), and the geometric mean over its cases of its newest run.
 
 **Each entry of the registry, its status and its speed, `ports/tally/2026-12-25`: Cinch's time over its Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**
 
@@ -22,28 +22,28 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 |---|---|---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | 91 of 91 (arrow-testing's gold integration files, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-arrow/compute | Arrow compute kernels | started | - | 0 pending | 0 | - |  |  |  |
-| cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
-| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
+| cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25, small inputs only, no long input yet: verify | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
+| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25, small inputs only, no long input yet: reencode, validate | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
 | cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 with patches now held (0003, 0009) | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
-| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 21282 of 21282 (deflate, 2026-12-25) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25 |  |  |  |
-| cinch-compression/lz4 | LZ4 | conformant | 33060 of 33060 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25 |  |  |  |
-| cinch-compression/snappy | Snappy | conformant | 23074 of 23074 (snappy, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25 |  |  |  |
-| cinch-compression/zstd | Zstandard | conformant | 31380 of 31380 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25 |  |  |  |
-| cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
-| cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25 |  |  |  |
-| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25 | 2026-12-25 on cincha, `dd48b4847` | 3.51 | 4.81 |
-| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25 | 2026-12-25 on cincha, `dd48b4847` | 2.93 | 2.23 |
-| cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 32 cases, 2026-12-25, stale |  |  |  |
-| cinch-unicode | Unicode normalization | started | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 340 cases, 2026-12-25 |  |  |  |
+| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 21282 of 21282 (deflate, 2026-12-25) | 7 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25, no long input yet: gzip_decompress, inflate, zlib_decompress |  |  |  |
+| cinch-compression/lz4 | LZ4 | conformant | 33060 of 33060 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25, no long input yet: lz4_block_compress, lz4_block_decompress, lz4_frame_compress, lz4_frame_decompress |  |  |  |
+| cinch-compression/snappy | Snappy | conformant | 23074 of 23074 (snappy, 2026-12-25) | 8 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25, no long input yet: snappy_compress, snappy_decompress, snappy_frame_compress, snappy_frame_decompress |  |  |  |
+| cinch-compression/zstd | Zstandard | conformant | 31380 of 31380 (zstd, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25, no long input yet: zstd_decompress_with_dictionary |  |  |  |
+| cinch-compression/brotli | Brotli | conformant | 12224 of 12224 (brotli, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 8 | 13 cases, 2026-12-25 |  |  |  |
+| cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 4 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25, no long input yet: bzip2_decompress |  |  |  |
+| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25, small inputs only, no long input yet: verify | 2026-12-25 on chatg, `dd48b4847` | 3.42 | 3.48 |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25, small inputs only, no long input yet: verify |  |  |  |
+| cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 45 cases, 2026-12-25 |  |  |  |
+| cinch-unicode | Unicode normalization | conformant | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 380 cases, 2026-12-25 |  |  |  |
 | cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | unchecked |  |  |  |
-| cinch-dwarf | DWARF debugging data | conformant | 9031 of 9031 (the DWARF sections of a C sample built every way the compilers here can, of a Rust program, and of damaged copies, read whole and held against gimli 0.34.1, which this port follows; the undamaged samples also against GNU readelf, llvm-dwarfdump and llvm-symbolizer, 2026-12-25) | 0 pending | 6 | 41 cases, 2026-12-25, stale |  |  |  |
+| cinch-dwarf | DWARF debugging data | conformant | 9031 of 9031 (the DWARF sections of a C sample built every way the compilers here can, of a Rust program, and of damaged copies, read whole and held against gimli 0.34.1, which this port follows; the undamaged samples also against GNU readelf, llvm-dwarfdump and llvm-symbolizer, 2026-12-25) | 0 pending | 6 | 52 cases, 2026-12-25 |  |  |  |
 | cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 4 | unchecked |  |  |  |
-| cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25 |  |  |  |
+| cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25, small inputs only, no long input yet: siphash13_tag128, siphash13_tag64, siphash24_tag128, siphash24_tag64, siphash24_verify128, siphash24_verify64 |  |  |  |
 | cinch-encoding | Character encodings | conformant | 184596 of 184596 (the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders, 2026-12-25) | 0 pending | 6 | unchecked |  |  |  |
-| cinch-nats | NATS client protocol | started | - | 0 pending | 0 | 25 cases, 2026-12-25, stale |  |  |  |
-| cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25 |  |  |  |
-| cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 0 | - |  |  |  |
-| **all ports** |  | | | | | | chatg, cincha; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.05** | **1.04** |
+| cinch-nats | NATS client protocol | conformant | 141268 of 141268 (generated client and server messages, whole, split, joined and damaged, read and written again, held against nats-server's parser for what a client sends and nats.c's for what a server sends; and header blocks, against nats.c's reader of headers and Python's email parser, 2026-12-25) | 0 pending | 6 | 27 cases, 2026-12-25 |  |  |  |
+| cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25, stale, no long input yet: stream_batch_len, validate |  |  |  |
+| cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 6 | - |  |  |  |
+| **all ports** |  | | | | | | chatg; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.06** | **0.834** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
 
@@ -72,37 +72,19 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 | cinch-parquet | decompress every page of the gzip-compressed file, decoding nothing (pages:gzip) | chatg, 12 cores | `e5cec2255` + 13 patches | 34008 | 371 |  |
 | cinch-parquet | read the lz4-compressed file into Arrow (read:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 252 | 4.84 | 3.68 |
 | cinch-parquet | decompress every page of the lz4-compressed file, decoding nothing (pages:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 120 | 12.0 |  |
-| cinch-ml-dsa | make 25 ML-DSA-44 key pairs, each from a 32-byte seed (keygen/44) | cincha, 8 cores | `dd48b4847` | 7.41 | 3.54 | 8.09 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-44 (sign/44) | cincha, 8 cores | `dd48b4847` | 27.4 | 4.94 | 8.98 |
-| cinch-ml-dsa | verify one ML-DSA-44 signature of a 1 KiB message 25 times (verify/44) | cincha, 8 cores | `dd48b4847` | 5.21 | 5.42 | 6.48 |
-| cinch-ml-dsa | make 25 ML-DSA-65 key pairs, each from a 32-byte seed (keygen/65) | cincha, 8 cores | `dd48b4847` | 11.3 | 3.31 | 7.49 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-65 (sign/65) | cincha, 8 cores | `dd48b4847` | 16.7 | 5.04 | 3.29 |
-| cinch-ml-dsa | verify one ML-DSA-65 signature of a 1 KiB message 25 times (verify/65) | cincha, 8 cores | `dd48b4847` | 6.01 | 5.18 | 5.32 |
-| cinch-ml-dsa | make 25 ML-DSA-87 key pairs, each from a 32-byte seed (keygen/87) | cincha, 8 cores | `dd48b4847` | 15.7 | 2.96 | 7.63 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-87 (sign/87) | cincha, 8 cores | `dd48b4847` | 42.7 | 4.17 | 7.35 |
-| cinch-ml-dsa | verify one ML-DSA-87 signature of a 1 KiB message 25 times (verify/87) | cincha, 8 cores | `dd48b4847` | 8.56 | 4.94 | 4.89 |
-| cinch-ml-dsa | make 1 MiB of SHAKE128 output from 34 bytes, 4 times (shake128/squeeze) | cincha, 8 cores | `dd48b4847` | 7.35 | 1.16 | 1.13 |
-| cinch-ml-dsa | hash 1 MiB with SHAKE256, 4 times (shake256/absorb) | cincha, 8 cores | `dd48b4847` | 16.9 | 1.70 | 1.66 |
-| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, small signatures) (keygen/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 135 | 5.38 | 3.84 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, small signatures) (sign/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 1002 | 5.10 | 3.53 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, small signatures) (verify/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 10.6 | 5.14 | 3.60 |
-| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, fast signing) (keygen/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 1.72 | 3.98 | 2.95 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, fast signing) (sign/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 40.1 | 4.19 | 3.20 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, fast signing) (verify/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 20.9 | 4.14 | 3.13 |
-| cinch-slh-dsa | make one key pair (SHA-2, 256-bit, small signatures) (keygen/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 88.4 | 4.12 | 3.04 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 256-bit, small signatures) (sign/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 1509 | 4.39 | 2.97 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 256-bit, small signatures) (verify/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 19.4 | 4.41 | 2.80 |
-| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, small signatures) (keygen/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 215 | 1.92 | 1.61 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, small signatures) (sign/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 1577 | 1.95 | 1.51 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, small signatures) (verify/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 15.5 | 1.84 | 1.60 |
-| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, fast signing) (keygen/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 3.14 | 1.90 | 1.51 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, fast signing) (sign/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 71.5 | 2.09 | 1.58 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, fast signing) (verify/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 42.9 | 1.99 | 1.63 |
-| cinch-slh-dsa | make one key pair (SHAKE, 256-bit, small signatures) (keygen/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 164 | 1.74 | 1.47 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 256-bit, small signatures) (sign/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 2395 | 1.89 | 1.58 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 256-bit, small signatures) (verify/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 25.5 | 1.79 | 1.52 |
+| cinch-ml-dsa | make 25 ML-DSA-44 key pairs, each from a 32-byte seed (keygen/44) | chatg, 12 cores | `dd48b4847` | 5.45 | 3.72 | 6.28 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-44 (sign/44) | chatg, 12 cores | `dd48b4847` | 17.3 | 4.65 | 6.63 |
+| cinch-ml-dsa | verify one ML-DSA-44 signature of a 1 KiB message 25 times (verify/44) | chatg, 12 cores | `dd48b4847` | 3.64 | 5.65 | 4.71 |
+| cinch-ml-dsa | make 25 ML-DSA-65 key pairs, each from a 32-byte seed (keygen/65) | chatg, 12 cores | `dd48b4847` | 7.86 | 3.24 | 4.67 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-65 (sign/65) | chatg, 12 cores | `dd48b4847` | 10.7 | 4.75 | 2.53 |
+| cinch-ml-dsa | verify one ML-DSA-65 signature of a 1 KiB message 25 times (verify/65) | chatg, 12 cores | `dd48b4847` | 4.24 | 5.21 | 3.40 |
+| cinch-ml-dsa | make 25 ML-DSA-87 key pairs, each from a 32-byte seed (keygen/87) | chatg, 12 cores | `dd48b4847` | 11.5 | 3.09 | 4.89 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-87 (sign/87) | chatg, 12 cores | `dd48b4847` | 27.6 | 3.95 | 5.31 |
+| cinch-ml-dsa | verify one ML-DSA-87 signature of a 1 KiB message 25 times (verify/87) | chatg, 12 cores | `dd48b4847` | 5.84 | 4.99 | 2.79 |
+| cinch-ml-dsa | make 1 MiB of SHAKE128 output from 34 bytes, 4 times (shake128/squeeze) | chatg, 12 cores | `dd48b4847` | 5.07 | ≈ 1.03 | 1.06 |
+| cinch-ml-dsa | hash 1 MiB with SHAKE256, 4 times (shake256/absorb) | chatg, 12 cores | `dd48b4847` | 11.0 | 1.51 | 1.50 |
 
-Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs).
+Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs) except those marked ≈.
 
 ## Proofs
 
@@ -119,6 +101,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-compression/lz4 | parser, kernel, effects | 19 | 7 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 25 | 25 |
 | cinch-compression/snappy | parser, kernel, effects | 19 | 8 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 20 | 20 |
 | cinch-compression/zstd | parser, kernel, effects | 19 | 7 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 15 | 15 |
+| cinch-compression/brotli | parser, kernel, effects | 19 | 8 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 22 | 22 |
 | cinch-compression/bzip2 | parser, kernel, effects | 19 | 8 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 33 | 33 |
 | cinch-ml-dsa | crypto, effects | 11 | 0 | 0 | 4 | 2 | 0 | 0 | 0 | 0 | 22 | 22 |
 | cinch-slh-dsa | crypto, effects | 11 | 5 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 32 | 32 |
@@ -129,9 +112,9 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-wasm | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 | cinch-siphash | crypto, effects | 11 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 14 |
 | cinch-encoding | parser, effects | 14 | 6 | 0 | 2 | 6 | 0 | 0 | 0 | 0 | 22 | 22 |
-| cinch-nats | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
+| cinch-nats | parser, effects | 14 | 6 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 8 | 8 |
 | cinch-zenoh | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 10 | 10 |
-| cinch-safetensors | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-safetensors | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 15 | 15 |
 
 - cinch-arrow (parser, kernel, effects): 0 of 19 keys proved, 1 partial, 0 excluded, 0 failing, 5 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-arrow/compute (kernel, effects): 0 of 10 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
@@ -142,6 +125,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-compression/lz4 (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 25 of 25 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/snappy (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 20 of 20 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/zstd (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 11 excluded, 0 failing, 0 stale, 0 unchecked; 15 of 15 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-compression/brotli (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 10 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/bzip2 (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 10 excluded, 0 failing, 0 stale, 0 unchecked; 33 of 33 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-ml-dsa (crypto, effects): 0 of 11 keys proved, 4 partial, 2 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-slh-dsa (crypto, effects): 5 of 11 keys proved, 3 partial, 1 excluded, 0 failing, 0 stale, 0 unchecked; 32 of 32 false programs refused; checked with plain upstream `dd48b4847`
@@ -152,9 +136,9 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-wasm (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-siphash (crypto, effects): 5 of 11 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 14 of 14 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-encoding (parser, effects): 6 of 14 keys proved, 2 partial, 6 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-nats (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
+- cinch-nats (parser, effects): 6 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 8 of 8 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-zenoh (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 10 of 10 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-safetensors (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-safetensors (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 15 of 15 false programs refused; checked with plain upstream `dd48b4847`
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
@@ -263,6 +247,25 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `kernel/bounds`: excluded
   - `kernel/no-overflow`: excluded
   - `kernel/round-trip`: excluded
+- cinch-compression/brotli:
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `kernel/bounds`: proved
+  - `kernel/bounded-output`: proved
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
+  - `kernel/no-overflow`: excluded
+  - `kernel/matches-reference`: excluded
+  - `kernel/round-trip`: excluded
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
 - cinch-compression/bzip2:
   - `parser/bounds`: proved
   - `parser/no-fault`: proved
@@ -382,14 +385,14 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
 - cinch-nats:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
   - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `parser/bounds`: unchecked
-  - `parser/no-fault`: unchecked
-  - `parser/terminates`: unchecked
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
@@ -408,6 +411,21 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/round-trip`: partial (tested: that the loops take these steps in order and that a byte stored is the byte loaded; and whole messages, each written and read again (tests/session.cinch))
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
+- cinch-safetensors:
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `parser/verify-implies-safe-read`: partial (tested: that these steps over a whole list of tensors put each one inside the data, end to end with no two overlapping: conformance holds every accepted file against the format's rules, and tests/read.cinch has a case for each fault. tensor-bytes tests its range again before it copies)
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
@@ -431,7 +449,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-dwarf | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
 | cinch-wasm | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
 | cinch-encoding | 11 | 9 | 2 | 9 | 0 | 5 | no | no |
-| cinch-nats | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
+| cinch-nats | 10 | 7 | 3 | 9 | 0 | 5 | no | no |
 | cinch-zenoh | 14 | 11 | 3 | 9 | 0 | 5 | no | no |
 
 - cinch-arrow, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
@@ -473,9 +491,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-encoding, Trusted base: 11 rows stated, 9 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-encoding, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-encoding, environment: not answered (Trusted base not complete), so not closed
-- cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
-- cinch-nats, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
-- cinch-nats, environment: not answered (Trusted base and Isolation not complete), so not closed
+- cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-nats, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-nats, environment: not answered (Trusted base not complete), so not closed
 - cinch-zenoh, Trusted base: 14 rows stated, 11 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 2 not relied on; not answered: new-buffer-is-zero
 - cinch-zenoh, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-zenoh, environment: not answered (Trusted base not complete), so not closed
@@ -485,22 +503,22 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-arrow/compute](https://github.com/pehr-net/cinch-arrow): no record committed at `origin/main` yet
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-compression/deflate: no record committed at `origin/main` yet
-- cinch-compression/lz4: no record committed at `origin/main` yet
-- cinch-compression/snappy: no record committed at `origin/main` yet
-- cinch-compression/zstd: no record committed at `origin/main` yet
-- cinch-compression/brotli: no checkout given
-- cinch-compression/bzip2: no record committed at `origin/main` yet
-- cinch-ml-dsa at `f1654f2ff` (origin/main): `bench/results/2026-12-25T0612-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- cinch-slh-dsa at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- cinch-semver: no record committed at `main` yet
+- [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-parquet](https://github.com/pehr-net/cinch-parquet) at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-compression/deflate](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/lz4](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/snappy](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/zstd](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/brotli](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/bzip2](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa) at `aefb76a5a` (origin/main): `bench/results/2026-12-25T0725-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa): no record committed at `origin/main` yet
+- [cinch-semver](https://github.com/pehr-net/cinch-semver): no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
-- cinch-dwarf: no record committed at `main` yet
+- [cinch-dwarf](https://github.com/pehr-net/cinch-dwarf): no record committed at `main` yet
 - cinch-wasm: no record committed at `main` yet
-- cinch-siphash: no record committed at `main` yet
+- [cinch-siphash](https://github.com/pehr-net/cinch-siphash): no record committed at `main` yet
 - cinch-encoding: no record committed at `main` yet
 - cinch-nats: no record committed at `main` yet
 - cinch-zenoh: no record committed at `main` yet

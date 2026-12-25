@@ -32,6 +32,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portkit/systemd_ssh.py` | A runner for Linux machines over ssh, each step a sandboxed systemd unit, configured by your own runner file |
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
 | `portkit/exports.py` | The `package` and `exports` steps: a port as a wheel and a crate, tested from Python and Rust (m11) |
+| `portkit/coverage.py` | `coverage.json`: how much of the reference library a port has, tests and proves ("Feature coverage") |
 | `portkit/ledger.py` | `upstream-ledger.json`: its check, the tally's figures, and its one byte form |
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
@@ -450,11 +451,14 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
   named by the file.
 - x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
   names, taken from the port's gold and malformed cases. At least one case of each export succeeds
-  and one is refused. An export that reads or writes a sequence (fields, records, lines, symbols, blocks) also has
-  a long case that succeeds: about a million bytes of the format's smallest items, its answer
-  taken from another implementation. The step's own 16 MiB inputs don't stand in for it, since most
+  and one is refused. **Every export that takes bytes also has a long case that succeeds**: about a million
+  bytes of the format's smallest items (fields, records, lines, symbols, blocks), its answer
+  taken from another implementation. Without one of 500,000 bytes, in or out, the export doesn't count
+  as callable; where no input it accepts can be long, `bounded` in port.json says why. The step's own 16 MiB inputs don't stand in for it, since most
   formats refuse them after the first copy, and a loop that keeps stack for every item shows only
   here: Stage 3 can keep a frame for a call that is last in the source, where nothing in the text says so.
+  A library function that works on the result for the rest, as `list/length` and `list/foldr` do, keeps one
+  for each element, and `data/map` is an unbalanced tree, as deep as a list when its keys arrive in order.
   In a repository of several ports a case's name starts with `PART/`.
 - x3. **`package.toml`**, with a `[publish]` table: the version, licence and description both
   packages carry, and the page a user reads on PyPI and crates.io (`readme`).
@@ -509,7 +513,11 @@ a function a more exact type, the other wraps it.
 - g5. README, NOTICE and LICENSE are as m9 says;
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
   carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
-  compiler present, and every route case agrees, refusals included; the result is committed.
+  compiler present, and every route case agrees, refusals included, with a long one that succeeds
+  for each export (x2); the result is committed;
+- g7. every planned function is written: in `coverage.json` no row is empty or `partly`, and each
+  function left out has its reason ("Feature coverage"). Those stay in the total beside it. Tests and
+  proofs have no minimum; their percentages are shown.
 
 A port may be complete with its speed measured and not yet improved. **A change made for speed**
 lands when it names the claim or the conformance section that would catch a mistake in it, and the
@@ -594,6 +602,17 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
+  For a loop that loads eight bytes at a step, this form passes on both compilers and adds no test
+  inside the loop (cinch-siphash's `whole1`; the standard library's `finish-blocks` is built alike). The
+  limit is a natural number tied to the length, and is passed again as a machine word:
+
+  ```
+  #[decreases(lim - i)]
+  whole: (l + 8 <= bytes/len b) => (b: Bytes) -> (l: Nat) -> (lim: { r: I64 | r == l && r <= 9223372036854775799 }) -> (i: I64) -> State -> State
+  whole b l lim i st =
+    if 0 <= i && i <= lim then whole b l lim (wrapping-add-i64 i 8) (step st (bytes/load-le64-at b i))
+    else st
+  ```
 
 ## portlib
 
@@ -690,12 +709,12 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
 private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
-(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g6, holds) and
+(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g7, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
-Every figure is computed, never written by hand: the tally reads each port's committed files at
-its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
+Every figure is computed, never written by hand: the tally reads each port's newest release from its
+`vX.Y.Z` tags, and from its committed files at its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
 date}`, and optionally `sections`, the suite's own breakdown, and `port_commit`, the step's `$PORT_COMMIT`, so that a
 reader knows which code the cases ran on; written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
@@ -786,8 +805,9 @@ back `proofs/result.json`. The result also says what checked the claims, under `
 upstream commit, each patch with its SHA-256 (none for plain upstream), the hashes of Stage 3 and
 of the driver, the key of the driver's sources where the runner names it, and the target, LLVM and system. A compiler whose tree does not bear out its
 patches is recorded as not identified, and one that stands on another commit than the runner's
-`CINCH_BASE` is refused. It exits 0 whenever it wrote a result, a failing claim included:
-that is a fact the result records. Commit the result as conformance's is committed.
+`CINCH_BASE` is refused. Its last line counts the claims that fail and the false
+programs not refused. With any, the step exits 3, and its result is brought back all the same, since it
+records which. Commit the result as conformance's is committed.
 
 The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
 it read has changed since), *partial* (the same, for a claim marked partial), *failing* (its check did not build), *stale* (a file changed since
@@ -1005,7 +1025,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]`; every `result.json` a step brings back is set aside too |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
-| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB; a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
+| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB, and `bounded`, `{export: reason}`, those no long input can reach (x2); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
@@ -1040,7 +1060,7 @@ Roles in full: `ported-from`, `format-spec`, `reference`, `conformance-suite`, `
 `bench-data` (we time on its files).
 
 Fetch steps read their pins from this file rather than writing them again elsewhere, and each
-bench record copies `repo`, `tag`, `commit` and `roles`.
+bench record copies `repo`, `tag`, `commit` and `roles`, or an archive's `url`, `sha256` and `roles`.
 
 ## upstream-ledger.json
 
@@ -1088,6 +1108,62 @@ hand, as pending, and moves the pin (`url` and `sha256`) as k5 says. Watch never
 `{pending, untriaged, oldest_pending_days}` over `commits` and `at_pin`. For a repository with
 parts, `prefix` is the part's `cases` (`deflate/`): an entry counts toward a part when its
 `ours` names a file under that prefix, or names no file at all.
+
+## Feature coverage
+
+`coverage.json` lists the public functions of the library a port is measured against, and says of
+each what the port has. The results page and the port's README take their percentages from it. No
+one types a percentage. A repository that holds several ports has `coverage/PART.json` for each.
+
+```json
+{"reference": "the Rust crate semver 1.0.28, and python-semver 3.2.2 where it has more",
+ "counted_by": "function",
+ "claims": ["parser/bounds"],
+ "functions": {
+  "Version::parse": {"ours": ["semver/version.cinch:parse"], "tests": ["conformance/Rust crate, versions"]},
+  "Version: Hash": {},
+  "python-semver: bump_major": {"left_out": "raises a version, which the Rust crate doesn't do"}}}
+```
+
+- c1. **The list comes from the reference, not from the port.** Read the crate's public interface at
+  the pinned version from top to bottom, then the Python package's for what it has beyond the crate.
+  One row for each function; what a type derives or implements (writing as text, hashing, ordering) is a
+  row too. The same function on two like types may share a row.
+- c2. **A row says one thing.** `{}`: not written yet. `left_out`: decided against, with the reason; it
+  stays in the total. `ours`: the functions that do it, `FILE.cinch:NAME`; for a library
+  that lives upstream, as Cinch's own does, the upstream's path (`packages/stdlib/...`), and a name some
+  program of the port uses. `partly`, beside `ours`:
+  what is missing of it; the row then counts as not written. A reason says why a user is no worse
+  off, or why it cannot be had: "not planned" and "outside this port" are none, and such a row is `{}`.
+- c3. **`tests` names what compares its answers with the reference or an official test set**:
+  `conformance/SECTION`, or `conformance` where the result has no sections, and `cases/EXPORT`, its
+  route cases, where the reference gave their answers. A test that only calls it, or that we wrote the
+  answers for, is not named. A section counts while all of it passes; one that gives neither
+  `passed` and `total` nor `skipped` is refused, so that a 0 always means what it says.
+- c4. **`claims` are keys of port.json's `proofs`.** The file's own hold for every row whose module
+  they name in `proved`; a row that lists its own uses those alone. Read what the claim says before it
+  ticks a function. Four figures are kept apart: *proved in bounds*, *proved never to trap*, *proved to
+  end*, and *proved right* (gives the right answer); `coverage` in portbench/proof-sets.json says which key
+  ticks which, and lists under `none` those that tick nothing, such as a limit on the output's size.
+  The results page gives one figure for safety, the functions that have all of the first three. Only a claim
+  proved now counts, not one partial or stale, and where a row names several functions, each one's
+  file must be named by such a claim. A function that reads nothing by index, or can't trap, is ticked only where a claim
+  covers it. The proofs are of the port's own code, not of what it calls in the standard library, unless the
+  claim says otherwise. A row that names only types or constants has nothing to prove and is never ticked.
+- c5. **Count by feature where the library is too large, or to have a first list soon**: `"counted_by":
+  "feature"`, with a row for each data type, verb or encoding, those we lack included. The page then says
+  "roughly". A list by function replaces it when there is one.
+- c6. **A name that doesn't exist is refused**: a function the module doesn't export, a claim, a section
+  or a case. Until it is mended the port shows as "not counted", as one with no list does.
+- c7. **Skipped cases are counted.** A conformance step that leaves out part of its test set writes how many
+  in a section of its result, `{"skipped": 945}`; the results page then gives the passes out of the whole set.
+- c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port;
+  only "complete" asks that the planned functions are all written (g7).
+
+```bash
+python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list
+python3 portkit/coverage.py ../cinch-semver --write  # writes them into its README, with what is missing by name
+```
 
 ## Runners
 

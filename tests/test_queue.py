@@ -90,7 +90,8 @@ class Queue(unittest.TestCase):
                 return run.collect(r, 'vm', port, step, '7', False, follow), list(done)
 
             self.assertEqual(end(0, True), (0, ['o/r', 'clean']))
-            self.assertEqual(end(3, True), (3, ['clean']))
+            self.assertEqual(end(1, True), (1, ['clean']))
+            self.assertEqual(end(run.runners.UNHELD, True), (3, ['o/r', 'clean']))
             self.assertEqual(end(255, True), (75, []))
             self.assertEqual(end(run.Left, True), (75, []))
             self.assertEqual(end(0, True, {'sandbox': 'build', 'script': None}), (0, ['clean']))

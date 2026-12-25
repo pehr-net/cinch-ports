@@ -27,6 +27,8 @@ through `git show`, never from a working tree:
   entry with many cases counts once;
 - conformance/result.json (a part's: conformance/PART/result.json), `{suite, passed, total,
   date}` and optionally `sections`, written by the port's conformance step;
+- coverage.json (a part's: coverage/PART.json), the reference library's public functions and which of
+  them the port has, tests and proves (portkit/coverage.py). A port without one is not counted;
 - upstream-ledger.json, checked against upstream.json by `portkit.ledger.faults`, and its
   figures from `portkit.ledger.figures`: entries pending, the untriaged among them and the age
   of the oldest (a part's: the entries naming its files, or none). A faulty ledger gives no
@@ -39,7 +41,8 @@ the entries that have a record, and names nothing private: no registry, no check
 Port-Priority-List.csv's `callable` marks are held against the results the ports have committed. A mark
 that disagrees is named, and the kit's own tally is then not written; `--marks` does only that, reading the
 checkouts beside the kit where no LOCAL.json is given. A port's new result makes its mark wrong with no
-commit here, so the kit's tests only warn of it.
+commit here, so the kit's tests only warn of it. Nor is it written while a port marked complete has a
+planned function that is not written.
 """
 
 import argparse
@@ -58,7 +61,7 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(KIT))
-from portkit import environment, exports, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
+from portkit import coverage, environment, exports, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
@@ -88,6 +91,8 @@ class Entry:
     proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
     environment: dict | None = None  # portkit.environment.standing; None where the port states none
     callable: dict | None = None     # portkit.exports.standing; None where the port exports nothing
+    coverage: dict | None = None     # portkit.coverage.standing; None where the port commits no list, or a faulty one
+    version: str | None = None       # the newest release its ref holds, from the repository's vX.Y.Z tags
     others: tuple = ()               # the `cases` prefixes of the repository's other entries
     problems: list = field(default_factory=list)
 
@@ -101,8 +106,17 @@ def others(port, ports):
     return tuple(p["cases"] for p in ports if p["repo"] == port["repo"] and p["name"] != port["name"] and p["cases"])
 
 
+def released(repo, ref):
+    """The version of the newest vX.Y.Z tag at or before `ref`, or None: a release is a tag, never typed in."""
+    try:
+        return git(repo, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", ref).strip()[1:]
+    except subprocess.CalledProcessError:
+        return None
+
+
 def find_record(entry):
-    """The newest committed record of the compare bench holding any of the entry's cases."""
+    """The newest committed record of the compare bench holding any of the entry's cases, of programs
+    built as a user's `cinch build` builds them."""
     repo, ref = entry.repo, entry.ref
     names = [n for n in git(repo, "ls-tree", "--name-only", ref, "bench/results/").split() if n.endswith(".json")]
     best = None
@@ -113,6 +127,8 @@ def find_record(entry):
     for name in names:
         s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
+            continue
+        if not render.as_users_build(s.context):   # its figures are the port's report's, never this table's
             continue
         cases = [c for c in s.cases if registry.owns(c.name, entry.port["cases"], entry.others)]
         if cases and (best is None or s.context["date"] > best[1].context["date"]):
@@ -219,7 +235,20 @@ def find_callable(entry):
     show, blob_at = at(entry.repo, entry.ref)
     asked = json.loads(show("port.json") or "{}").get("exports")
     result = show(f"{asked['cases'].rstrip('/')}/result.json") if asked else None
-    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"], entry.others)
+    listed = json.loads(show(f"{asked['cases'].rstrip('/')}/cases.json") or "{}").get("cases", []) if result else []
+    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"], entry.others, listed,
+                                      lambda name: int(git(entry.repo, "cat-file", "-s", f"{entry.ref}:{asked['cases'].rstrip('/')}/{name}")))
+
+
+def find_coverage(entry):
+    """How much of its reference library the port has, by its committed list; after find_proofs, whose
+    claim states it counts by. A list with a fault counts nothing."""
+    show, _ = at(entry.repo, entry.ref)
+    found = coverage.of_port(show, PROOF_SETS["coverage"], entry.proofs["claims"], entry.port["part"])
+    if found and found["faults"]:
+        entry.problems += [f"{coverage.path_of(entry.port['part'])}, so nothing is counted: {f}" for f in found["faults"]]
+    elif found:
+        entry.coverage = found
 
 
 def find_upstream(entry):
@@ -254,11 +283,13 @@ def read(port, local, refs, checkouts=None, ports=()):
     except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
         return entry
     entry.repo = repo
+    entry.version = released(repo, entry.ref)
     find_record(entry)
     find_conformance(entry)
     find_upstream(entry)
     find_proofs(entry, checkouts or {}, ports)
     find_callable(entry)
+    find_coverage(entry)
     return entry
 
 
@@ -381,14 +412,27 @@ def chart(sp, timed, path, edit):
 
 def conformance_cell(e):
     c = e.conformance
-    return f"{c['passed']} of {c['total']} ({c['suite']}, {c['date']})" if c else NONE
+    return f"{c['passed']} of {c['total']}{skipped_words(c)} ({c['suite']}, {c['date']})" if c else NONE
+
+
+def skipped_words(c):
+    out = registry.skipped(c)
+    return f" run, with {out} more skipped: {test_set_cell(c)} of the set" if out else ""
+
+
+def test_set_cell(c):
+    """A result's passes out of its whole test set, the cases it skipped counted."""
+    return coverage.cell(c["passed"], c["total"] + registry.skipped(c)) if c else NONE
 
 
 def callable_cell(e):
     c = e.callable
     if not c:
         return NONE
-    return f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
+    if not c["cases"]:
+        return c["state"]
+    return (f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "")
+            + (f", no long input yet: {', '.join(c['short'])}" if c["short"] else ""))
 
 
 def upstream_cell(e):
@@ -405,7 +449,7 @@ def overall_row(sp, timed, public):
     overall = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
     machines = ", ".join(sorted({e.summary.context["machine"] for e in timed}))
     compilers = ", ".join(sorted({short_compiler(e.summary.context) for e in timed}))
-    run = f"{machines} | {compilers}" if public else f" | | | | | | {machines}; {compilers}"
+    run = f"{machines} | {compilers}" if public else f" | | | | | | | {machines}; {compilers}"
     return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
 
 
@@ -506,6 +550,27 @@ def environment_section(entries):
             + "\n".join(f"- {line}" for e in seen for line in environment.sentences(e.name, e.environment)) + "\n\n")
 
 
+def coverage_section(entries):
+    """The Feature coverage section: how much of each entry's reference library it has, and what is missing."""
+    def row(e):
+        c = e.coverage
+        if not c:
+            return f"| {e.name} | not counted |" + " |" * 6 + f" {test_set_cell(e.conformance)} |"
+        planned = NONE if c["planned"] == c["total"] else f"{coverage.cell(c['code'], c['planned'])}"
+        return (f"| {e.name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
+                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.SUMMARY) + f" | {planned} | {len(c['left_out'])} | {test_set_cell(e.conformance)} |")
+    return ("## Feature coverage\n\n**How much of the library each entry is measured against it has.** The percentages are "
+            "computed from a list each port commits of that library's public functions, and from the port's results. "
+            "A library too large for that is counted by feature, which is rougher. "
+            + coverage.BEGINS.replace("; what Rust and Python can call is said elsewhere on this page", "")
+            + f"Proved safe in all three ways: one function is proved {coverage.THREE}; each port's README gives the three apart, "
+            "and one proved in only some of them is not counted here. " + coverage.ENDS
+            + " Each port's README names what is not written yet, and what is left out and why. "
+            "The last column is the port's test set: a case it skips counts against it there.\n\n"
+            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.SUMMARY)} | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |\n"
+            "|---|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
+
+
 def sources_lines(entries, public):
     lines = []
     for e in entries:
@@ -548,18 +613,18 @@ def write(out, entries, public):
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
             keys = f"{e.proofs['proved']}" + (held(e.proofs) if e.proofs["proved"] else "") if e.proofs else NONE
-            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
+            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {conformance_cell(e)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "
-                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack), "
+                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack; no long input yet: the exports without a case of 500,000 bytes that succeeds), "
                  "and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
                  f"Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**\n\n"
-                 "| entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
-                 "|---|---|---|---|---|---|---|---|---|---|\n"
+                 "| entry | library | status | release | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
                  "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
         regen = ("How a record is made and what it holds: portbench/README.md. Regenerate: "
@@ -579,6 +644,7 @@ def write(out, entries, public):
         + (f"{patched}\n\n" if patched else "") +
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
+        + ("" if public else coverage_section(entries)) +
         f"## Per case\n\n"
         f"**Each case's newest run, `{reference(timed)}`: Cinch's median time per call in milliseconds, and its time "
         f"over the Rust crate's and the Python package's, as a time ratio.**\n\n"
@@ -608,11 +674,19 @@ def beside(ports):
 
 def wrong_marks(states, rows):
     """A line for each entry of `states`, {(repo, Rust crate): the state of its exports result, or None}, whose
-    `callable` mark in `rows` disagrees: yes only with a committed result, and yes wherever that is current."""
+    `callable` mark in `rows` disagrees: yes only with a committed result in which every export has a long case
+    that succeeds (else `short`), and yes wherever that is current."""
     marked = {(r["port"], CRATES.get(r["rust_crate"], r["rust_crate"])): r["callable"] for r in rows}
     allowed = {"passed": ("yes",), "stale": ("yes", "no")}
     return [f"Port-Priority-List.csv: {repo} ({crate}) is marked callable: {marked.get((repo, crate))}, and its committed result is "
             f"{state or 'absent'}" for (repo, crate), state in states.items() if marked.get((repo, crate)) not in allowed.get(state, ("no",))]
+
+
+def unfinished(entries):
+    """A line for each entry the registry calls complete whose list of functions is absent or has one not written."""
+    return [f"ports.json: {e.name} is complete, and " + (f"{c['planned'] - c['code']} of its {c['planned']} planned {coverage.COUNTED[c['counted_by']]} are not written"
+            if (c := e.coverage) else "its functions are not counted")
+            for e in entries if e.port["status"] == "complete" and not (e.coverage and e.coverage["code"] == e.coverage["planned"])]
 
 
 def marks(ports, local):
@@ -624,7 +698,8 @@ def marks(ports, local):
             entry.repo = Path(where).expanduser()
             if at(entry.repo, entry.ref)[0]("port.json"):
                 find_callable(entry)
-                states[port["repo"], port["competitors"]["rust"]] = (entry.callable or {}).get("state")
+                c = entry.callable or {}
+                states[port["repo"], port["competitors"]["rust"]] = "short" if c.get("short") else c.get("state")
     with (KIT / "Port-Priority-List.csv").open(newline="") as f:
         return wrong_marks(states, list(csv.DictReader(f, strict=True)))
 
@@ -654,6 +729,8 @@ def main():
     checkouts = {p["repo"]: Path(local[p["name"]]["checkout"]).expanduser()
                  for p in ports if local.get(p["name"], {}).get("checkout")}
     entries = [read(port, local, refs, checkouts, ports) for port in ports]
+    if not args.public and (early := unfinished(entries)):
+        sys.exit("\n".join(early))
     write(args.out_dir, entries, args.public)
 
 

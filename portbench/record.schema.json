@@ -22,8 +22,9 @@
     "sources": {"type": "object", "additionalProperties": {"type": "string"}},
     "upstreams": {"type": "object", "additionalProperties": {
      "type": "object", "required": ["repo", "commit"],
-     "properties": {"repo": {"type": "string"}, "tag": {"type": ["string", "null"]},
-                    "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+     "properties": {"repo": {"type": ["string", "null"]}, "tag": {"type": ["string", "null"]},
+                    "commit": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
+                    "url": {"type": "string"}, "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
                     "roles": {"type": "array", "items": {"type": "string"}}}}},
     "review": {"type": "object", "required": ["by", "date", "covers"],
                "properties": {"by": {"type": "string"}, "date": {"type": "string"}, "covers": {"type": "string"}}},
@@ -52,7 +53,7 @@
     "build": {
      "type": "object",
      "required": ["opt", "lto"],
-     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}}
+     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "scalar_imports": {"type": ["boolean", "null"]}}
     },
     "implementations": {
      "type": "object",

@@ -31,7 +31,7 @@ languages exchange messages or data by. Each stands where its downloads put it.
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-92 libraries: 49 in the standard library, 23 with a port started, 13 callable from Rust and Python, 0 with a port completed.
+92 libraries: 49 in the standard library, 23 with a port started, 16 callable from Rust and Python, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
@@ -43,8 +43,11 @@ languages exchange messages or data by. Each stands where its downloads put it.
 | `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name, and by its opening comment for a library added since 2026-12-24; it need not cover the whole format |
 | `port`, `started` | the repository of the port that has begun |
 | `passes_format_tests` | the port passes its format's own tests: `conformant` or `complete` in [ports.json](ports.json) |
-| `callable` | the port installs as a wheel and a crate and answers its route cases alike from Python and Rust, with its result committed: point g6 of the same list |
+| `callable` | the port installs as a wheel and a crate and answers its route cases alike from Python and Rust, a long input for each export among them, with its result committed: point g6 of the same list |
 | `completed` | the port meets every point of "A port is complete when" in the [README](README.md#a-port-is-complete-when) |
+
+How much of its library each port has, in code, tests and proofs, is in the results page's
+[Feature coverage](results.md#feature-coverage).
 
 Notes:
 - **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and

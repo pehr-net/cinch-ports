@@ -77,12 +77,20 @@ def patched_note(ctxs):
     """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any."""
     files = [p["file"] for ctx in ctxs for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx["implementations"].values())]
              for p in (c or {}).get("patches") or []]
+    driver = ("These programs were built with an option of our driver, `cinch-project --scalar-imports`, which "
+              "Cinch's own `cinch build` does not have, so a program you build with that may be slower than these figures."
+              if any((ctx.get("build") or {}).get("scalar_imports") for ctx in ctxs) else "")
     if not files:
-        return ""
+        return driver
     return ("Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with "
             "Cinch's own `cinch build` may be slower than these figures."
             + (" Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it."
-               if any(patch_number(f) == "0011" for f in files) else ""))
+               if any(patch_number(f) == "0011" for f in files) else "")) + (" " + driver if driver else "")
+
+
+def as_users_build(ctx):
+    """Whether a record's program was built as `cinch build` builds one: without the driver's `--scalar-imports`."""
+    return not (ctx.get("build") or {}).get("scalar_imports")
 
 
 def compiler_text(c):
@@ -96,7 +104,8 @@ def compiler_line(ctx):
     b = ctx["build"]
     if per_impl_compilers(ctx):
         return f"each Cinch implementation's own compiler, listed below; `--opt {b['opt']}`"
-    return f"{compiler_text(ctx['compiler'])}; `--opt {b['opt']}`, LTO {b['lto']}"
+    return (f"{compiler_text(ctx['compiler'])}; `--opt {b['opt']}`, LTO {b['lto']}"
+            + (", the standard library's arithmetic inlined by our driver (`--scalar-imports`)" if b.get("scalar_imports") else ""))
 
 
 def per_impl_compilers(ctx):
@@ -454,7 +463,11 @@ def upstreams_line(ctx):
     """The port's upstream pins, from the record (the kit's README, "upstream.json");
     nothing for a record written before records carried them."""
     ups = ctx.get("upstreams") or {}
-    pins = [f"{n} {u.get('tag') or ''} `{u['commit'][:9]}`".replace("  ", " ") for n, u in ups.items()]
+    def pin(u):
+        if u["commit"]:
+            return f"`{u['commit'][:9]}`"
+        return f"(an archive, sha256 `{u['sha256'][:9]}`)" if u.get("sha256") else "(an archive)"
+    pins = [f"{n} {u.get('tag') or ''} {pin(u)}".replace("  ", " ") for n, u in ups.items()]
     return f"- Upstream: {', '.join(pins)}\n" if pins else ""
 
 
@@ -560,7 +573,8 @@ def main():
     readme = port_dir / "README.md"
     text = readme.read_text()
     newest = {}
-    for name, summary in recs:   # newest first, so the first of each bench is its newest
+    # Newest first, so the first of each bench is its newest; one built with `--scalar-imports` only where there is no other.
+    for name, summary in sorted(recs, key=lambda r: not as_users_build(r[1].context)):
         newest.setdefault(summary.bench, (name, summary))
     for bench, (name, summary) in newest.items():
         begin, end = markers(bench)

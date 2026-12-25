@@ -52,6 +52,7 @@ from pathlib import Path
 PLACES = ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC', 'CINCH', 'CINCH_STAGE3',
           'CINCH_STAGE3_TREE', 'CINCH_PROJECT', 'CINCH_PATCHES', 'CINCH_STAGE3_CACHE')
 SSH_LOST = 255  # the status a runner returns when it could not reach its machine
+UNHELD = 3  # a step's status when it wrote its whole result and the result says no: it is brought back all the same
 
 
 class Runner:

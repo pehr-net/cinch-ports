@@ -20,7 +20,8 @@ python3 ../cinch-ports/run.py compare --target TIMING_MACHINE
 That command, run in the port's checkout, runs its `compare` step through your runner on a
 machine with the timing role, inside a timing window (the kit's README, "Runners"). The record
 comes back to the port's `bench/results/`, named by its date and machine. It is a product:
-commit it. It launches the program 10 times and takes about five minutes; `--launches N` and
+commit it. A record from a machine without the timing role is a trial and stays off the port's
+main branch, since the results page shows the newest record it finds there. It launches the program 10 times and takes about five minutes; `--launches N` and
 `--rounds N` change that for a trial, and a record of fewer than the method asks stays
 preliminary ("Integrity").
 
@@ -95,7 +96,7 @@ Ours:
 | `timing` | true when the runner ran the step as timing, on a machine the user gave the timing role, inside a timing window (`$PORT_TIMING`); the method reviews nothing else. Records written before it lack the key |
 | `cpu_model`, `kernel`, `python` | from /proc/cpuinfo, uname and the interpreter |
 | `compiler` | `name`, `upstream_rev` (full hash), `upstream_date`, `patches` (each patch file of ours applied, with its SHA-256), `tree_diff_sha256` (of the tree's whole diff from its revision, so two runs claiming one series can be checked to have built one compiler). The compiler is named by these hashes, never by where its tree sits on a machine; records written before carry that path as `tree`, which nothing reads |
-| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver` |
+| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver`, `scalar_imports` (whether the driver inlined the standard library's arithmetic, read from the note it leaves beside the program; null where it left none). Figures with it and without it never share a table: the port's README and the results page show the newest record without it, and the port's report shows both |
 | `implementations` | per name: `role` (`cinch`, `rust` or `python`), `package`, `version` (from the Cargo.lock or the installed distribution), `via` (how the bench reaches it), `variant` for a second way to the same library (a hand-written C-ABI shim beside a route, or the same Cinch code built by another compiler), which the tally leaves out, and `build`: how it was compiled, `opt_level`, `lto` (`off`, `thin-local`, `thin` or `fat`) and `codegen_units`, each optional and left out where unknown (a PyPI wheel); `record.cargo_profile(manifest)` reads a Rust crate's; where the implementations were built by different compilers, each Cinch one carries its own `compiler`, shaped as the context's, which the report lists per implementation; one that did not build has `built: false` and `reason`, its build's error, and no samples: the times table shows it as "does not build" |
 | `warmup_rounds` | rounds run and dropped before the measured ones |
 | `clock` | what was timed, and with which clock |

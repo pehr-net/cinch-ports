@@ -85,8 +85,8 @@ def collect(r, target, port, step, run_id, keep, follow):
             return 75
         if code == runners.SSH_LOST:
             sys.exit(f'{machine}: the connection was lost')
-        if code == 0 and step['script']:
-            code = bring_back(r, target, port, step, places)
+        if code in (0, runners.UNHELD) and step['script']:
+            code = bring_back(r, target, port, step, places) or code
         return code
     finally:
         if keep:

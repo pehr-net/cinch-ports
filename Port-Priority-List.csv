@@ -19,14 +19,14 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 18,HTTP/2 framing and HPACK,h2,0.4.21,MIT,94.4,h2,Python,212,h2spec; the http2jp frame and HPACK cases,yes,,no,no,no,no
 19,IP addresses and networks,ipnet,2.12.3,MIT OR Apache-2.0,93.9,ipaddress (standard library),Python,,Python's ipaddress,yes,,no,no,no,no
 20,Hexadecimal,hex,0.4.3,MIT OR Apache-2.0,93.6,binascii (standard library),C,,RFC 4648; Python,yes,,no,no,no,no
-21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,yes,no
+21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,no,no
 22,Media types (MIME),mime,0.3.18,MIT OR Apache-2.0,90.4,email (standard library),Python,,Python's parser; the web platform tests' MIME cases,yes,,no,no,no,no
 23,Unicode text segmentation,unicode-segmentation,1.14.0,MIT OR Apache-2.0,80.0,grapheme,Python,1.5,"Unicode's GraphemeBreakTest.txt, and its word and sentence files",no,,no,no,no,no
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no
 25,ASN.1 DER,der,0.8.3,Apache-2.0 OR MIT,77.3,asn1crypto,Python,141,OpenSSL; Wycheproof's malformed signatures,yes,,no,no,no,no
 26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,yes,no
-27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,no,yes,no
-28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,cinch-encoding,yes,yes,no,no
+27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,yes,yes,no
+28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,cinch-encoding,yes,yes,yes,no
 29,MD5,md-5,0.11.0,MIT OR Apache-2.0,69.1,hashlib (standard library),C,,RFC 1321; OpenSSL,yes,,no,no,no,no
 30,"Object files (ELF, Mach-O, PE)",object,0.41.1,Apache-2.0 OR MIT,64.4,pyelftools,"Python, ELF only",15,GNU binutils and LLVM reading the same files,yes,,no,no,no,no
 31,AES and AES-GCM,aes,0.9.4,MIT OR Apache-2.0,60.0,cryptography,C,1506,NIST's ACVP vectors; Wycheproof,yes,,no,no,no,no
@@ -37,11 +37,11 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 36,Unicode bidirectional text,unicode-bidi,0.3.18,MIT OR Apache-2.0,50.5,python-bidi,wraps the Rust crate,10.9,Unicode's BidiTest.txt,no,,no,no,no,no
 37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,yes,yes,no
 38,ZIP,zip,9.10.1,MIT,45.6,zipfile (standard library),Python,,"Python, and Info-ZIP",yes,,no,no,no,no
-39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,no,no
-40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,no,no,no
+39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,yes,no
+40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,yes,yes,no
 41,Ed25519,ed25519-dalek,3.0.0,BSD-3-Clause,39.8,cryptography,C,1506,RFC 8032; Wycheproof,yes,,no,no,no,no
 42,CRC catalogue,crc,3.4.0,MIT OR Apache-2.0,39.1,crcmod,C and Python,13.6,the CRC RevEng catalogue's check values,yes,,no,no,no,no
-43,CBOR,ciborium,0.2.2,Apache-2.0,36,cbor2,C,75,RFC 8949's examples; cbor2,no,cinch-cbor,yes,no,no,no
+43,CBOR,ciborium,0.2.2,Apache-2.0,36,cbor2,C,75,RFC 8949's examples; cbor2,no,cinch-cbor,yes,no,yes,no
 44,tar,tar,0.4.47,MIT OR Apache-2.0,35.9,tarfile (standard library),Python,,"Python, and GNU tar",yes,,no,no,no,no
 45,Base58,bs58,0.5.1,MIT/Apache-2.0,35.9,base58,Python,3.9,Bitcoin Core's test data,no,,no,no,no,no
 46,"ECDSA (P-256, P-384)",p256,0.14.0,Apache-2.0 OR MIT,35.6,cryptography,C,1506,NIST's ACVP vectors; Wycheproof,yes,,no,no,no,no
@@ -86,8 +86,8 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 85,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
 86,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
 87,Safetensors,safetensors,0.8.0,Apache-2.0,6.2,safetensors,the same Rust,94,"MLX's reader, in C++; tinygrad's, in Python",no,cinch-safetensors,yes,no,no,no
-88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,no,no,no
+88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,yes,yes,no
 89,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
-90,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,yes,no
-91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,cinch-zenoh,yes,no,no,no
-92,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,yes,no
+90,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,no,no
+91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,cinch-zenoh,yes,yes,yes,no
+92,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,no,no
