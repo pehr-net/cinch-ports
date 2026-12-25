@@ -10,6 +10,7 @@ need no patch; friction numbers are cinch-patch-series' friction.md.
 | --- | --- |
 | all but those below | cinch-compression, proofs/result.json |
 | c4's twin programs, d3, d7, g1 to g5 | single test programs run on their own, 2026-12-24; no result file yet |
+| b5, b6 | single test programs with their false versions, built and run on cinchb, 2026-12-24; no result file yet |
 | c5, d8 | cinch-slh-dsa 035ad5c, proofs/result.json |
 | the nested measure, c6, g6 | cinch-protobuf 1093bc8, proofs/result.json |
 
@@ -31,6 +32,86 @@ need no patch; friction numbers are cinch-patch-series' friction.md.
   once, by the format's own length check. LLVM usually folds the test into the access's.
 - b4. **Never redeclare a byte intrinsic without its bound.** It compiles and proves nothing
   (friction 60).
+
+- b5. **In a loop, find the limit once and pass it in.** The form in b1 finds the last valid
+  position again at every access. Give the limit a type that names its buffer, find it before the
+  loop, and test only the index inside:
+
+  ```cinch
+  last4: (b: Bytes) -> { lim: I64 | lim + 4 <= bytes/len-i64 b }
+  last4 b =
+    let n = bytes/len-i64 b in
+    if 4 <= n then
+        let lim-n = nat/from-i64 n - 4 in
+        nat/to-i64 lim-n
+      else -4
+
+  #[inline(always)]
+  load: (b: Bytes) -> (lim: { l: I64 | l + 4 <= bytes/len-i64 b }) -> I64 -> I64
+  load b lim i = if 0 <= i && i <= lim then u32-to-i64 (bytes/load-le32-at b i) else 0
+
+  #[inline(always)]
+  store: (b: Bytes) -> (lim: { l: I64 | l + 4 <= bytes/len-i64 b }) -> I64 -> I64 -> Unit
+  store b lim i v = if 0 <= i && i <= lim then bytes/store-le32-at b i (wrapping-i64-to-u32 v) else ()
+
+  go: (src: Bytes) -> (dst: Bytes) -> (sl: { l: I64 | l + 4 <= bytes/len-i64 src }) -> (dl: { l: I64 | l + 4 <= bytes/len-i64 dst }) -> I64 -> I64 -> Nat -> I64
+  go src dst sl dl i acc k =
+    if k == 0 then acc
+      else
+        let v = load src sl i in
+        let _ = store dst dl i v in
+        go src dst sl dl (wrapping-add-i64 i 4) (wrapping-add-i64 acc v) (k - 1)
+
+  run: Bytes -> Bytes -> I64 -> Nat -> I64
+  run src dst i k =
+    let sl = last4 src in
+    let dl = last4 dst in
+    go src dst sl dl i 0 k
+  ```
+
+  Bind each limit with `let` first, as `run` does. The index moves in wrapping I64
+  and needs no fact, since each turn tests it; the limit is passed on unchanged.
+- b6. **A buffer that grows needs its limit found again, and only then.** Where the buffer is full:
+
+  ```cinch
+  let bigger = doubled dst in
+  let bl = last4 bigger in
+  let _ = store bigger bl i i in
+  go bigger bl (wrapping-add-i64 i 4) (k - 1)
+  ```
+
+  The type stops the usual mistake. Four false versions are refused at the changed line, each with
+  "the source refinement does not flow to the target" and the bound it lacks: a limit off by one
+  (`l + 3`), a limit taken from the other buffer, and the old limit kept after the growth, once for
+  the store and once for the next turn.
+
+### What a guard costs
+
+Instructions of the whole program by callgrind, `--opt 2`, 2026-12-24, in millions; each program
+makes 1,000,000 turns. Compare along a row's compiler, not between compilers.
+
+| Guard | Compiler | One load, one store | Four loads, one store | Writes to a buffer that doubles |
+| --- | --- | --- | --- | --- |
+| limit passed in (b5, b6) | plain dd48b4847 | 33.4 | 59.4 | 26.9 |
+| limit found at each access, through `Nat` | plain dd48b4847 | 111.3 | 261.4 | 63.9 |
+| `from-i64 i <= from-i64 n - 4` at each access (b1) | plain dd48b4847 | 131.3 | | |
+| limit passed in (b5, b6) | 078988572, series with 0013 | 33.3 | 59.4 | 26.9 |
+| `i <= wrapping-sub-i64 n 4` at each access, needs 0013 | 078988572, series with 0013 | 35.3 | 62.4 | 25.9 |
+| limit passed in (b5, b6) | dd48b4847 with 0011, 0074 | 33.3 | 59.4 | 26.9 |
+| limit found at each access, through `Nat` | dd48b4847 with 0011, 0074 | 69.3 | 164.4 | 40.9 |
+| `from-i64 i <= from-i64 n - 4` at each access (b1) | dd48b4847 with 0011, 0074 | 46.3 | | |
+
+So a passed-in limit costs what the guard that needs 0013 costs, within 6% either way, and needs no
+patch. That holds with five limits in one loop too. 0074 makes the guards through `Nat` cheaper, but
+they still cost 39% more than a passed-in limit in b1's form, and about twice as much in the other.
+The build with 0011 and 0074 is the one keyed d411d2552b5769e5. These are small loops. In a whole decoder:
+
+- cinch-parquet's reader with the limit found at each access takes 2.1 times the instructions of its
+  0013 guards on an uncompressed file (4,135M against 1,926M) and 1.6 times on a Snappy one, at
+  078988572 with the series, which has no 0074. With 0074 (d411d2552b5769e5) the same guards take
+  3,086M and 5,385M; that build has no 0013, so its 0013 guards are not counted.
+- DEFLATE's b1 guards, against no guards, cost 47 to 54% with 0011 and 0012, and 9 to 12% with 0011
+  and 0074, at 078988572 (cinch-compression 96ce574; dickens, xml and x-ray).
 
 ## Termination: choosing the measure
 
