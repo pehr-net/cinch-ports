@@ -211,19 +211,24 @@ def nulls(raw, name, case):
     return faults, len(places)
 
 
-def threads(module, name, values):
-    """(faults, calls during which the other thread wrote) for the first byte string rewritten in turn
-    by a thread, through the loader."""
+def threads(module, name, cases):
+    """(faults, calls during which the other thread wrote) for a byte string rewritten in turn by a
+    thread, through the loader: the first of the cases' whose two contents are answered differently.
+    (None, 0) when there is none, since then no answer could give a mixture away."""
     def ask(*args):
         try:
             return getattr(module, name)(*args)
         except module.CinchError as e:
             return f'refused {e.code}'
 
-    at = next(i for i, v in enumerate(values) if isinstance(v, bytes) and v)
-    one, other = values[at], bytes(b ^ 0xFF for b in values[at])
-    before, after = values[:at], values[at + 1:]
-    right = [ask(*before, content, *after) for content in (one, other)]
+    for values, at in ((case, i) for case in cases for i, v in enumerate(case) if isinstance(v, bytes) and v):
+        one, other = values[at], bytes(b ^ 0xFF for b in values[at])
+        before, after = values[:at], values[at + 1:]
+        right = [ask(*before, content, *after) for content in (one, other)]
+        if right[0] != right[1]:
+            break
+    else:
+        return None, 0
     shared, wrote, stop = bytearray(one), 0, threading.Event()
 
     def rewrite():
@@ -255,14 +260,14 @@ def threads(module, name, values):
 
 
 def chosen(cases, given):
-    """The first case that answers and the first that is refused, the small ones before the rest."""
+    """The first case that answers, then the first that is refused, the small ones before the rest."""
     def large(case):
         return sum(len(v) for v in given(case) if isinstance(v, bytes)) > SMALL
     ordered = sorted((c for c in cases if any(isinstance(v, bytes) and v for v in given(c))), key=large)
     kinds = {}
     for case in ordered:
         kinds.setdefault('error' in case, case)
-    return list(kinds.values())
+    return [kinds[refused] for refused in (False, True) if refused in kinds]
 
 
 def main():
@@ -293,8 +298,13 @@ def main():
     wrong = tried = 0
     for export in manifest['exports']:
         name = export['name']
-        if not any(a['kind'] == 'bytes' for a in export['args']) or any(p['c'] not in C for p in export['params']):
+        if not any(a['kind'] == 'bytes' for a in export['args']):
             print(f'{name}: takes no byte string', flush=True)
+            continue
+        unknown = sorted({c for c in (*(p['c'] for p in export['params']), export['result']['c']) if c not in C and c != 'bytes'})
+        if unknown:
+            print(f'{name}: not tried, boundary.py has no C type for {", ".join(unknown)}', flush=True)
+            wrong += 1
             continue
         picked = chosen([c for c in listed if c['export'] == name], given)
         if not picked:
@@ -313,13 +323,14 @@ def main():
         found, made = larges(raw, name, picked[0]['name'])
         faults += found
         calls += made
-        found, during = threads(module, name, given(picked[0]))
-        faults += found
+        found, during = threads(module, name, [given(case) for case in picked])
+        faults += found or []
+        written = f'{during} calls under a writing thread' if found is not None else 'nothing shown under a writing thread (no case tells two contents apart)'
         tried += 1
         wrong += bool(faults)
-        print(f'{name}: {calls} checks at the edges, {during} calls under a writing thread, {len(faults)} faults', *faults[:10], sep='\n  ', flush=True)
-    print(f'boundary: {tried} exports tried, {wrong} at fault')
-    return 1 if wrong or not tried else 0
+        print(f'{name}: {calls} checks at the edges, {written}, {len(faults)} faults', *faults[:10], sep='\n  ', flush=True)
+    print(f'boundary: {tried} exports tried, {wrong} at fault' if tried or wrong else 'boundary: no export takes a byte string, so there is no lent memory to check')
+    return 1 if wrong else 0
 
 
 if __name__ == '__main__':

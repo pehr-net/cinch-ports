@@ -34,6 +34,9 @@ int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
   if (len < 0) return -8;
 #endif
   if (!in || len < 0) len = 0;
+#ifdef ONE_ANSWER
+  return 0;
+#endif
   uint8_t *own = malloc(len + 1);
 #ifdef FRAME_A_BYTE
   if (len) each(own, in, len);
@@ -79,10 +82,14 @@ def twice(value):
 COPIES = '(ctypes.c_char * len(value)).from_buffer_copy(bytes(value))'
 LENDS = '(ctypes.c_char * len(value)).from_buffer(value if isinstance(value, bytearray) else bytearray(value))'
 
+ARGS = [{'name': 'input', 'kind': 'bytes', 'params': [0, 1]}, {'name': 'out', 'kind': 'out', 'params': [2, 3]}]
+CASES = [{'name': 'text', 'export': 'twice', 'args': [{'hex': bytes(range(1, 65)).hex()}]},
+         {'name': 'refused', 'export': 'twice', 'args': [{'hex': '2101'}], 'error': 7}]
+
 
 @unittest.skipUnless(CC, 'no C compiler')
 class Boundary(unittest.TestCase):
-    def tried(self, *plant, own=COPIES):
+    def tried(self, *plant, own=COPIES, params=('ptr', 'i64', 'ptr', 'i64'), args=ARGS, cases=CASES):
         with tempfile.TemporaryDirectory() as tmp:
             # The module is installed, as the step installs a wheel: each null is tried by a new process.
             subprocess.run([sys.executable, '-m', 'venv', '--without-pip', Path(tmp) / 'venv'], check=True)
@@ -92,13 +99,10 @@ class Boundary(unittest.TestCase):
             (home / 'lib.c').write_text(SOURCE)
             subprocess.run([CC, '-shared', '-fPIC', '-o', home / 'lib.so', home / 'lib.c', *(f'-D{p}' for p in plant)], check=True)
             (home / '__init__.py').write_text(MODULE.replace('COPY', own))
-            args = [{'name': 'input', 'kind': 'bytes', 'params': [0, 1]}, {'name': 'out', 'kind': 'out', 'params': [2, 3]}]
             (home / 'exports.json').write_text(json.dumps({'shared': 'lib.so', 'exports': [{
-                'name': 'twice', 'symbol': 'twice', 'args': args, 'params': [{'c': c} for c in ('ptr', 'i64', 'ptr', 'i64')],
+                'name': 'twice', 'symbol': 'twice', 'args': args, 'params': [{'c': c} for c in params],
                 'result': {'c': 'i64'}}]}))
-            (Path(tmp) / 'cases.json').write_text(json.dumps({'cases': [
-                {'name': 'text', 'export': 'twice', 'args': [{'hex': bytes(range(1, 65)).hex()}]},
-                {'name': 'refused', 'export': 'twice', 'args': [{'hex': '2101'}], 'error': 7}]}))
+            (Path(tmp) / 'cases.json').write_text(json.dumps({'cases': cases}))
             r = subprocess.run([python, '-I', BOUNDARY, 'demo', tmp], capture_output=True, text=True, check=False)
             return r.returncode, r.stdout + r.stderr
 
@@ -121,6 +125,27 @@ class Boundary(unittest.TestCase):
         code, said = self.tried('READS_TWICE', own=LENDS)
         self.assertEqual(code, 1, said)
         self.assertIn('rewritten by a thread', said)
+
+    def test_a_case_that_answers_is_used_before_one_that_is_refused(self):
+        code, said = self.tried('READS_TWICE', own=LENDS, cases=CASES[::-1])
+        self.assertEqual(code, 1, said)
+        self.assertIn('rewritten by a thread', said)
+        self.assertLess(said.index('boundary: twice, text'), said.index('boundary: twice, refused'))
+
+    def test_two_contents_with_one_answer_show_nothing_and_are_said_to(self):
+        code, said = self.tried('ONE_ANSWER')
+        self.assertEqual(code, 0, said)
+        self.assertIn('nothing shown under a writing thread', said)
+
+    def test_a_type_the_check_does_not_know_is_a_fault(self):
+        code, said = self.tried(params=('ptr', 'i64', 'ptr', 'i128'))
+        self.assertEqual(code, 1, said)
+        self.assertIn('no C type for i128', said)
+
+    def test_a_port_that_takes_no_byte_string_passes(self):
+        code, said = self.tried(args=[{'name': 'n', 'kind': 'word', 'params': [0]}], params=('i64',))
+        self.assertEqual(code, 0, said)
+        self.assertIn('no export takes a byte string', said)
 
 
 if __name__ == '__main__':
