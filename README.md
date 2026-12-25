@@ -467,6 +467,10 @@ The port writes the first four of these and nothing else: no Rust, no Python, no
   would reach for first, under a name that user would know. The README lists the exports and names
   what that library offers and this one does not: a user finds the gap there, not at a call.
 
+Before either step queues a job, cinch-bindings' `project/cases/lint.py` looks for the mistakes
+others have made (its `docs/callable-lessons.md`): a fault refuses the run, a warning is printed.
+Its `docs/callable.md` shows each kind of export with an example.
+
 Both packages also carry the licence and NOTICE files of every other repository compiled in: the
 kit takes them from each source port.json names and each git package at its rev, so a port lists
 only its own (`notices` in `[publish]`). A repository without a licence file is refused.

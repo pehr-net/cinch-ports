@@ -50,6 +50,18 @@ class ExportsStep(unittest.TestCase):
             self.assertLessEqual({'.portkit/exports.sh', '.portkit/exports.py', '.portkit/proofs.py', '.portkit/record.py'},
                                  set(tar.getnames()))
 
+    def test_lint_faults_refuse_the_run(self):
+        cases = self.root.parent / 'bindings' / 'project' / 'cases'
+        cases.mkdir(parents=True)
+        port = self.port(exports={'module': 'demo.cinch', 'cases': 'cases'}, sources={'bindings': {'ship': ['project']}})
+        port.lint_exports()   # a checkout without the check: said, and the run goes on
+        (cases / 'lint.py').write_text('import sys\nprint(*sys.argv[1:])\n')
+        port.lint_exports()
+        (cases / 'lint.py').write_text('import sys\nsys.exit(1)\n')
+        with self.assertRaises(SystemExit) as e:
+            port.lint_exports()
+        self.assertIn('refused before queueing', str(e.exception))
+
     def test_packs_the_credits_of_a_source(self):
         dep = self.root.parent / 'dep'
         (dep / 'lib').mkdir(parents=True)

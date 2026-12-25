@@ -178,6 +178,8 @@ def main():
         step = port.steps[args.step]
     else:
         ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
+    if args.step in ('package', 'exports') and 'exports' in port.doc:
+        port.lint_exports()
     # Read before any machine is picked: a source off its pin refuses the run here.
     sources = json.dumps(port.source_commits(args.unpinned), separators=(',', ':'))
     r = runners.load(args.runner)

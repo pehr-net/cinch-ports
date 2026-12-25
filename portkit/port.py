@@ -228,6 +228,20 @@ class Port:
         else beside the port, REPO being the url's last part (`.../cinch-flatbuffers.git`)."""
         return self.source(url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git'))
 
+    def lint_exports(self):
+        """cinch-bindings' check for the known mistakes in an exports module and its cases, here on
+        the workstation, before a job is queued. It reads text only. A fault ends the run; a
+        warning is printed."""
+        lint, entry = self.overlay().get(PurePosixPath('project/cases/lint.py')), self.doc['exports']
+        if lint is None:
+            print("exports: cinch-bindings' checkout has no project/cases/lint.py: known mistakes not looked for", file=sys.stderr)
+            return
+        r = subprocess.run([sys.executable, '-I', str(lint.resolve()), entry['module'], entry['cases']], cwd=self.root,
+                           stdout=subprocess.PIPE, text=True, check=False)
+        sys.stderr.write(r.stdout)
+        if r.returncode != 0:
+            sys.exit("exports: refused before queueing (cinch-bindings' docs/callable-lessons.md has each mistake and its fix)")
+
     def credits(self, tree=None):
         """{path under the tree: bytes}: the licence and NOTICE files of every other repository
         compiled into the port, a source's from its checkout and a git package's at its rev, for
