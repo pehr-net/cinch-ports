@@ -94,12 +94,13 @@ class Runner:
         status, 0 for done."""
         raise NotImplementedError
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run=''):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run='', root=None):
         """Run `script` (bash) in `sandbox` ('fetch' or 'build') with PORT_TREE as its working
         directory and the places and `env` set, its output streamed, or with `capture` returned.
         Returns (status, stdout or None). A `timing` step runs only where the user allows timing,
         and where the runner keeps timing windows, only inside the one named `window`, opened for
-        it; other builds and other timing steps there wait while it is open. Interrupted, the runner stops what it started."""
+        it; other builds and other timing steps there wait while it is open. Interrupted, the runner stops what it started.
+        `root`, given only when asked for, names a directory of PORT_CACHE to be the step's whole file system (README, h7)."""
         raise NotImplementedError
 
     def holds(self, target, sandbox):

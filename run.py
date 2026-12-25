@@ -113,6 +113,9 @@ def main():
                          "or the file RENAMES (README, n9)")
     ap.add_argument('--sh', metavar='LINE', help='run LINE in the shipped tree, in the build sandbox (a probe)')
     ap.add_argument('--fetch-sandbox', action='store_true', help='with --sh: the fetch sandbox instead')
+    ap.add_argument('--root', metavar='NAME',
+                    help="run the step, or --sh's LINE, with the directory NAME of this checkout's PORT_CACHE as its whole file "
+                         "system, read-only: a test on a system that never had Cinch (README, h7)")
     ap.add_argument('--window', choices=['open', 'close', 'status'],
                     help="open or close (with --for) the target's timing window, holding or freeing its builds "
                          "(writes), or report it: 'open OWNER SINCE' and exit 0, or 'closed' and exit 1 (reads)")
@@ -210,7 +213,7 @@ def main():
     if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:
         sys.exit(f'{machine}: shipping the tree failed ({code})')
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
-    if step['sandbox'] == 'build' and port.git_deps():
+    if args.root is None and step['sandbox'] == 'build' and port.git_deps():
         script = f'bash {DEPS}/git-deps.sh && {script}'  # the store holds the git packages package.toml and .cinchlock name (README, "Git dependencies")
     if holds:
         named = f'{args.step} ' if step['script'] else ''
@@ -219,7 +222,7 @@ def main():
             signal.signal(sig, left)
     return collect(r, target, port, step, run_id, args.keep,
                    lambda: r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing,
-                                 window=args.window_id, run=run_id)[0])
+                                 window=args.window_id, run=run_id, **({'root': args.root} if args.root is not None else {}))[0])
 
 
 def old_names(args, port):
