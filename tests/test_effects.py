@@ -36,6 +36,34 @@ class Schemes(unittest.TestCase):
 
 
 SURFACE = {'surface': ['main.cinch']}
+# A clock read under a pure type: Stage 3 and the seed at 078988572 both build and run it
+# (cinch-patch-series held/effects-cases/prim_uses_entry_with_no_row.cinch).
+CLOCK = """export now
+
+-- prim in a comment is nothing
+prim now: I64 -> I64
+  unsafe llvm {
+    %r = call i64 @time(i64 %0)
+    ret i64 %r
+  } uses (time: I64 -> I64)
+"""
+PEEK = """prim peek: I64 -> I64
+  unsafe llvm {
+    %p = inttoptr i64 %0 to ptr
+    %v = load i64, ptr %p
+    ret i64 %v
+  } when endian little
+
+prim anything: I64 -> I64
+  llvm {
+    %r = freeze i64 undef
+    ret i64 %r
+  }
+
+add: I64 -> I64
+add x = peek x
+"""
+STD = {'data/bytes', 'data/core', 'effect/file', 'prim/atomic'}
 
 
 class PureCore(unittest.TestCase):
@@ -66,12 +94,13 @@ class PureCore(unittest.TestCase):
                                               sources=src)[0], 'failing', name)
 
     def test_source_escapes_fail_with_file_and_line(self):
-        src = {'a/b.cinch': 'x = 1\nforeign import ccall "cinch.prim.randomBytes" rb: Int -> Int\n',
-               'a/c.cinch': 'unsafe prim now: Int uses [Clock]\n'}
+        src = {'main.cinch': 'import a/b as b\nimport a/c as c\n',
+               'a/b.cinch': 'x = 1\nforeign import ccall "cinch.prim.randomBytes" rb: Int -> Int\n',
+               'a/c.cinch': CLOCK}
         state, why = effects.evaluate('effects/pure-core', SURFACE, {'main': doc([('add', PURE)])}, sources=src)
         self.assertEqual(state, 'failing')
-        self.assertTrue(why[0].startswith('a/b.cinch:2 redeclares the runtime intrinsic cinch.prim.randomBytes'))
-        self.assertTrue(why[1].startswith('a/c.cinch:1 has an `unsafe prim`'))
+        self.assertTrue(why[0].startswith('a/b.cinch:2 cinch.prim.randomBytes redeclares the runtime intrinsic'))
+        self.assertTrue(why[1].startswith('a/c.cinch:4 now calls time through `uses` with no effect'), why[1])
 
     def test_an_unread_dependency_leaves_it_unanswered(self):
         state, _ = effects.evaluate('effects/pure-core', SURFACE, {'main': doc([('add', PURE)])}, closure_complete=False)
@@ -132,6 +161,98 @@ class BoundedWrites(unittest.TestCase):
         state, why = effects.evaluate('effects/bounded-writes', SURFACE, {'main': doc([('add', PURE)])})
         self.assertEqual(state, 'unanswered')
         self.assertIn('friction 83', why[0])
+
+
+class Escapes(unittest.TestCase):
+    """What the source scan finds that no type says."""
+
+    def test_raw_loads_and_undefined_values_are_named_with_their_operations(self):
+        bad = effects.escapes(['main.cinch'], {'main.cinch': PEEK})
+        self.assertEqual(bad, ["main.cinch:1 peek is a prim (inttoptr, load), not among the claim's trusts",
+                               "main.cinch:8 anything is a prim (freeze, undef), not among the claim's trusts"])
+
+    def test_trusts_is_exact(self):
+        self.assertEqual(effects.escapes(['main.cinch'], {'main.cinch': PEEK}, ['main.peek', 'main.anything']), [])
+        self.assertEqual(effects.escapes(['main.cinch'], {'main.cinch': PEEK}, ['main.peek', 'main.anything', 'main.gone']),
+                         ['main.gone: trusted and found in no module'])
+
+    def test_a_pure_prim_over_uses_cannot_be_trusted_away(self):
+        self.assertEqual(len(effects.escapes(['main.cinch'], {'main.cinch': CLOCK}, ['main.now'])), 2)
+
+    def test_a_prim_that_declares_its_effect_can_be_listed(self):
+        honest = CLOCK.replace('now: I64 -> I64', 'now: I64 -> [IO] I64')
+        self.assertEqual(effects.escapes(['main.cinch'], {'main.cinch': honest}, ['main.now']), [])
+
+    def test_only_what_the_surface_reaches_counts(self):
+        src = {'main.cinch': 'import data/bytes as bytes\n', 'bench.cinch': PEEK}
+        self.assertEqual(effects.escapes(['main.cinch'], src), [])
+
+    def test_a_dependency_two_imports_away_is_read(self):
+        src = {'main.cinch': 'import a (f)\n', 'a.cinch': 'import b as b\n', 'b.cinch': PEEK}
+        self.assertEqual(len(effects.escapes(['main.cinch'], src)), 2)
+
+    def test_the_raw_layer_and_axioms_are_named(self):
+        src = {'main.cinch': 'import prim/atomic as atomic\naxiom all-in-bounds: (x: I64) -> x == 0\n'}
+        self.assertEqual(len(effects.escapes(['main.cinch'], src)), 2)
+        self.assertEqual(effects.escapes(['main.cinch'], src, ['prim/atomic', 'main.all-in-bounds']), [])
+
+    def test_a_line_the_scan_cannot_read_fails(self):
+        for line in ('local prim x', '  import data/bytes', 'foreign thing', '{- " -} x = 1', 's = """a', 's = <<~END'):
+            self.assertEqual(len(effects.escapes(['main.cinch'], {'main.cinch': line})), 1, line)
+
+    def test_strings_comments_and_longer_names_are_not_words(self):
+        src = 's = "prim x"\n-- foreign import\nprim-count = 1\nq = \'"\' -- prim\nforeign export ccall "f" f: I64 -> I64\n'
+        self.assertEqual(effects.escapes(['main.cinch'], {'main.cinch': src}), [])
+
+    def test_capability_only_reads_the_source_too(self):
+        docs = {'main': doc([('now', PURE)])}
+        self.assertEqual(effects.evaluate('effects/capability-only', SURFACE, docs, {'main.cinch': CLOCK})[0], 'failing')
+
+    def test_a_uses_symbol_is_a_foreign_symbol(self):
+        docs = {'main': doc([('now', PURE)])}
+        self.assertEqual(effects.evaluate('effects/foreign-listed', {**SURFACE, 'foreign': []}, docs, {'main.cinch': CLOCK}),
+                         ('failing', ['time: used and not listed']))
+
+
+class FromSource(unittest.TestCase):
+    """The keys with nothing built, and the three false programs every port's claims face."""
+    FILE = 'import effect/file as file\nexport size\nsize: String -> [IO] I64\nsize p = 0\n'
+    FOREIGN = 'export len\nforeign import ccall "strlen" c-len: I64 -> [IO] I64\nlen: I64 -> [IO] I64\nlen x = c-len x\n'
+
+    def of(self, key, text, **claim):
+        return effects.from_source(key, {**SURFACE, **claim}, {'main.cinch': text}, STD)
+
+    def test_a_surface_that_reaches_nothing_is_proved(self):
+        text = 'import data/bytes as bytes\nexport f\nf: Bytes -> List I64\nf b = [A, B]\n'
+        for key in ('effects/pure-core', 'effects/capability-only', 'effects/foreign-listed'):
+            self.assertEqual(self.of(key, text), ('proved', []), key)
+
+    def test_a_clock_read_a_file_read_and_an_unlisted_call_are_caught(self):
+        for text in (CLOCK, self.FILE, self.FOREIGN):
+            self.assertEqual(self.of('effects/pure-core', text)[0], 'failing', text)
+            self.assertEqual(self.of('effects/capability-only', text)[0], 'failing', text)
+        for text in (CLOCK, self.FOREIGN):
+            self.assertEqual(self.of('effects/foreign-listed', text)[0], 'failing', text)
+        self.assertEqual(self.of('effects/foreign-listed', self.FOREIGN, foreign=['strlen']), ('proved', []))
+
+    def test_a_row_no_export_signature_shows_is_unanswered(self):
+        self.assertEqual(self.of('effects/pure-core', 'export f\ntype Act = [IO] Int\nf: Act\nf = 1\n')[0], 'unanswered')
+
+    def test_an_arrow_effect_is_a_row_and_a_refinement_is_not(self):
+        self.assertTrue(effects.TYPE_ROW.search('f: I64 ->{Foreign Lib} I64'))
+        self.assertFalse(effects.TYPE_ROW.search('f: Nat -> { r: Nat | r <= 4 }'))
+
+    def test_a_false_program_is_not_refused_for_what_it_leaves_unused(self):
+        harmless = {'main.cinch': 'export f\nf: I64 -> I64\nf x = x\n'}
+        claim = {**SURFACE, 'trusts': {'dep.peek': 'a test'}, 'foreign': ['strlen']}
+        docs = {'main': doc([('f', PURE)])}
+        for key in ('effects/pure-core', 'effects/foreign-listed'):
+            self.assertEqual(effects.from_source(key, claim, harmless, STD)[0], 'failing', key)
+            self.assertEqual(effects.from_source(key, claim, harmless, STD, exact=False), ('proved', []), key)
+            self.assertEqual(effects.evaluate(key, claim, docs, harmless, exact=False), ('proved', []), key)
+
+    def test_an_import_nobody_knows_is_unanswered(self):
+        self.assertEqual(self.of('effects/pure-core', 'import who/knows as k\n')[0], 'unanswered')
 
 
 if __name__ == '__main__':

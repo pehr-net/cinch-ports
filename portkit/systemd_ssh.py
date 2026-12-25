@@ -105,23 +105,29 @@ class SystemdSsh(Runner):
     that has `command`, a `sudo systemd-run` line starting `unit`, wait for the scheduler's room
     under the name `job`; with `timing` it should ask for the whole machine. `unqueue`: a function
     (glob) giving the shell line that cancels the jobs still waiting for units of that name.
+    `follow`: a function (unit) giving the shell line that follows the scheduler's job of that unit to
+    its end, printing its output from the start and exiting with its status, 255 when it is cut
+    off; for the machines marked `'holds': True`, whose scheduler keeps a job when the client goes.
     `room`: a function giving a read-only shell line by which placement asks a machine's
     scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
-    waiting for room, and nothing on a machine without one, whose build slots are asked instead."""
+    waiting for room, and nothing on a machine without one, whose build slots are asked instead.
+    `absent`, an attribute a site may set: a function (target, paths lacking) giving what more a
+    refusal says, such as what is there and the command that makes the rest."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
                  needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None,
-                 room=None):
+                 room=None, follow=None):
         if (queue is None) != (unqueue is None):
             raise ValueError('queue and unqueue go together: a queued step must be stoppable')
-        self.queue, self.unqueue, self.room = queue, unqueue, room
+        self.queue, self.unqueue, self.room, self.follow = queue, unqueue, room, follow
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
         self.needs = needs
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
+        self.absent = None
         self.slot = None
         if slots_file:
             self.slot = slot_script(slots_file, self.target_dir)
@@ -196,8 +202,10 @@ class SystemdSsh(Runner):
         if not ok:
             lacking = {t: v[3] for t, v in seen.items() if v[3]}
             if len(lacking) == len(seen):
+                t = self.default if self.default in lacking else next(iter(lacking))
+                more = self.absent(t, lacking[t]) if self.absent else ''
                 sys.exit('no machine has the lane this run needs: ' + '; '.join(
-                    f'{t} lacks {", ".join(v)}' for t, v in lacking.items()))
+                    f'{t} lacks {", ".join(v)}' for t, v in lacking.items()) + (f'\n{more}' if more else ''))
             ok = {t: v for t, v in seen.items() if not v[3]}   # every window open: wait in the shortest queue
         best = min(ok, key=lambda t: (not ok[t][0], ok[t][1], t != self.default))
         why = '; '.join(f"{t}: {'room now' if v[0] else 'no room now'}, {v[1]} running or waiting"
@@ -206,6 +214,15 @@ class SystemdSsh(Runner):
         only = ' (the only one with the lane)' if len([v for v in seen.values() if not v[3]]) == 1 < len(seen) else ''
         print(f'target {best}{only}, chosen: {why}', file=sys.stderr)
         return best
+
+    def refusal(self, target, timing=False):
+        got = self.load(target, timing)
+        if got is None:
+            return f'{target} does not answer'
+        if not got[3]:
+            return ''
+        more = self.absent(target, got[3]) if self.absent else ''
+        return f'{target} lacks {", ".join(got[3])}' + (f'\n{more}' if more else '')
 
     def machine(self, target):
         return self.machines[target]['machine']
@@ -300,6 +317,14 @@ class SystemdSsh(Runner):
             self.stop(target, port, lane, run or str(os.getpid()))
             raise
         return got.returncode, (got.stdout if capture else None)
+
+    def holds(self, target, sandbox):
+        return bool(self.queue and self.follow and sandbox == 'build' and self.machines[target].get('holds'))
+
+    def attach(self, target, port, lane, run):
+        if not self.holds(target, 'build'):
+            raise NotImplementedError
+        return self.ssh(target, self.follow(self.unit_name(port, lane, run))).returncode
 
     def window(self, target, action, owner=None):
         """Open, close or report the machine's timing window. Opening names its owner and waits

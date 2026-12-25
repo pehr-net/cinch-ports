@@ -6,6 +6,7 @@
     python3 ../cinch-ports/run.py compare --target vm1    # on that machine; with no target, placed by load
     python3 ../cinch-ports/run.py entry -- probe.cinch    # arguments after -- go to the step's script
     python3 ../cinch-ports/run.py --sh 'ls bench'         # any shell line in the shipped tree (a probe)
+    python3 ../cinch-ports/run.py compare --attach RUN --target vm1   # takes up a run whose client went away
 
 Run in a port's checkout (or name it with -C). Each run ships the files port.json names, and
 those of its sources, as one tree to the runner's machine, runs the step's script there in the
@@ -59,6 +60,40 @@ def bring_back(r, target, port, step, places):
     return status
 
 
+class Left(BaseException):
+    """This client is told to end (SIGTERM, SIGHUP) while the machine holds its run."""
+
+
+def left(*_):
+    raise Left
+
+
+def collect(r, target, port, step, run_id, keep, follow):
+    """follow() for the step's status, then what it brings back; a status. The run's tree and output go, unless
+    `keep`, or the machine goes on with the run without this client."""
+    machine, places = r.machine(target), r.places(target, port.name, port.lane(), run_id)
+    goes_on = False
+    try:
+        try:
+            code = follow()
+            goes_on = code == runners.SSH_LOST and r.holds(target, step['sandbox'])
+        except Left:
+            goes_on = True
+        if goes_on:
+            print(f'{machine}: this client was cut off; run {run_id} goes on there, unless it was stopped', file=sys.stderr)
+            return 75
+        if code == runners.SSH_LOST:
+            sys.exit(f'{machine}: the connection was lost')
+        if code == 0 and step['script']:
+            code = bring_back(r, target, port, step, places)
+        return code
+    finally:
+        if keep:
+            print(f"kept on {machine}: {places['PORT_TREE']} {places['PORT_OUT']}", file=sys.stderr)
+        elif not goes_on:
+            r.clean(target, port.name, port.lane(), run_id)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('step', nargs='?', help="a step port.json names")
@@ -81,6 +116,9 @@ def main():
     ap.add_argument('--stop', nargs='?', const='', metavar='RUN',
                     help="stop this checkout's runs on the target, or the one run RUN (its id, printed when it starts): "
                          "its step, running or queued, and nothing of anyone else's (writes)")
+    ap.add_argument('--attach', metavar='RUN',
+                    help="take up this checkout's run RUN, whose client went away, on --target: its output from the start, and "
+                         "with its step named, what the step brings back. For a machine that holds its jobs, which the run said")
     ap.add_argument('--keep', action='store_true',
                     help="leave this run's tree and output on the machine, and print where (removed after a day)")
     ap.add_argument('--unpinned', action='append', default=[], metavar='SOURCE',
@@ -104,6 +142,8 @@ def main():
                 got, out = r.stop(target, port.name, port.lane(), args.stop or None)
             except NotImplementedError:
                 sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
+            if args.stop and out.strip() and got == 0 and r.holds(target, 'build'):
+                r.clean(target, port.name, port.lane(), args.stop)   # its client may have left it there
             print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
             code = code or (got if got != runners.SSH_LOST else 0)
         return code
@@ -113,6 +153,18 @@ def main():
         for name, s in port.steps.items():
             print(f"{name:14} {s['sandbox']:6}{' timing' if s.get('timing') else ''} {s['help']}")
         return 0
+    if args.attach:
+        if not args.target or (args.step and args.step not in port.steps):
+            ap.error('--attach takes the --target the run is on, and the step it runs, by its name in port.json')
+        r = runners.load(args.runner)
+        target = r.pick(args.target)
+        if not r.holds(target, 'build'):
+            sys.exit(f'{r.machine(target)}: holds no run whose client went away')
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, left)
+        step = port.steps[args.step] if args.step else {'sandbox': 'build', 'script': None}
+        return collect(r, target, port, step, args.attach, args.keep,
+                       lambda: r.attach(target, port.name, port.lane(), args.attach))
     if args.sh:
         step = {'sandbox': 'fetch' if args.fetch_sandbox else 'build', 'script': None}
     elif args.step in port.steps:
@@ -127,13 +179,19 @@ def main():
     # as a build on any machine, and its record is directional (Preliminary).
     timing = bool(step.get('timing')) and bool(args.window_id)
     target = r.pick(args.target, timing=timing, place=True)
+    # Placement asks this of every machine; a named one is asked here, before anything ships or waits.
+    # A command given with --sh is how one looks at a machine, so it always goes.
+    if args.target not in (None, 'any') and step['sandbox'] == 'build' and not args.sh and (why := r.refusal(target, timing)):
+        sys.exit(f'refused before queueing: {why}')
     machine, lane = r.machine(target), port.lane()
     # Each run ships to a tree and an output of its own, so runs of one checkout overlap safely;
     # what a build reuses stays in the lane's PORT_CACHE.
     run_id = f'{os.getpid()}{secrets.token_hex(2)}'
     places = r.places(target, port.name, lane, run_id)
     print(f'{machine}: run {run_id} (run.py --stop {run_id} stops it)', file=sys.stderr)
-    # SIGTERM and SIGHUP end a run as Ctrl-C does: the runner stops what it started.
+    # SIGTERM and SIGHUP end a run as Ctrl-C does: the runner stops what it started. Where the machine holds the
+    # run they end this client alone, once the tree is there.
+    holds = r.holds(target, step['sandbox'])
     for sig in (signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, signal.default_int_handler)
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
@@ -146,19 +204,14 @@ def main():
     script = args.sh or shlex.join(['bash', step['script'], *step.get('args', []), *args.args])
     if step['sandbox'] == 'build' and port.git_deps():
         script = f'bash {DEPS}/git-deps.sh && {script}'  # the store holds the git packages package.toml and .cinchlock name (README, "Git dependencies")
-    try:
-        code, _ = r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing,
-                        window=args.window_id, run=run_id)
-        if code == runners.SSH_LOST:
-            sys.exit(f'{machine}: the connection was lost')
-        if code == 0 and not args.sh:
-            code = bring_back(r, target, port, step, places)
-    finally:
-        if args.keep:
-            print(f"kept on {machine}: {places['PORT_TREE']} {places['PORT_OUT']}", file=sys.stderr)
-        else:
-            r.clean(target, port.name, lane, run_id)
-    return code
+    if holds:
+        named = f'{args.step} ' if step['script'] else ''
+        print(f'{machine}: the run goes on if this client goes away; then: run.py {named}--attach {run_id} --target {target}', file=sys.stderr)
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sig, left)
+    return collect(r, target, port, step, run_id, args.keep,
+                   lambda: r.run(target, port.name, lane, step['sandbox'], script, env, timing=timing,
+                                 window=args.window_id, run=run_id)[0])
 
 
 def old_names(args, port):

@@ -22,6 +22,8 @@ PLACES, as absolute paths on the machine that runs the step, and makes sure each
                         upstream revision and diff)
     CINCH_PROJECT the driver that builds a program of several modules with Stage 3
     CINCH_PATCHES the directory of patches that tree was built with, for the record
+    CINCH_BASE    optional: the upstream commit the runner made that tree from, which the prove step
+                  holds it to; with it, no patches means plain upstream
     CINCH_STAGE3_CACHE  Stage 3's shared build cache
 
 A runner may set more (a Rust toolchain's homes, its own cache paths); a step reads only these
@@ -74,6 +76,11 @@ class Runner:
         times is the user's setting."""
         raise NotImplementedError
 
+    def refusal(self, target, timing=False):
+        """Why a build named to run on `target` could not, such as a compiler it lacks, or '' when
+        nothing seen stops it. Asked before the tree ships; a runner that cannot tell says nothing."""
+        return ''
+
     def machine(self, target):
         """The machine's name, as records carry it (`context.machine`)."""
         raise NotImplementedError
@@ -93,6 +100,15 @@ class Runner:
         Returns (status, stdout or None). A `timing` step runs only where the user allows timing,
         and where the runner keeps timing windows, only inside the one named `window`, opened for
         it; other builds and other timing steps there wait while it is open. Interrupted, the runner stops what it started."""
+        raise NotImplementedError
+
+    def holds(self, target, sandbox):
+        """Whether a step in `sandbox` goes on there when its driver goes away, for `attach` to take up."""
+        return False
+
+    def attach(self, target, port, lane, run):
+        """Follow the step of an earlier driver's `run`, on a machine that holds it: its output from the
+        start, streamed; a status, as `run` gives."""
         raise NotImplementedError
 
     def window(self, target, action, owner=None):

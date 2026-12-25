@@ -1,9 +1,16 @@
 """A machine's own scheduler (portkit.systemd_ssh, `queue` and `unqueue`): which steps wait for its
 room, and that a stop cancels the ones still waiting."""
 import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
+from types import SimpleNamespace
 
 from portkit.systemd_ssh import SystemdSsh
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import run  # noqa: E402
 
 
 class Queue(unittest.TestCase):
@@ -51,6 +58,42 @@ class Queue(unittest.TestCase):
     def test_one_without_the_other_is_refused(self):
         with self.assertRaises(ValueError):
             self.runner(queue=lambda *a: a[0])
+
+    def test_a_held_run_is_followed_by_its_unit(self):
+        r = self.runner(queue=lambda *a: a[0], unqueue=str, follow=lambda unit: f'follow {unit}')
+        self.assertFalse(r.holds('vm', 'build'))
+        with self.assertRaises(NotImplementedError):
+            r.attach('vm', 'p', '-lane', '7')
+        r.machines['vm']['holds'] = True
+        self.assertFalse(r.holds('vm', 'fetch'))
+        self.assertEqual((r.attach('vm', 'p', '-lane', '7'), self.lines), (0, ['follow cinch-ports-p-lane-7']))
+
+    def test_what_a_cut_client_leaves_and_an_attached_one_collects(self):
+        done = []
+        r = SimpleNamespace(machine=str, places=lambda *a: {'PORT_TREE': 't', 'PORT_OUT': 'o'}, holds=lambda *a: self.held,
+                            take=lambda t, path: done.append(path) or b'x', clean=lambda *a: done.append('clean'))
+        with tempfile.TemporaryDirectory() as d:
+            port = SimpleNamespace(name='p', root=Path(d), lane=lambda: '-lane')
+            step = {'sandbox': 'build', 'script': 's', 'bring_back': [{'from': 'r', 'to': 'r'}]}
+
+            def end(code, held, step=step):
+                self.held = held
+                done.clear()
+
+                def follow():
+                    if code is run.Left:
+                        raise run.Left
+                    return code
+                return run.collect(r, 'vm', port, step, '7', False, follow), list(done)
+
+            self.assertEqual(end(0, True), (0, ['o/r', 'clean']))
+            self.assertEqual(end(3, True), (3, ['clean']))
+            self.assertEqual(end(255, True), (75, []))
+            self.assertEqual(end(run.Left, True), (75, []))
+            self.assertEqual(end(0, True, {'sandbox': 'build', 'script': None}), (0, ['clean']))
+            with self.assertRaises(SystemExit):
+                end(255, False)
+            self.assertEqual(done, ['clean'])
 
     def test_without_a_scheduler_nothing_changes(self):
         r = self.runner()

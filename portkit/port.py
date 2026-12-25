@@ -14,11 +14,11 @@ import tempfile
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from portkit import proofs, strictjson
+from portkit import environment, proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports', 'environment'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -32,6 +32,8 @@ DEPS = '.cinch-deps'
 GIT_DEPS = Path(__file__).resolve().parent / 'git-deps.sh'
 KIT = Path(__file__).resolve().parent.parent
 PROOF_SETS = KIT / 'portbench' / 'proof-sets.json'
+TRUSTED_BASE = KIT / 'portbench' / 'trusted-base.json'
+ISOLATION = KIT / 'portbench' / 'isolation.json'
 # The step a port with `proofs` is offered unless it names its own `prove`, and the kit's files
 # it ships with, under .portkit/ in the tree (README, "Proofs").
 PROVE = {'help': "check each claim of port.json's proofs: its check built, its false programs refused; "
@@ -40,7 +42,10 @@ PROVE = {'help': "check each claim of port.json's proofs: its check built, its f
          'bring_back': [{'from': proofs.RESULT_NAME, 'to': 'proofs/result.json', 'as': 'file'}]}
 PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
                '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
-               '.portkit/effects.py': KIT / 'portkit' / 'effects.py'}
+               '.portkit/effects.py': KIT / 'portkit' / 'effects.py',
+               '.portkit/copies.py': KIT / 'portkit' / 'copies.py',
+               '.portkit/environment.py': KIT / 'portkit' / 'environment.py',
+               '.portkit/record.py': KIT / 'portbench' / 'record.py'}
 # The step a port with `exports` is offered unless it names its own `exports`, and its script
 # (README, "Called from Rust and Python").
 EXPORTS = {'help': "build port.json's exports module as a crate and a wheel, and run its route cases "
@@ -101,6 +106,10 @@ class Port:
                 out.append("exports must hold 'module' (the exports module, a .cinch file) and 'cases' (its route cases' directory)")
             elif not str(e['module']).endswith('.cinch'):
                 out.append('exports: module must be a .cinch file')
+        if 'environment' in d and not out:
+            out += environment.faults(d['environment'], d.get('proofs'), strictjson.load(TRUSTED_BASE),
+                                      strictjson.load(ISOLATION))
+            out = out or environment.lemma_faults(d['environment'], d.get('proofs'), self.text_at)
         steps = d.get('steps')
         if not isinstance(steps, dict) or not steps:
             return [*out, 'steps must be an object of one or more steps']
@@ -129,6 +138,11 @@ class Port:
                 elif b.get('as', 'file') not in KINDS:
                     out.append(f'{where}: bring_back as must be one of {KINDS}')
         return out
+
+    def text_at(self, path):
+        """The text of the port's file at `path`, or None where there is none."""
+        f = self.root / path
+        return f.read_text() if f.is_file() else None
 
     def source(self, name):
         """Where source `name` is checked out: as given (--source NAME=PATH), else beside the port."""

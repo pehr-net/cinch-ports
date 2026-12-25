@@ -25,8 +25,9 @@ A claim is keyed by a template key and is either a proof or an exclusion:
 `check` is an entry program whose checked build discharges the proof; `proved` the files the
 proof is about; `false` a directory of entry programs, each a deliberately false version of
 the claim, every one of which Stage 3 must refuse with a proof refusal. The step builds each,
-records a git blob hash of every file it read, and writes PORT_OUT/proofs-result.json, which
-run.py brings back to proofs/result.json. It exits 0 whenever it wrote a result: a claim that
+records a git blob hash of every file it read and the compiler that checked them
+(compiler_facts), and writes PORT_OUT/proofs-result.json, which run.py brings back to
+proofs/result.json. It exits 0 whenever it wrote a result: a claim that
 fails is a fact the result records, not a failure of the step.
 
 `cites` names claims of the port's dependencies its proof rests on, each REPOSITORY:NAME with
@@ -36,12 +37,16 @@ the shipped source's (PORT_SOURCES). A citing claim keeps its own check: no prov
 a module until Cinch patch 0056 (friction 15), so the port proves what it can of its own code,
 and the tally gives the claim the weaker of its own state and its cites' at the pinned commit.
 
+`copies` names the definitions a proof restates because their module does not export them
+(copies.py); a claim fails where a copy no longer matches.
+
 The standard library only: this file runs on the machine as it is shipped, and the tally and
 the kit import it, so the refusal pattern and the claim states live here once.
 """
 import hashlib
 import json
 import os
+import platform
 import re
 import shlex
 import subprocess
@@ -63,9 +68,17 @@ REFUSALS = (
     # A measure not shown to decrease: "could not prove `#[decreases(n)]` decreases on every
     # recursive call in `spin`".
     re.compile(r'^bootstrap\.check:\d+:\d+: could not prove `#\[decreases', re.M),
+    # No measure given and none found: "`spin` is not proved terminating: supply structural/size-change
+    # descent, `#[decreases(...)]`, or mark `#[diverges]`".
+    re.compile(r'^bootstrap\.check:\d+:\d+: `[^`]+` is not proved terminating:', re.M),
     # A refinement not established: "refinement predicate is not established for this value
     # (undischarged refinement obligation) because the obligation `k < 5` ...".
     re.compile(r'^bootstrap\.check:\d+:\d+: refinement predicate is not established\b', re.M),
+    # The same, where the value already carries a refinement that does not imply the one wanted:
+    # "the source refinement does not flow to the target (undischarged refinement obligation)
+    # because the obligation `len b <= most` ...". It counts only with its obligation named.
+    re.compile(r'^bootstrap\.check:\d+:\d+: the source refinement does not flow to the target '
+               r'\(undischarged refinement obligation\) because the obligation `', re.M),
     # An obligation the kernel disproves (a Fin bound): "kernel refl requires definitionally
     # equal operands; obligation disproved: 7 < 3".
     re.compile(r'^bootstrap\.check:\d+:\d+: kernel refl requires .*obligation disproved', re.M),
@@ -78,7 +91,7 @@ REFUSALS = (
 # program refused for it says nothing of the claim.
 
 CLAIM = {'claim', 'check', 'proved', 'false'}
-CLAIM_OPTIONAL = {'status', 'tested', 'cites'}
+CLAIM_OPTIONAL = {'status', 'tested', 'cites', 'copies'}
 EXCLUSION = {'excluded'}
 # A checked claim is proved, or partial: its check builds, and part of the property is tested
 # rather than proved, which `tested` says.
@@ -140,7 +153,8 @@ def lock_pin(lock_text, repo):
 
 # An effects claim the kit checks from the port's interface (README, "Effects"): no check
 # program; `entry` is the program built to produce the interfaces, `surface` the modules the key
-# is about, `foreign` the allowlist (effects/foreign-listed only). effects/bounded-writes takes
+# is about, `foreign` the allowlist (effects/foreign-listed only), `trusts` what the other keys'
+# source scan found, each with the reason it is there (optional). effects/bounded-writes takes
 # an ordinary claim with a check, since the interface cannot answer it (friction 83).
 EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
 
@@ -148,8 +162,10 @@ EFFECTS_CLAIM = {'claim', 'entry', 'surface', 'false'}
 def effects_faults(where, key, c):
     if key == 'effects/bounded-writes':
         return [f'{where}: the interface cannot answer bounded-writes (friction 83); claim it with a check program']
+    if key == 'effects/stable-input':
+        return [f'{where}: the interface says nothing of who else holds the input; claim it with a check program']
     want = EFFECTS_CLAIM | ({'foreign'} if key == 'effects/foreign-listed' else set())
-    if set(c) != want:
+    if set(c) - ({'trusts'} if key != 'effects/foreign-listed' else set()) != want:
         return [f'{where} is {{{", ".join(sorted(want))}}}, checked from the interface']
     out = []
     if not all(isinstance(c[k], str) and c[k] and not c[k].startswith('/') for k in ('claim', 'entry', 'false')):
@@ -157,6 +173,10 @@ def effects_faults(where, key, c):
     if not (isinstance(c['surface'], list) and c['surface']
             and all(isinstance(p, str) and p.endswith('.cinch') and not p.startswith('/') for p in c['surface'])):
         out.append(f'{where}: surface is a non-empty list of .cinch files in the port')
+    if 'trusts' in c and not (isinstance(c['trusts'], dict) and c['trusts']
+                              and all(isinstance(x, str) and x.strip() for x in c['trusts'].values())):
+        out.append(f'{where}: trusts gives each prim, axiom and raw module it rests on its reason, '
+                   '{"MODULE.NAME": "why"}')
     if 'foreign' in c and not (isinstance(c['foreign'], list) and all(isinstance(x, str) and x for x in c['foreign'])):
         out.append(f'{where}: foreign is a list of symbols, empty when the port calls none')
     return out
@@ -202,6 +222,8 @@ def faults(proofs, sets, kinds=None):
         if not (isinstance(c['proved'], list) and c['proved']
                 and all(isinstance(p, str) and p and not p.startswith('/') for p in c['proved'])):
             out.append(f'{where}: proved is a non-empty list of paths in the port')
+        if 'copies' in c:
+            out += kit_module('portkit', 'copies').faults(where, c['copies'], c)
         if 'cites' in c:
             cites = c['cites']
             if not (isinstance(cites, list) and cites and all(isinstance(x, str) for x in cites)):
@@ -226,18 +248,19 @@ def files_of(claim, root):
     return sorted({*claim['proved'], claim['check'], *false}), false
 
 
-def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
+def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None, env=None):
     """The port's proofs at its ref, from port.json's `proofs`, the committed result (or None)
     and `blob_at(path)`, the blob hash of a path at the ref (None where it is absent); for a
     registry part, the claims named PART:KEY, else those named KEY alone. `cite(cite, recorded)`
     gives a cite's (state, commit, pinned) from the commit the result recorded for it; without
-    it every cite is unchecked. A claim proved that cites is counted in `via`, not `proved`:
-    {template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
-    refused, claims, tested, cites, problems}."""
+    it every cite is unchecked. With `env`, port.json's `environment`, a claim whose build assumed
+    a lemma the part's trusted base does not name is failing. A claim proved that cites is counted in `via`, not `proved`:
+    {compiler (what checked them, None where the result does not say), template, proved, via, via_repos, partial, excluded, failing, stale, unchecked, false,
+    refused, claims, tested, cites, problems, unrecorded (claims whose result does not say what they assumed)}."""
     keys = live_keys(sets, kinds)
     done = (result or {}).get('claims', {})
-    s = {'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
-         'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], **{st: 0 for st in STATES}}
+    s = {'compiler': (result or {}).get('compiler'), 'template': len(keys), 'via': 0, 'via_repos': [], 'excluded': 0, 'false': 0, 'refused': 0, 'claims': {},
+         'tested': {}, 'cites': {}, 'reasons': {}, 'problems': [], 'unrecorded': [], **{st: 0 for st in STATES}}
     for name, c in (proofs or {}).items():
         claim_part, key = split(name)
         if claim_part != part:
@@ -251,7 +274,7 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
             continue
         r = done.get(name)
         if 'check' not in c:   # an effects claim, checked from the interface (effects_faults)
-            asked = {k: c.get(k) for k in ('claim', 'entry', 'surface', 'foreign')}
+            asked = {k: c.get(k) for k in ('claim', 'entry', 'surface', 'foreign', 'trusts')}
             if r is None or {k: r.get(k) for k in asked} != asked:
                 state = 'unchecked'
             elif any(blob_at(p) != h for p, h in r['files'].items()):
@@ -265,17 +288,24 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None):
             s[state] += 1
             s['claims'][key] = state
             continue
-        if r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']:
+        if (r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']
+                or r.get('copies_asked') != c.get('copies')):
             state = 'unchecked'
         elif any(blob_at(p) != h for p, h in r['files'].items()) or set(c['proved']) - set(r['files']):
             state = 'stale'
-        elif not r['built']:
+        elif not r['built'] or any(x['faults'] for x in r.get('copies', {}).values()):
             state = 'failing'
         else:
             state = 'partial' if c.get('status') == 'partial' else 'proved'
         if r is not None:
             s['false'] += len(r['false'])
             s['refused'] += sum(v == 'refused' for v in r['false'].values())
+        refused = environment_module().undeclared(env, part, (r or {}).get('assumed') or [])
+        if refused and state in ('proved', 'partial'):
+            state = 'failing'
+            s['reasons'][key] = [f'{x}: assumed without proof, and no row of the trusted base names it' for x in refused]
+        if state not in ('unchecked', 'stale') and r['built'] and r.get('assumed') is None:
+            s['unrecorded'].append(key)
         if c.get('cites'):
             recorded = (r or {}).get('cites', {})
             seen = [(x, *(cite(x, recorded.get(x)) if cite else ('unchecked', recorded.get(x), False)))
@@ -312,18 +342,88 @@ def build(entry, out, opt):
     return got.returncode, got.stdout + got.stderr
 
 
-def effects_module():
-    """portkit/effects.py: the kit's package where it imports, else the copy shipped beside this
+def kit_module(package, name):
+    """PACKAGE/NAME.py: the kit's package where it imports, else the copy shipped beside this
     file under .portkit/, since the prove step runs this file with `python3 -I`, which puts no
     directory on sys.path."""
+    import importlib
     try:
-        from portkit import effects
+        return importlib.import_module(f'{package}.{name}')
     except ImportError:
         import importlib.util
-        spec = importlib.util.spec_from_file_location('portkit_effects', Path(__file__).with_name('effects.py'))
-        effects = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(effects)
-    return effects
+        spec = importlib.util.spec_from_file_location(f'{package}_{name}', Path(__file__).with_name(f'{name}.py'))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
+
+
+def effects_module():
+    return kit_module('portkit', 'effects')
+
+
+def environment_module():
+    return kit_module('portkit', 'environment')
+
+
+def lemmas_of(entry, out, root=Path('.'), read=None):
+    """[FILE.cinch:NAME] of every lemma the build of `entry` into `out` took without proof: the
+    entry's from its source, since it leaves no interface, and each module's from its interface,
+    or from its source where that cannot be read. None where the build left no modules directory,
+    so nothing says what it assumed."""
+    env, modules = environment_module(), Path(out) / 'pass' / 'modules'
+    if not modules.is_dir():
+        return None
+    found = env.assumed(entry, (root / entry).read_text())
+    for d in sorted(modules.iterdir()):
+        module = d.name.replace('__', '/')
+        path = f'{module}.cinch'
+        if module == 'Main':
+            continue
+        doc, why = (read or read_interface)(d / 'layer.cpk', module)
+        if doc is not None:
+            found += env.declared(module, doc)
+        elif (root / path).is_file():
+            found += env.assumed(path, (root / path).read_text())
+        else:
+            print(f'  {module}: its interface was not read, so what it assumes is not known: {why}')
+            return None
+    return sorted(set(found))
+
+
+def said(*argv):
+    """The first line a command prints, or None where it cannot be run."""
+    try:
+        got = subprocess.run(argv, capture_output=True, text=True, check=False)
+    except OSError:
+        return None
+    return (got.stdout.splitlines() or [None])[0] if got.returncode == 0 else None
+
+
+def compiler_facts(env=os.environ):
+    """What checked the claims, for the result: record.compiler's account of the lane's compiler tree
+    (its upstream commit, each patch with its hash, the hash of its whole diff), the hashes of Stage 3
+    and of the driver, the key of the driver's sources where its path holds one (`X.driver/KEY/`; two
+    builds of one source may differ in their bytes), and the target, LLVM and system it built for. `patches` is None where nothing
+    says whether there were any: the runner names a directory that is not there, and no CINCH_BASE,
+    the upstream commit the runner made the tree from. A tree on another commit than that is refused."""
+    patches = env.get('CINCH_PATCHES')
+    base = env.get('CINCH_BASE')
+    c = kit_module('portbench', 'record').compiler(env['CINCH_STAGE3_TREE'], patches)
+    if base and c['upstream_rev'] != base:
+        sys.exit(f"the compiler's tree stands on {c['upstream_rev']}, not on the runner's CINCH_BASE {base}: "
+                 'its patches are not the ones CINCH_PATCHES holds')
+    if not base and not (patches and Path(patches).is_dir()):
+        c['patches'] = None
+    clang = env.get('CINCH_CLANG') or 'clang'
+    driver = re.search(r'\.driver/([^/]+)/', env['CINCH_PROJECT'])
+    try:
+        system = platform.freedesktop_os_release().get('PRETTY_NAME')
+    except OSError:
+        system = platform.system()
+    return {**c, 'stage3_sha256': hashlib.sha256((Path(env['CINCH_STAGE3']) / 'cinch').read_bytes()).hexdigest(),
+            'driver_sha256': hashlib.sha256(Path(env['CINCH_PROJECT']).read_bytes()).hexdigest(),
+            'driver_key': driver and driver[1],
+            'target': said(clang, '-dumpmachine'), 'llvm': said(clang, '--version'), 'os': system}
 
 
 def intrinsics_fixed():
@@ -403,11 +503,12 @@ def effects_outcome(key, claim, entry, surface, out, opt, build, read, fixed):
     if code:
         return None, output.strip().splitlines()[-TAIL:], {}
     docs, sources, files, complete = read(out, entry)
-    if isinstance(surface, str):
+    exact = not isinstance(surface, str)
+    if not exact:
         surface = [f'{m}.cinch' for m in sorted(docs) if m.startswith(surface + '/')]
         if not surface:
             return 'unanswered', [f'{entry} imports no module of its own directory'], files
-    outcome, reasons = effects_module().evaluate(key, {**claim, 'surface': surface}, docs, sources, complete, fixed)
+    outcome, reasons = effects_module().evaluate(key, {**claim, 'surface': surface}, docs, sources, complete, fixed, exact)
     return outcome, reasons, files
 
 
@@ -435,20 +536,38 @@ def prove_effects(name, c, root, work, opt, build, read, fixed):
         if (root / n).is_file():
             files[n] = blob((root / n).read_bytes())
     return {'claim': c['claim'], 'entry': c['entry'], 'surface': c['surface'], 'foreign': c.get('foreign'),
+            'trusts': c.get('trusts'),
             'outcome': outcome, 'reasons': reasons, 'files': dict(sorted(files.items())), 'false': verdicts}, lines
 
 
-def prove_check(name, c, root, work, opt, build, lock, sources):
-    """A claim with a check program: the check built, each false program required to be refused."""
+def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas=lemmas_of, stdlib=None):
+    """A claim with a check program: the check built, its copies compared with the modules they
+    restate, each false program required to be refused. What the build took without proof is
+    recorded, and where the claim's part states a trusted base (`env`, port.json's `environment`),
+    each lemma no row of it names is printed as refused."""
     names, false = files_of(c, root)
     code, output = build(c['check'], work / name.replace('/', '-'), opt)
     r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
          'files': {n: blob((root / n).read_bytes()) for n in names}, 'false': {}}
     if code:
         r['tail'] = output.strip().splitlines()[-TAIL:]
+    else:
+        r['assumed'] = lemmas(c['check'], work / name.replace('/', '-'), root)
+    refused = environment_module().undeclared(env, split(name)[0], r.get('assumed') or [])
     if c.get('cites'):
         r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
-    lines = [f"{name}: {'proved' if code == 0 else 'FAILING'} ({c['check']})"]
+    held = True
+    if c.get('copies'):
+        r['copies_asked'] = c['copies']
+        r['copies'], held = kit_module('portkit', 'copies').check(
+            c['copies'], root, stdlib or Path(os.environ['CINCH_STAGE3_TREE']) / 'packages' / 'stdlib')
+        r['files'].update({s['of']: blob((root / s['of']).read_bytes()) for s in c['copies'].values()
+                           if (root / s['of']).is_file()})
+    lines = [f"{name}: {'proved' if code == 0 and held and not refused else 'FAILING'} ({c['check']})",
+             *(f'  {x}: assumed without proof, and no row of the trusted base names it' for x in refused)]
+    for path, got in r.get('copies', {}).items():
+        lines += [f"  {path}: copies of {got['of']}: {'hold' if not got['faults'] else 'DIFFER'}",
+                  *(f'    {x}' for x in got['faults'])]
     for f in false:
         fcode, foutput = build(f, work / (name.replace('/', '-') + '-false'), opt)
         r['false'][f] = verdict = classify(fcode, foutput)
@@ -459,7 +578,8 @@ def prove_check(name, c, root, work, opt, build, lock, sources):
     return r, lines
 
 
-def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, fixed=False):
+def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, fixed=False,
+          lemmas=lemmas_of, stdlib=None):
     """Every claim of port.json's `proofs` checked: an effects claim (no check) from the
     interfaces of its entry's build, any other by building its check; {name: result}, printing
     a line for each claim and false program as it goes."""
@@ -470,7 +590,8 @@ def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, f
         if split(name)[1].startswith('effects/') and 'check' not in c:
             r, lines = prove_effects(name, c, root, work, opt, build, read or read_interfaces, fixed)
         else:
-            r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {})
+            r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {},
+                                   doc.get('environment'), lemmas, stdlib)
         print('\n'.join(lines), flush=True)
         claims[name] = r
     return claims
@@ -482,11 +603,12 @@ def run(argv):
     doc = json.loads((root / 'port.json').read_text())
     lock = (root / '.cinchlock').read_text() if (root / '.cinchlock').exists() else ''
     sources = json.loads(os.environ.get('PORT_SOURCES') or '{}')
+    compiler = compiler_facts()
     claims = prove(doc, root, Path(os.environ['PORT_CACHE']) / 'prove', opt, lock=lock, sources=sources,
                    fixed=intrinsics_fixed())
     result = {'date': time.strftime('%Y-%m-%dT%H:%M:%S%z'), 'port_commit': os.environ.get('PORT_COMMIT'),
-              'machine': os.environ.get('PORT_MACHINE'), 'stage3': os.environ.get('CINCH_STAGE3'),
-              'opt': int(opt), 'claims': claims}
+              'machine': os.environ.get('PORT_MACHINE'),
+              'opt': int(opt), 'compiler': compiler, 'claims': claims}
     out = Path(os.environ['PORT_OUT']) / RESULT_NAME
     out.write_text(json.dumps(result, indent=1) + '\n')
     print(f'wrote {out}')

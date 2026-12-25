@@ -685,6 +685,9 @@ each part's row counts its own.
   0056 (friction 15), so a claim that is only a citation is refused until then, and the port
   proves what it can of its own code.
 
+- `copies`: optional, for a proof about definitions its module does not export and that it
+  therefore restates ("Copies", below).
+
 The dependency a cite reads is the commit the port's `.cinchlock` pins for that repository (a
 git package matched by name or by its url's last segment). The prove step records the commit it
 built against, and a port still on `sources` records its source's commit, which the tally shows
@@ -698,7 +701,11 @@ is stale as well when the lock pins another commit than the one it was proved ag
 `run.py prove` runs the kit's step (`portkit/steps/prove.sh`, shipped with `portkit/proofs.py`
 under `.portkit/` in the tree): it builds each check and each false program with the lane's
 Stage 3 (`--opt N`, 2 by default), records a git blob hash of every file it read, and brings
-back `proofs/result.json`. It exits 0 whenever it wrote a result, a failing claim included:
+back `proofs/result.json`. The result also says what checked the claims, under `compiler`: the
+upstream commit, each patch with its SHA-256 (none for plain upstream), the hashes of Stage 3 and
+of the driver, the key of the driver's sources where the runner names it, and the target, LLVM and system. A compiler whose tree does not bear out its
+patches is recorded as not identified, and one that stands on another commit than the runner's
+`CINCH_BASE` is refused. It exits 0 whenever it wrote a result, a failing claim included:
 that is a fact the result records. Commit the result as conformance's is committed.
 
 The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
@@ -707,25 +714,54 @@ the result), or *unchecked* (stated, and not yet run, or restated since). Its "P
 has one number per cell (keys in the template, proved, proved via dependencies, partial,
 excluded, claims failing, stale and unchecked, false programs and those refused), each row's
 sentence ("cinch-flatbuffers (parser): 0 of 9 keys proved, 1 partial, 0 excluded, 0 failing,
-0 stale, 0 unchecked; 3 of 3 false programs refused", with ", 1 via cinch-flatbuffers" after
+0 stale, 0 unchecked; 3 of 3 false programs refused; checked with plain upstream
+`dd48b4847`", or the patches it was checked with, with ", 1 via cinch-flatbuffers" after
 the keys proved where a claim proved through a cite), and each claim's state with what a
 partial one tests and each cite's commit and state. "Keys proved" counts only claims that cite
 nothing, so a port is never complete through its dependencies alone; the registry table shows
 those keys proved beside
 speed. Obligations discharged are recorded as null until Stage 3 reports a count.
 
+### Copies
+
+A module's private functions can be proved only through a copy of them in the proof's file. `copies`
+names each file that holds some, and the prove step compares them, by text, with the module the
+compiler would load: the port's own file, else the standard library's. A claim whose copy
+differs is failing, whatever its check says.
+
+```json
+"copies": {"proofs/ranges.cinch": {"of": "crypto/ml-dsa.cinch",
+                                   "same": ["add-q", "ntt-vec-inplace"],
+                                   "stubbed": ["poly-ntt-at"],
+                                   "read": {"fqmul-pack-x4": "0f3a9c2b11de"}}}
+```
+
+- `same`: the module's definition, word for word but for comments. A copy may say `#[decreases(m)]`
+  for `#[diverges]`, and its type may add a leading `(facts) =>` and argument names. All it uses
+  of its module is `same` or `stubbed` as well, and its file's imports are the module's.
+- `stubbed`: a function a copy calls, given the module's type and any body.
+- `read`: a function the proof only models (LLVM text, say), with the hash of the text the model was
+  read against. A change fails the claim until somebody reads it again. It shows nothing about
+  the model being right, which `tested` accounts for.
+
+`python3 -m portkit.copies PORT --stdlib CINCH/packages/stdlib` does the same with nothing built, and
+prints the hash a `read` entry should have where it differs. `portkit/copies.py` says what the
+comparison cannot see.
+
 ### Effects
 
 The `effects` keys are checked by the kit from the port's built interface, Stage 3's checked
-`.cpk`, rather than by a check program, so they scale across ports. An effects claim names the
-program built to produce the interfaces, the modules the key is about and, for
-`effects/foreign-listed`, the C symbols the port may call:
+`.cpk`, and from the source, rather than by a check program, so they scale across ports. An effects claim names the
+program built to produce the interfaces, the modules the key is about, for
+`effects/foreign-listed` the C symbols the port may call and, for the first two where the source
+holds any, the `trusts` it rests on:
 
 ```json
 "effects/pure-core": {
  "claim": "flatbuffers/view and verify export only pure functions",
  "entry": "main.cinch",
  "surface": ["flatbuffers/view.cinch", "flatbuffers/verify.cinch"],
+ "trusts": {"arrow/buf.raw-u8": "loads a byte of a mapped file, which no Bytes holds"},
  "false": "proofs/false/effects-pure-core"
 },
 "effects/foreign-listed": {"claim": "...", "entry": "main.cinch", "surface": ["..."], "foreign": [], "false": "..."}
@@ -734,17 +770,44 @@ program built to produce the interfaces, the modules the key is about and, for
 - `effects/pure-core`: no export of the surface has an effect in its type, neither a row
   (`[IO]`) nor an arrow effect (`->{Foreign Lib}`). While Cinch's fix for friction 81 is not in
   the lane, it also fails when any module of the port or its dependencies redeclares a runtime
-  intrinsic (a foreign symbol `cinch.runtime.*` or `cinch.prim.*`), or the shipped source has
-  an `unsafe prim` with a `uses` clause, whose declared effects are trusted.
+  intrinsic (a foreign symbol `cinch.runtime.*` or `cinch.prim.*`).
 - `effects/capability-only`: every export that does input or output takes a capability, a
   constraint on a type the interface marks `#[capability]`, rather than authority from
   nowhere.
+- Both also read the source of every module the surface reaches, the port's and its
+  dependencies', since a pure type does not exclude a raw load, a memory copy, an undefined
+  value or a call through `uses` (frictions 81, 87, 102 and 103). Each `prim` and `axiom`
+  (`arrow/buf.raw-u8`) and each import of the standard library's raw layer (`foreign/managed`)
+  is named in `trusts` with the reason it is there, exactly: one not named fails, and so does a
+  name nothing answers to. A
+  `prim` that calls through `uses` with no effect in its own type fails whatever the list says,
+  and so does a line the scan cannot read. The standard library is trusted as the compiler is.
 - `effects/foreign-listed`: the C symbols the modules rely on are exactly the claim's list. An
   unlisted symbol fails, and so does a listed one nothing uses, since a wider allowlist admits
-  a future call silently.
+  a future call silently. A symbol a `prim` names in `uses` counts.
 - `effects/bounded-writes`: an interface does not say which buffers a function writes into
   (friction 83), so the kit cannot answer it; it is claimed the ordinary way, with a check
   program.
+
+To check a port's effects claims and their false programs with nothing built, from the source
+of the port and of the checkouts beside it that its `sources` name:
+
+```bash
+python3 -m portkit.effects ../cinch-protobuf --stdlib CINCH/packages/stdlib
+```
+
+It answers *unanswered* where a type has an effect row that no export's own signature shows,
+which needs the interfaces. It takes the source as one Stage 3 accepts and writes no result: a
+claim stands in the tally only once the prove step has run.
+
+The standard library is trusted in every effects claim. To list what that trust covers for a
+port, its primitives, foreign imports and runtime intrinsics, by function name:
+
+```bash
+python3 -m portkit.library ../cinch-compression deflate/inflate deflate/gzip --stdlib CINCH/packages/stdlib
+```
+
+It reads names, so the list errs long, and its docstring says the two things it does not see.
 
 The prove step builds the entry with `cinch-project`, which leaves each module's checked
 interface in its output, and reads those of the port's and its dependencies' modules with the
@@ -758,10 +821,87 @@ port never passes because the kit could not see.
 
 A false program is an entry, `X.cinch` in the `false` directory, importing from the directory
 `X` beside it a version of a surface module that breaks the claim: an export that gains
-`[IO]`, or an unlisted foreign import. Those modules are its surface. It counts as refused
+`[IO]`, a `prim` that reads a clock under a pure type, or an unlisted foreign import. Those
+modules are its surface, and what it leaves unused of the claim's lists is no refusal. It counts as refused
 when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
 answer for it. The tally notes under each effects claim what it rests on, the soundness of
 Cinch's effect checker, from `rests_on` in proof-sets.json.
+
+### Environment
+
+A proof holds in an environment, so a port with proofs states it, in port.json's `environment`,
+as two sets. Neither includes the other: a port can list every assumption and still read the
+clock, or touch nothing and rest on a lemma nobody proved.
+
+- **Trusted base** (`trusted-base`): what the proofs rest on. The checker, the compilers and the
+  runtime are the same for every port, so their rows are written once, in
+  `portbench/trusted-base.json`, with which claims rely on each (`relied_on_when`) and what
+  tests it today; `read_at` is the upstream commit they were read at.
+- **Isolation** (`isolation`): what the program can touch, and what can touch its input. The
+  routes are in `portbench/isolation.json`, each outward or inward, with the keys whose claim can
+  exclude it.
+
+A part's sets are named for it, as its claims are. From DEFLATE's, in cinch-compression:
+
+```json
+"environment": {
+ "deflate:trusted-base": {
+  "obligation-generation": {"relied_on_by": "every claim"},
+  "bit-vector-checker": {"relied_on_by": ["kernel/matches-reference"]},
+  "foreign-code": {"not_relied_on": "effects/foreign-listed holds with an empty list"},
+  "fold-residue": {
+   "assumed": "a fold keeps the residue modulo 65521",
+   "relied_on_by": ["kernel/matches-reference"],
+   "tested": "conformance's zlib cases, whose checksums zlib wrote",
+   "lemmas": ["proofs/deflate-checksums.cinch:fold16-keeps-residue"]
+  },
+  "memory": {
+   "assumed": "memory suffices: running out is outside every claim",
+   "relied_on_by": "every claim",
+   "tested": "nothing", "note": "a caller's limit bounds the output, not every allocation"
+  }
+ },
+ "deflate:isolation": {
+  "clock": {"excluded_by": ["effects/pure-core"]},
+  "memory-exhaustion": {"open": "the runtime stops the program with exit code 73", "not_shown": "how much memory a call needs"}
+ }
+}
+```
+
+To fill it in:
+
+- a. Answer every shared row by its name: `relied_on_by`, the claims that rest on it or
+  `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a
+  row every claim relies on cannot be left out.
+- b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
+  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
+- c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
+  reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
+  Each says in `not_shown` what the answer does not show, since a row without it reads as a
+  guarantee. What a key's check never looks at is written once, under `beneath` in
+  `portbench/isolation.json`, and printed above the table: a route those keys exclude needs no
+  `not_shown`, unless there is more to say. `raw-memory` is excluded only while the claim's `trusts` is empty.
+- d. Where the answer is that nothing tests a row, write `"tested": "nothing"` and the reason in
+  `note`. That is an answer, and it is counted.
+
+A lemma no row names is refused. Cinch has three spellings of one hole: `axiom NAME:`,
+`Proof.todo` (`proof/todo` in the reference) and the tactic `todo`. The kit looks for all three in the files the claims name, and
+no step runs while one is unnamed. The prove step then records in `assumed` what each check's
+build took without proof, dependencies included, from the modules' checked interfaces and the
+entry's source, and a claim that assumed a lemma no row names is failing. A row naming a lemma
+that is no longer there is refused too.
+
+The tally scores the two sets apart: rows stated, tested, and with nothing testing them; routes
+excluded, used, and open. A route counts as excluded only while each claim it names is proved.
+Two results follow, never one yes. **Answered**: every shared row and every route of both sets has
+an answer, which is what the check enforces. **Closed**: besides, something tests every row a claim
+relies on, and no route is open. An environment can be answered and far from closed, and the line
+gives both sets' figures. A route the program uses does not keep it from being closed, and is
+counted. A port that states neither set has no line there.
+
+```bash
+python3 -m portkit.environment ../cinch-compression   # its sets as tables, each answer beside what it does not show
+```
 
 ## port.json
 
@@ -777,6 +917,7 @@ One object, strictly parsed (no duplicate keys):
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
 | `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11); a port with it is offered the kit's `exports` step |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
+| `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
 
 ## upstream.json
@@ -871,13 +1012,16 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   slot, or its scheduler's word), then the fewest units running or waiting, then the
   runner's default, and the driver prints which and why. A run
   only one machine can take goes there and says so; one no machine can take is refused,
-  naming what each lacks; a machine that does not answer is skipped. `--target` names one;
-  `run.py --stop` with no target asks every machine. Placement sees only the compilers the
-  runner is configured with, so a run whose own script reads another tree by path names its
-  `--target`. A shared queue across hosts would replace this;
+  naming what each lacks; a machine that does not answer is skipped. `--target` names one,
+  and a build step is refused there too, before anything ships or waits, when it lacks the
+  compilers or does not answer (`--sh` always goes); a site's runner may set `absent` to add what
+  the machine has and the command that makes the rest. `run.py --stop` with no target asks every
+  machine. The runner sees only the compilers it is configured with, so a run whose own script
+  reads another tree by path names its `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
-  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, and
+  `CINCH_PATCHES` and `CINCH_STAGE3_CACHE`, each set in every step's environment, with
+  `CINCH_BASE`, the upstream commit, where the runner knows it (portkit/runner.py), and
   `PORT_HOST`, the physical machine a virtual one runs on (which it cannot see), for a record
   to name; and `CINCH_STORE`, a Cinch package store the build sandbox writes, for a port with
   git dependencies ("Git dependencies");
@@ -908,6 +1052,10 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   when the window opens may still start.
 
 Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
+A machine whose scheduler keeps a job when its client goes (`follow`, and `'holds': True` in the runner file) says so as a
+run starts, with the command that takes the run up again: `run.py STEP --attach RUN --target T` prints its output from the
+start, waits for its end, and brings back what the step leaves. There a lost connection, SIGTERM or SIGHUP ends only the client,
+with exit 75, and the run's files stay; Ctrl-C and `run.py --stop` still stop the run.
 
 `portkit/systemd_ssh.py` is one runner, for Linux machines you reach over ssh: each step a
 transient systemd unit as a user of its own, the sandboxes as systemd properties
