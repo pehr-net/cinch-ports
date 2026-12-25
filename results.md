@@ -14,7 +14,7 @@ Each round is a faint dot and each median a large one with its 95% interval; the
 
 ## Per port
 
-Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and from Python through the port's packages (stale: a file they were made from has changed since), and the geometric mean over its cases of its newest run.
+Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack), and the geometric mean over its cases of its newest run.
 
 **Each entry of the registry, its status and its speed, `ports/tally/2026-12-25`: Cinch's time over its Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**
 
@@ -22,23 +22,23 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 |---|---|---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | 91 of 91 (arrow-testing's gold integration files, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-arrow/compute | Arrow compute kernels | started | - | 0 pending | 0 | - |  |  |  |
-| cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
-| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
+| cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25, small inputs only | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
+| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25, small inputs only | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
 | cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 with patches now held (0003, 0009) | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
-| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 21282 of 21282 (deflate, 2026-12-25) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25 |  |  |  |
-| cinch-compression/lz4 | LZ4 | conformant | 33060 of 33060 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25 |  |  |  |
-| cinch-compression/snappy | Snappy | conformant | 23074 of 23074 (snappy, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25 |  |  |  |
-| cinch-compression/zstd | Zstandard | conformant | 31380 of 31380 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25 |  |  |  |
+| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 21282 of 21282 (deflate, 2026-12-25) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25, small inputs only |  |  |  |
+| cinch-compression/lz4 | LZ4 | conformant | 33060 of 33060 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25, small inputs only |  |  |  |
+| cinch-compression/snappy | Snappy | conformant | 23074 of 23074 (snappy, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25, small inputs only |  |  |  |
+| cinch-compression/zstd | Zstandard | conformant | 31380 of 31380 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25, small inputs only |  |  |  |
 | cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
-| cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25 |  |  |  |
-| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25 | 2026-12-25 on cincha, `dd48b4847` | 3.51 | 4.81 |
-| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25 | 2026-12-25 on cincha, `dd48b4847` | 2.93 | 2.23 |
+| cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25, small inputs only |  |  |  |
+| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25, small inputs only | 2026-12-25 on cincha, `dd48b4847` | 3.51 | 4.81 |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25, small inputs only | 2026-12-25 on cincha, `dd48b4847` | 2.93 | 2.23 |
 | cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 32 cases, 2026-12-25, stale |  |  |  |
 | cinch-unicode | Unicode normalization | started | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 340 cases, 2026-12-25 |  |  |  |
 | cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | unchecked |  |  |  |
 | cinch-dwarf | DWARF debugging data | conformant | 9031 of 9031 (the DWARF sections of a C sample built every way the compilers here can, of a Rust program, and of damaged copies, read whole and held against gimli 0.34.1, which this port follows; the undamaged samples also against GNU readelf, llvm-dwarfdump and llvm-symbolizer, 2026-12-25) | 0 pending | 6 | 41 cases, 2026-12-25, stale |  |  |  |
 | cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 4 | unchecked |  |  |  |
-| cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25 |  |  |  |
+| cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25, small inputs only |  |  |  |
 | cinch-encoding | Character encodings | conformant | 184596 of 184596 (the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders, 2026-12-25) | 0 pending | 6 | unchecked |  |  |  |
 | cinch-nats | NATS client protocol | started | - | 0 pending | 0 | 25 cases, 2026-12-25, stale |  |  |  |
 | cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25 |  |  |  |
@@ -485,22 +485,22 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-arrow/compute](https://github.com/pehr-net/cinch-arrow): no record committed at `origin/main` yet
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-compression/deflate: no record committed at `origin/main` yet
-- cinch-compression/lz4: no record committed at `origin/main` yet
-- cinch-compression/snappy: no record committed at `origin/main` yet
-- cinch-compression/zstd: no record committed at `origin/main` yet
-- cinch-compression/brotli: no checkout given
-- cinch-compression/bzip2: no record committed at `origin/main` yet
-- cinch-ml-dsa at `f1654f2ff` (origin/main): `bench/results/2026-12-25T0612-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- cinch-slh-dsa at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- cinch-semver: no record committed at `main` yet
+- [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-parquet](https://github.com/pehr-net/cinch-parquet) at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-compression/deflate](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/lz4](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/snappy](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/zstd](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/brotli](https://github.com/pehr-net/cinch-compression): no checkout given
+- [cinch-compression/bzip2](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa) at `f1654f2ff` (origin/main): `bench/results/2026-12-25T0612-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
+- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa) at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
+- [cinch-semver](https://github.com/pehr-net/cinch-semver): no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
-- cinch-dwarf: no record committed at `main` yet
+- [cinch-dwarf](https://github.com/pehr-net/cinch-dwarf): no record committed at `main` yet
 - cinch-wasm: no record committed at `main` yet
-- cinch-siphash: no record committed at `main` yet
+- [cinch-siphash](https://github.com/pehr-net/cinch-siphash): no record committed at `main` yet
 - cinch-encoding: no record committed at `main` yet
 - cinch-nats: no record committed at `main` yet
 - cinch-zenoh: no record committed at `main` yet
