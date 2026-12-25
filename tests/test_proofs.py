@@ -407,6 +407,28 @@ class Prove(unittest.TestCase):
         self.assertEqual((r['outcome'], r['false'][loud]), ('failing', 'not a proof refusal'))
         self.assertEqual(r['reasons'][0], 'the entry did not build')
 
+    def test_a_failed_entry_is_read_from_its_whole_diagnostics_and_never_an_earlier_ones(self):
+        # A stand-in for cinch-project: it leaves the diagnostics it is given, prints their last
+        # 3000 characters and fails; given none, it fails before it reaches the entry.
+        stand_in = (f'#!{sys.executable}\nimport os, pathlib, sys\nout = pathlib.Path(sys.argv[sys.argv.index("--out") + 1])\n'
+                    'text = os.environ["SAID"]\nif text:\n    d = out / "pass/modules/Main"\n'
+                    '    d.mkdir(parents=True, exist_ok=True)\n    (d / "main.ll.diagnostics").write_text(text)\n'
+                    'print("cinch-project: the entry did not compile:\\n" + text[-3000:], file=sys.stderr)\nsys.exit(1)\n')
+        refusal = 'bootstrap.check:17:13: tactic plan `simp[tail]` could not prove `' + 'low w + ' * 600 + '0`\n'
+        with tempfile.TemporaryDirectory() as d:
+            tool, out = Path(d) / 'cinch-project', Path(d) / 'out'
+            tool.write_text(stand_in)
+            tool.chmod(0o755)
+            env = {'CINCH_PROJECT': str(tool), 'CINCH_STAGE3': 'stage', 'CINCH_STAGE3_CACHE': 'cache'}
+            with mock.patch.dict('os.environ', env | {'SAID': refusal}):
+                code, output = proofs.build('a.cinch', out, 2)
+            self.assertGreater(len(refusal), 3000)
+            self.assertIn(refusal.strip(), output)
+            self.assertEqual(proofs.classify(code, output), 'refused')
+            self.assertEqual(proofs.classify(code, output[:output.index('\n') + 3000]), 'not a proof refusal')
+            with mock.patch.dict('os.environ', env | {'SAID': ''}):
+                self.assertEqual(proofs.classify(*proofs.build('b.cinch', out, 2)), 'not a proof refusal')
+
     def test_a_false_program_with_no_module_of_its_own_proves_nothing(self):
         with tempfile.TemporaryDirectory() as d:
             root, doc = self.tree(d, {'effects/pure-core': FX})
