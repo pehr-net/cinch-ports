@@ -81,6 +81,7 @@ class Entry:
     proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
     environment: dict | None = None  # portkit.environment.standing; None where the port states none
     callable: dict | None = None     # portkit.exports.standing; None where the port exports nothing
+    others: tuple = ()               # the `cases` prefixes of the repository's other entries
     problems: list = field(default_factory=list)
 
     @property
@@ -88,10 +89,9 @@ class Entry:
         return self.port["name"]
 
 
-def mine(port, case_name):
-    """Whether a case belongs to the entry: every case for a whole repository, a part's prefix
-    for a part."""
-    return port["cases"] is None or case_name.startswith(port["cases"])
+def others(port, ports):
+    """The `cases` prefixes of the repository's other entries: an entry with no part counts what none of them owns."""
+    return tuple(p["cases"] for p in ports if p["repo"] == port["repo"] and p["name"] != port["name"] and p["cases"])
 
 
 def find_record(entry):
@@ -107,7 +107,7 @@ def find_record(entry):
         s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
             continue
-        cases = [c for c in s.cases if mine(entry.port, c.name)]
+        cases = [c for c in s.cases if registry.owns(c.name, entry.port["cases"], entry.others)]
         if cases and (best is None or s.context["date"] > best[1].context["date"]):
             best = (name, s, cases)
     if best:
@@ -212,7 +212,7 @@ def find_callable(entry):
     show, blob_at = at(entry.repo, entry.ref)
     asked = json.loads(show("port.json") or "{}").get("exports")
     result = show(f"{asked['cases'].rstrip('/')}/result.json") if asked else None
-    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"])
+    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"], entry.others)
 
 
 def find_upstream(entry):
@@ -233,12 +233,12 @@ def find_upstream(entry):
     if bad := ledger.faults(doc, ups):
         entry.problems.append(f"{ledger.NAME} is not sound, so no upstream figures: " + "; ".join(bad))
         return
-    entry.upstream = ledger.figures(doc, prefix=entry.port["cases"])
+    entry.upstream = ledger.figures(doc, prefix=entry.port["cases"], others=entry.others)
 
 
 def read(port, local, refs, checkouts=None, ports=()):
     where = local.get(port["name"], {})
-    entry = Entry(port, refs.get(port["name"], where.get("ref", "main")))
+    entry = Entry(port, refs.get(port["name"], where.get("ref", "main")), others=others(port, ports))
     if not where.get("checkout"):
         return entry
     repo = Path(where["checkout"]).expanduser()

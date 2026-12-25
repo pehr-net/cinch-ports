@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from portkit import strictjson
+from portkit import registry, strictjson
 
 NAME = 'upstream-ledger.json'
 # The order work is taken in: a security or correctness fix never waits behind a feature.
@@ -195,13 +195,14 @@ def pending(doc):
             if x.get('disposition') == 'pending']
 
 
-def figures(doc, today=None, prefix=None):
+def figures(doc, today=None, prefix=None, others=()):
     """What the tally shows for a port: pending entries, the untriaged among them (class null),
     and the oldest pending's age in days from `recorded`. With `prefix` (a part's `cases`, such as
-    "deflate/"), only entries whose `ours` names a file under it, or names none, count."""
+    "deflate/"), only entries whose `ours` names a file under it, or names none, count;
+    without one, `others` are the prefixes of the repository's parts, whose files do not count."""
     today = today or dt.datetime.now(tz=dt.UTC).date()
     rows = [x for _, x in pending(doc)
-            if prefix is None or not x.get('ours') or any(ours_file(o).startswith(prefix) for o in x['ours'])]
+            if not x.get('ours') or any(registry.owns(ours_file(o), prefix, others) for o in x['ours'])]
     ages = [(today - dt.date.fromisoformat(x['recorded'])).days for x in rows]
     return {'pending': len(rows), 'untriaged': sum(1 for x in rows if x.get('class') is None),
             'oldest_pending_days': max(ages) if ages else None}

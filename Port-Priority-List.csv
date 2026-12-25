@@ -72,7 +72,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 71,rapidhash,rapidhash,4.5.1,MIT OR Apache-2.0,15.7,none found,none,,the author's C code,no,,no,no,no,no
 72,Unicode line breaking,unicode-linebreak,0.1.5,Apache-2.0,15.3,uniseg,Python,0.1,Unicode's LineBreakTest.txt,no,,no,no,no,no
 73,Argon2,argon2,0.6.0,MIT OR Apache-2.0,14.8,argon2-cffi,C,87,the authors' C code and vectors,no,,no,no,no,no
-74,Arrow compute kernels,arrow-select,60.2.0,Apache-2.0,14.7,pyarrow,C++,407,Arrow C++'s compute functions,no,,no,no,no,no
+74,Arrow compute kernels,arrow-select,60.2.0,Apache-2.0,14.7,pyarrow,C++,407,Arrow C++'s compute functions,no,cinch-arrow,yes,no,no,no
 75,DNS messages,hickory-proto,0.26.4,MIT OR Apache-2.0,14.6,dnspython,Python,360,dnspython,no,,no,no,no,no
 76,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,yes,yes,no
 77,MessagePack,rmp-serde,1.3.1,MIT,13,msgpack,C,243,"msgpack, in C",no,,no,no,no,no

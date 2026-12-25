@@ -23,6 +23,12 @@ CONFORMANCE = {'suite', 'passed', 'total', 'date'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
 
 
+def owns(name, prefix, others=()):
+    """Whether a case or file named `name` counts for an entry whose `cases` is `prefix`: a part's are those
+    under its prefix; with None, those under none of `others`, the prefixes of the repository's parts."""
+    return name.startswith(prefix) if prefix is not None else not name.startswith(tuple(others))
+
+
 def faults(doc):
     """What is wrong with the registry, as sentences."""
     if not isinstance(doc, dict) or set(doc) != {'ports'} or not isinstance(doc['ports'], list):
