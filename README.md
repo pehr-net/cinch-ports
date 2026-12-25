@@ -993,6 +993,10 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   when the window opens may still start.
 
 Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
+A machine whose scheduler keeps a job when its client goes (`follow`, and `'holds': True` in the runner file) says so as a
+run starts, with the command that takes the run up again: `run.py STEP --attach RUN --target T` prints its output from the
+start, waits for its end, and brings back what the step leaves. There a lost connection, SIGTERM or SIGHUP ends only the client,
+with exit 75, and the run's files stay; Ctrl-C and `run.py --stop` still stop the run.
 
 `portkit/systemd_ssh.py` is one runner, for Linux machines you reach over ssh: each step a
 transient systemd unit as a user of its own, the sandboxes as systemd properties
