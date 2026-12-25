@@ -31,12 +31,12 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
 | cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25 |  |  |  |
 | cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | - | 0 pending | 0 | 73 cases, 2026-12-25 |  |  |  |
-| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | - | 0 pending | 5 | - |  |  |  |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | - | 0 pending | 5 | 69 cases, 2026-12-25 |  |  |  |
 | cinch-semver | SemVer | started | - | 0 pending | 0 | unchecked |  |  |  |
 | cinch-unicode | Unicode normalization | started | - | - | 0 | unchecked |  |  |  |
 | cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | - |  |  |  |
 | cinch-dwarf | DWARF debugging data | started | - | 0 pending | 0 | unchecked |  |  |  |
-| cinch-wasm | WebAssembly binary format | started | - | - | 0 | unchecked |  |  |  |
+| cinch-wasm | WebAssembly binary format | started | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 0 | unchecked |  |  |  |
 | cinch-siphash | SipHash | started | - | 0 pending | 0 | - |  |  |  |
 | cinch-encoding | Character encodings | started | - | - | - | - |  |  |  |
 | **all ports** |  | | | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.98** | **0.583** |
@@ -89,7 +89,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-ml-dsa | crypto, effects | 11 | 0 | 0 | 4 | 2 | 0 | 0 | 0 | 0 | 13 | 13 |
 | cinch-slh-dsa | crypto, effects | 11 | 5 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 32 | 32 |
 | cinch-semver | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
-| cinch-unicode | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-unicode | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 | cinch-cbor | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cinch-dwarf | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 | cinch-wasm | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -107,7 +107,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-ml-dsa (crypto, effects): 0 of 11 keys proved, 4 partial, 2 excluded, 0 failing, 0 stale, 0 unchecked; 13 of 13 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-slh-dsa (crypto, effects): 5 of 11 keys proved, 3 partial, 1 excluded, 0 failing, 0 stale, 0 unchecked; 32 of 32 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-semver (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
-- cinch-unicode (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-unicode (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 - cinch-cbor (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
 - cinch-dwarf (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 - cinch-wasm (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
@@ -270,6 +270,21 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
+- cinch-unicode:
+  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: unchecked
+  - `parser/no-fault`: unchecked
+  - `parser/terminates`: unchecked
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
 - cinch-dwarf:
   - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
   - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
@@ -301,6 +316,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-ml-dsa | 16 | 13 | 3 | 0 | 1 | 13 | no | no |
 | cinch-slh-dsa | 15 | 12 | 3 | 9 | 0 | 5 | no | no |
 | cinch-semver | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
+| cinch-unicode | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
 | cinch-dwarf | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
 
 - cinch-arrow, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
@@ -330,6 +346,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-semver, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
 - cinch-semver, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
 - cinch-semver, environment: not answered (Trusted base and Isolation not complete), so not closed
+- cinch-unicode, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
+- cinch-unicode, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
+- cinch-unicode, environment: not answered (Trusted base and Isolation not complete), so not closed
 - cinch-dwarf, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
 - cinch-dwarf, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
 - cinch-dwarf, environment: not answered (Trusted base and Isolation not complete), so not closed
