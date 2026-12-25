@@ -5,6 +5,7 @@ ship, and gives the tally the standing of the committed result. What the steps d
 
     python3 -m unittest discover -s tests
 """
+import contextlib
 import io
 import json
 import os
@@ -123,6 +124,15 @@ class Check(unittest.TestCase):
                 done = self.step(script)
                 self.assertEqual(done.returncode, 1)
                 self.assertIn('demo.cinch does not compile', done.stderr)
+
+
+class Stack(unittest.TestCase):
+    def test_a_case_runs_on_a_small_stack(self):
+        code = ("import resource, sys; print('case', resource.getrlimit(resource.RLIMIT_STACK)[0]); "
+                "print('cinch-leak: live=0 leaked=0', file=sys.stderr)")
+        with contextlib.redirect_stdout(io.StringIO()):
+            got, well = exports.run_cases('python', [sys.executable, '-I', '-c', code], None, 1)
+        self.assertEqual((got, well), ({'case': str(2 << 20)}, True))
 
 
 class Standing(unittest.TestCase):

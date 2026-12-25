@@ -471,7 +471,8 @@ only its own (`notices` in `[publish]`). A repository without a licence file is 
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
-fails when an answer is wrong, the two languages disagree, or either leaks. After the cases it calls
+fails when an answer is wrong, the two languages disagree, or either leaks. The cases run on a stack
+of 2 MiB, what a Rust thread has, because an export runs on its caller's. After the cases it calls
 each export as a C program could, with null pointers, false lengths, too little room, buffers that
 overlap, memory another thread rewrites and 16 MiB of input on a stack of 2 MiB
 (portkit/boundary.py, which needs nothing from the port). A null pointer must stop the process with

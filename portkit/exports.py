@@ -14,8 +14,9 @@ tally reads of them. Shipped as .portkit/exports.py and run in the build sandbox
 `exports` installs the wheel into a new virtual environment that sees no other package, and
 builds a crate of its own that depends on the packed .crate files, with nothing of Cinch in its
 environment. Each side runs every case with cinch-bindings' fixed harness (project/cases/),
-under the runtime's leak check. Then boundary.py calls each export as a C program would, with null
-pointers, false lengths, too little room, overlapping buffers and memory rewritten by a thread.
+under the runtime's leak check, on a stack of 2 MiB. Then boundary.py calls each export as a C program would, with null
+pointers, false lengths, too little room, overlapping buffers,
+memory rewritten by a thread and a large input.
 It fails when an answer is wrong, the two languages disagree, either leaks or a boundary check
 does not hold, and otherwise writes PORT_OUT/exports-result.json, which run.py brings back to
 CASES/result.json: a product, committed, that the tally's callable column is computed from.
@@ -25,6 +26,7 @@ Standard library only: this runs with `python3 -I`.
 import hashlib
 import json
 import os
+import resource
 import shutil
 import signal
 import subprocess
@@ -39,6 +41,7 @@ HERE = Path(__file__).resolve().parent
 # Where the packed tree holds the licence and NOTICE of each other repository compiled in
 # (port.py, credits), a directory each, which cinch-bindings' publish.py puts in both packages.
 CREDITS = '.portkit/credits'
+CASE_STACK = 1 << 21   # bytes: what a Rust thread has, a quarter of a main thread's usual 8 MiB
 RESULT_NAME = 'exports-result.json'
 PACKAGES_NAME = 'packages.tar.gz'
 CRATE_LIMIT = 10 << 20   # bytes, what crates.io takes
@@ -221,10 +224,16 @@ def build_consumer(stem, made, out):
     return target / 'release' / 'route-cases'
 
 
+def small_stack():
+    """In the child, before the harness starts: the stack an export may use, since it runs on its
+    caller's, and a thread of a Rust or Python program has less than the main one."""
+    resource.setrlimit(resource.RLIMIT_STACK, (CASE_STACK, resource.getrlimit(resource.RLIMIT_STACK)[1]))
+
+
 def run_cases(side, argv, out, count):
     """The cases through one language: ({case: its answer}, whether all is well)."""
     r = subprocess.run([str(a) for a in argv], cwd=out, env=user_env(CINCH_LEAK_CHECK='1'), capture_output=True,
-                       text=True, check=False)
+                       text=True, check=False, preexec_fn=small_stack)
     got = dict(line.split(' ', 1) for line in r.stdout.splitlines())
     leak = [line for line in r.stderr.splitlines() if line.startswith('cinch-leak:')]
     clean = len(leak) == 1 and 'leaked=0' in leak[0].split()
@@ -306,6 +315,7 @@ def test(entry, out, made):
               'machine': os.environ.get('PORT_MACHINE'), 'compiler': compiler(), 'module': entry['module'],
               'exports': {e['name']: e['type'] for e in manifest['exports']},
               'packages': {p.name: {'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in made},
+              'stack': CASE_STACK,
               'cases': by_rust,
               'boundary': edges,
               'files': {p: blob(Path(p).read_bytes()) for p in own}}
