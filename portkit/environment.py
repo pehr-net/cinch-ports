@@ -5,7 +5,8 @@ Two sets, peers, each complete or not by itself and scored apart:
 
 - trusted-base: every assumption under the proofs. The rows every port shares, the checker, the
   compilers, the runtime, are written once in portbench/trusted-base.json and answered by name;
-  a port's own rows sit beside them, and name each lemma the port states without proof.
+  a port's own rows sit beside them, and name each lemma the port states without proof and each
+  prim it relies on whose body nothing proves.
 - isolation: every route by which the program can touch the world or the world its input, from
   portbench/isolation.json, each answered as excluded by a claim, used, or open.
 
@@ -34,6 +35,19 @@ TOP = re.compile(r'^(?:(?:theorem|lemma|prop)\s+)?([A-Za-z][\w-]*[?!]?)', re.M)
 # The three spellings, read as the compiler reads them, by token and not by line. `proof/todo` is the
 # reference's name for `Proof.todo`; any other PATH/todo is a module.
 HOLE = re.compile(r'(?<![\w/-])axiom\s+([\w-]+[?!]?)\s*:|(?<![\w/-])(?:proof/)?todo(?![\w/-])')
+# A prim whose body nothing proves, as an interface gives it, `prim:MODULE.NAME#HASH`, or as `declared`
+# writes it, `prim:NAME`, after the module's file. The hash is of the body's text and differs between
+# compilers and architectures, so no row holds it.
+PRIM = re.compile(r'(?P<module>.+)\.cinch:prim:(?:(?P=module)\.)?(?P<name>[^.:#\s]+)(?:#\d+)?')
+PRIM_AT = re.compile(r'^prim\s+([A-Za-z][\w-]*[?!]?)\s*:', re.M)
+# The shared row that answers for the standard library's prims, and its modules that declare one, read
+# at trusted-base.json's `read_at`. A module not listed here is a port's, whose rows name its prims.
+FOREIGN = 'foreign-code'
+LIBRARY = frozenset('''
+    crypto/chacha20-poly1305 crypto/ml-dsa crypto/ml-kem crypto/p384 data/ad data/bytes data/char data/machine
+    data/string data/wide effect/stm net/tls/fast prim/atomic prim/machine prim/simd-ext prim/sys/bsd
+    prim/sys/darwin prim/sys/io/darwin prim/sys/io/linux prim/sys/io/posix prim/sys/linux prim/sys/posix
+    prim/sys/windows prim/wide store/lsm/bloom text/crc64 text/json text/lex text/sha3'''.split())
 # The route a claim excludes only while it trusts no source the types do not cover (its `trusts`).
 RAW = 'raw-memory'
 
@@ -55,12 +69,15 @@ def assumed(path, text):
 def declared(module, doc):
     """[PATH:NAME] of what one module's checked interface records as assumed: a `proof-todo
     MODULE.NAME: PROPOSITION` entry's definition, and any other entry by what stands before its
-    colon, so a kind of assumption this does not know is still one a row must name."""
+    colon, so a kind of assumption this does not know is still one a row must name. A prim is
+    PATH:prim:NAME, once however many bodies it has."""
     out = []
     for entry in (doc.get('assumptions') or {}).get('declared') or []:
         name = entry.removeprefix('proof-todo ').split(': ', 1)[0].removeprefix(f'{module}.')
-        out.append(f'{module}.cinch:{name}')
-    return out
+        entry = f'{module}.cinch:{name}'
+        prim = PRIM.fullmatch(entry)
+        out.append(f"{module}.cinch:prim:{prim['name']}" if prim else entry)
+    return list(dict.fromkeys(out))
 
 
 def _line(v):
@@ -134,12 +151,16 @@ def _trusted_faults(where, rows, claims, shared):
             if 'not_relied_on' in row and shared['rows'][name]['relied_on_when'] == EVERY:
                 out.append(f'{at}: every claim relies on it, so a port cannot leave it out')
         else:
-            if set(row) - {'assumed', 'relied_on_by', 'tested', 'note', 'lemmas'} or not _line(row.get('assumed')):
-                out.append(f"{at}: the port's own row is {{assumed, relied_on_by, tested}}, with note and lemmas")
+            if set(row) - {'assumed', 'relied_on_by', 'tested', 'note', 'lemmas', 'prims'} or not _line(row.get('assumed')):
+                out.append(f"{at}: the port's own row is {{assumed, relied_on_by, tested}}, with note, lemmas and prims")
             out += _tested(at, row)
-            lemmas = row.get('lemmas', [])
-            if not isinstance(lemmas, list) or not all(isinstance(x, str) and LEMMA.fullmatch(x) for x in lemmas):
-                out.append(f'{at}: lemmas is a list of FILE.cinch:NAME')
+            for k in ('lemmas', 'prims'):
+                names = row.get(k, [])
+                if not isinstance(names, list) or not all(isinstance(x, str) and LEMMA.fullmatch(x) for x in names):
+                    out.append(f'{at}: {k} is a list of FILE.cinch:NAME')
+                elif k == 'prims':
+                    out += [f"{at}: {x} is the standard library's, which the row {FOREIGN} answers for"
+                            for x in names if x.split('.cinch:')[0] in LIBRARY]
         if 'not_relied_on' in row:
             if not _line(row['not_relied_on']):
                 out.append(f'{at}: not_relied_on says why')
@@ -202,16 +223,35 @@ def faults(env, proofs, shared, routes):
     return out
 
 
-def named(env, part):
-    """The lemmas the part's trusted-base rows name, or None where it states no trusted base."""
-    rows = (env or {}).get(f'{part}:trusted-base' if part else 'trusted-base')
-    return None if rows is None else {x for r in rows.values() for x in r.get('lemmas', [])}
+def _rows(env, part):
+    return (env or {}).get(f'{part}:trusted-base' if part else 'trusted-base')
 
 
-def undeclared(env, part, lemmas):
-    """Those of `lemmas` no row of the part names; none where it states no trusted base."""
-    known = named(env, part)
-    return [] if known is None else [x for x in lemmas if x not in known]
+def named(env, part, kind='lemmas'):
+    """The lemmas (or `prims`) the part's trusted-base rows name, or None where it states no trusted base."""
+    rows = _rows(env, part)
+    return None if rows is None else {x for r in rows.values() for x in r.get(kind, [])}
+
+
+def undeclared(env, part, assumed):
+    """Those of `assumed`, as `declared` or an interface names them, that no row of the part answers
+    for; none where it states no trusted base. A lemma is named in a row's `lemmas`, a port's prim in
+    its `prims`, and the standard library's prims by the shared row foreign-code, relied on."""
+    lemmas, prims = named(env, part), named(env, part, 'prims')
+    if lemmas is None:
+        return []
+    library = 'relied_on_by' in _rows(env, part).get(FOREIGN, {})
+    out = []
+    for x in assumed:
+        prim = PRIM.fullmatch(x)
+        if prim is None:
+            known = x in lemmas
+        else:
+            x = f"{prim['module']}.cinch:prim:{prim['name']}"
+            known = library if prim['module'] in LIBRARY else f"{prim['module']}.cinch:{prim['name']}" in prims
+        if not known:
+            out.append(x)
+    return list(dict.fromkeys(out))
 
 
 def files_of(claim):
@@ -222,7 +262,8 @@ def files_of(claim):
 
 def lemma_faults(env, proofs, text_at):
     """The unproved lemmas in the files each part's claims name that no row of its trusted base
-    names, and the lemmas a row names that are not there; `text_at(path)` a file's text or None."""
+    names, and the lemmas and prims a row names that are not there; `text_at(path)` a file's text or
+    None. Which prims are unproved only a build says, so an unnamed one is found by the prove step."""
     out = []
     for name in env:
         part, which = split(name)
@@ -234,6 +275,10 @@ def lemma_faults(env, proofs, text_at):
                 for x in undeclared(env, part, there)]
         out += [f'environment[{name!r}]: {x} is named by a row, and {x.split(":")[0]} states no such lemma without proof'
                 for x in sorted(named(env, part)) if x.split(':')[0] in files and x not in there]
+        for x in sorted(named(env, part, 'prims')):
+            path, _, prim = x.partition(':')
+            if path in files and (t := text_at(path)) is not None and prim not in PRIM_AT.findall(SKIP.sub(' ', t)):
+                out.append(f'environment[{name!r}]: {x} is named by a row, and {path} declares no such prim')
     return out
 
 

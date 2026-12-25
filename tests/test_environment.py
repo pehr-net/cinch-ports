@@ -204,6 +204,33 @@ class Lemmas(unittest.TestCase):
         doc = {'assumptions': {'declared': ['proof-todo deflate/check.sum: a == b (axiom sum)', 'something new: x']}}
         self.assertEqual(environment.declared('deflate/check', doc), ['deflate/check.cinch:sum', 'deflate/check.cinch:something new'])
 
+    def test_an_interface_names_a_prim_once_and_without_its_hash(self):
+        doc = {'assumptions': {'declared': ['prim:arrow/buf.raw-u8#9009212778007568865', 'prim:arrow/buf.raw-u8#1024239714547863449',
+                                            'prim:other.raw#1']}}
+        self.assertEqual(environment.declared('arrow/buf', doc), ['arrow/buf.cinch:prim:raw-u8', 'arrow/buf.cinch:prim:other.raw#1'])
+
+    def test_a_ports_prims_are_named_and_the_librarys_answered_by_the_shared_row(self):
+        own, raw = 'arrow/buf.cinch:prim:raw-u8', 'arrow/buf.cinch:prim:arrow/buf.raw-u8#9009212778007568865'
+        library = 'prim/sys/io/linux.cinch:prim:prim/sys/io/linux.linux-bind#15002247221017391107'
+        got = lambda env: environment.undeclared(env, None, [raw, own, library])  # noqa: E731
+        self.assertEqual(got(COMPLETE), [own, 'prim/sys/io/linux.cinch:prim:linux-bind'])
+        relied = but(lambda e: e['trusted-base'].__setitem__('foreign-code', {'relied_on_by': [BOUNDS]}))
+        self.assertEqual(got(relied), [own])
+        self.assertEqual(got(but(lambda e: e['trusted-base']['sum-lemma'].__setitem__('prims', ['arrow/buf.cinch:raw-u8']), relied)), [])
+        # Named as a lemma it is not named as a prim, and one name covers no other.
+        self.assertEqual(got(but(lambda e: e['trusted-base']['sum-lemma']['lemmas'].append('arrow/buf.cinch:raw-u8'), relied)), [own])
+        self.assertEqual(environment.undeclared(relied, None, ['prim/mine.cinch:prim:x']), ['prim/mine.cinch:prim:x'])
+
+    def test_a_row_names_prims_that_are_there_and_not_the_librarys(self):
+        env = but(lambda e: e['trusted-base']['sum-lemma'].__setitem__('prims', ['inflate.cinch:load', 'elsewhere.cinch:x']))
+        self.assertEqual(faults(env), [])
+        text = {**FILES, 'inflate.cinch': 'prim load: I64 -> I64\n  unsafe llvm {\n    ret i64 %0\n  }\n'}
+        self.assertEqual(environment.lemma_faults(env, PROOFS, text.get), [])
+        for gone in (FILES, {**FILES, 'inflate.cinch': '-- the old one:\n-- prim load: I64\n'}):
+            self.assertIn('inflate.cinch declares no such prim', environment.lemma_faults(env, PROOFS, gone.get)[0])
+        env = but(lambda e: e['trusted-base']['sum-lemma'].__setitem__('prims', ['prim/wide.cinch:clmul-u64']))
+        self.assertIn('which the row foreign-code answers for', faults(env)[0])
+
     def test_a_row_naming_a_lemma_that_is_gone_is_a_fault(self):
         got = environment.lemma_faults(COMPLETE, PROOFS, {**FILES, 'proofs/check.cinch': 'main: Int\nmain = 0\n'}.get)
         self.assertIn('states no such lemma without proof', got[0])
@@ -241,6 +268,13 @@ class Prove(unittest.TestCase):
         self.assertEqual(r['assumed'], ['dep/sum.cinch:half', LEMMA])
         self.assertEqual((s['claims'][BOUNDS], s['failing'], s['proved']), ('failing', 1, 0))
         self.assertIn('dep/sum.cinch:half: assumed without proof', said)
+
+    def test_a_prim_no_row_names_fails_the_claim(self):
+        r, s, said = self.run_prove(COMPLETE, ['prim:dep/sum.load#12', 'prim:dep/sum.load#34'])
+        self.assertEqual((r['assumed'], s['claims'][BOUNDS]), (['dep/sum.cinch:prim:load', LEMMA], 'failing'))
+        self.assertIn('dep/sum.cinch:prim:load: assumed without proof', said)
+        named = but(lambda e: e['trusted-base']['sum-lemma'].__setitem__('prims', ['dep/sum.cinch:load']))
+        self.assertEqual(self.run_prove(named, ['prim:dep/sum.load#12'])[1]['claims'][BOUNDS], 'proved')
 
     def test_a_port_without_an_environment_is_judged_as_before(self):
         _, s, _ = self.run_prove(None)
