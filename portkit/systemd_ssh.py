@@ -105,6 +105,9 @@ class SystemdSsh(Runner):
     that has `command`, a `sudo systemd-run` line starting `unit`, wait for the scheduler's room
     under the name `job`; with `timing` it should ask for the whole machine. `unqueue`: a function
     (glob) giving the shell line that cancels the jobs still waiting for units of that name.
+    `follow`: a function (unit) giving the shell line that follows the scheduler's job of that unit to
+    its end, printing its output from the start and exiting with its status, 255 when it is cut
+    off; for the machines marked `'holds': True`, whose scheduler keeps a job when the client goes.
     `room`: a function giving a read-only shell line by which placement asks a machine's
     scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
     waiting for room, and nothing on a machine without one, whose build slots are asked instead.
@@ -114,10 +117,10 @@ class SystemdSsh(Runner):
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
                  needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None,
-                 room=None):
+                 room=None, follow=None):
         if (queue is None) != (unqueue is None):
             raise ValueError('queue and unqueue go together: a queued step must be stoppable')
-        self.queue, self.unqueue, self.room = queue, unqueue, room
+        self.queue, self.unqueue, self.room, self.follow = queue, unqueue, room, follow
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
@@ -314,6 +317,14 @@ class SystemdSsh(Runner):
             self.stop(target, port, lane, run or str(os.getpid()))
             raise
         return got.returncode, (got.stdout if capture else None)
+
+    def holds(self, target, sandbox):
+        return bool(self.queue and self.follow and sandbox == 'build' and self.machines[target].get('holds'))
+
+    def attach(self, target, port, lane, run):
+        if not self.holds(target, 'build'):
+            raise NotImplementedError
+        return self.ssh(target, self.follow(self.unit_name(port, lane, run))).returncode
 
     def window(self, target, action, owner=None):
         """Open, close or report the machine's timing window. Opening names its owner and waits

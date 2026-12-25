@@ -656,6 +656,9 @@ each part's row counts its own.
   0056 (friction 15), so a claim that is only a citation is refused until then, and the port
   proves what it can of its own code.
 
+- `copies`: optional, for a proof about definitions its module does not export and that it
+  therefore restates ("Copies", below).
+
 The dependency a cite reads is the commit the port's `.cinchlock` pins for that repository (a
 git package matched by name or by its url's last segment). The prove step records the commit it
 built against, and a port still on `sources` records its source's commit, which the tally shows
@@ -689,6 +692,32 @@ partial one tests and each cite's commit and state. "Keys proved" counts only cl
 nothing, so a port is never complete through its dependencies alone; the registry table shows
 those keys proved beside
 speed. Obligations discharged are recorded as null until Stage 3 reports a count.
+
+### Copies
+
+A module's private functions can be proved only through a copy of them in the proof's file. `copies`
+names each file that holds some, and the prove step compares them, by text, with the module the
+compiler would load: the port's own file, else the standard library's. A claim whose copy
+differs is failing, whatever its check says.
+
+```json
+"copies": {"proofs/ranges.cinch": {"of": "crypto/ml-dsa.cinch",
+                                   "same": ["add-q", "ntt-vec-inplace"],
+                                   "stubbed": ["poly-ntt-at"],
+                                   "read": {"fqmul-pack-x4": "0f3a9c2b11de"}}}
+```
+
+- `same`: the module's definition, word for word but for comments. A copy may say `#[decreases(m)]`
+  for `#[diverges]`, and its type may add a leading `(facts) =>` and argument names. All it uses
+  of its module is `same` or `stubbed` as well, and its file's imports are the module's.
+- `stubbed`: a function a copy calls, given the module's type and any body.
+- `read`: a function the proof only models (LLVM text, say), with the hash of the text the model was
+  read against. A change fails the claim until somebody reads it again. It shows nothing about
+  the model being right, which `tested` accounts for.
+
+`python3 -m portkit.copies PORT --stdlib CINCH/packages/stdlib` does the same with nothing built, and
+prints the hash a `read` entry should have where it differs. `portkit/copies.py` says what the
+comparison cannot see.
 
 ### Effects
 
@@ -816,7 +845,8 @@ To fill it in:
   `"every claim"`, or `not_relied_on` and why. Its text stays in the shared file, and a
   row every claim relies on cannot be left out.
 - b. Add the port's own rows: what its proofs assume of the caller, the platform and memory, and
-  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`.
+  each lemma stated without proof. `lemmas` names those as `FILE.cinch:NAME`. `prims` names in the
+  same way the prims whose bodies nothing proves, a dependency's included.
 - c. Answer every route in one of three ways: `excluded_by`, the claims whose check puts it out of
   reach; `used`, what the program does with it; or `open`, why it cannot be excluded today.
   Each says in `not_shown` what the answer does not show, since a row without it reads as a
@@ -832,6 +862,13 @@ no step runs while one is unnamed. The prove step then records in `assumed` what
 build took without proof, dependencies included, from the modules' checked interfaces and the
 entry's source, and a claim that assumed a lemma no row names is failing. A row naming a lemma
 that is no longer there is refused too.
+
+A prim whose body nothing proves is an assumption too, and `assumed` lists it as `FILE.cinch:prim:NAME`.
+A port's own, and its dependencies', are named in a row's `prims`; one no row names fails the claim.
+The standard library's need no names: the shared row `foreign-code` answers for them, and a claim
+whose build took one fails while that row says `not_relied_on`. The record is not all of them. A
+library module the compiler has built beforehand leaves no interface in a port's build, so what it
+assumes is not listed.
 
 The tally scores the two sets apart: rows stated, tested, and with nothing testing them; routes
 excluded, used, and open. A route counts as excluded only while each claim it names is proved.
@@ -993,6 +1030,10 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   when the window opens may still start.
 
 Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
+A machine whose scheduler keeps a job when its client goes (`follow`, and `'holds': True` in the runner file) says so as a
+run starts, with the command that takes the run up again: `run.py STEP --attach RUN --target T` prints its output from the
+start, waits for its end, and brings back what the step leaves. There a lost connection, SIGTERM or SIGHUP ends only the client,
+with exit 75, and the run's files stay; Ctrl-C and `run.py --stop` still stop the run.
 
 `portkit/systemd_ssh.py` is one runner, for Linux machines you reach over ssh: each step a
 transient systemd unit as a user of its own, the sandboxes as systemd properties
