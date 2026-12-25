@@ -484,13 +484,13 @@ L 0 2
     <g id="ytick_1">
      <g id="line2d_62"/>
      <g id="text_8">
-      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #0b0b0b" x="604.971875" y="81.342627" transform="rotate(-0 604.971875 81.342627)">cinch-protobuf: decode the 3 KB order 5,000 times, checking the input (decode/verified)</text>
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #0b0b0b" x="604.971875" y="81.342627" transform="rotate(-0 604.971875 81.342627)">cinch-protobuf: decode the 3 KB order many times, checking the input (decode/verified)</text>
      </g>
     </g>
     <g id="ytick_2">
      <g id="line2d_63"/>
      <g id="text_9">
-      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #0b0b0b" x="604.971875" y="106.705207" transform="rotate(-0 604.971875 106.705207)">cinch-protobuf: encode the order 20,000 times (encode)</text>
+      <text style="font-size: 10px; font-family: 'DejaVu Sans', 'Bitstream Vera Sans', 'Computer Modern Sans Serif', 'Lucida Grande', 'Verdana', 'Geneva', 'Lucid', 'Arial', 'Helvetica', 'Avant Garde', sans-serif; text-anchor: end; fill: #0b0b0b" x="604.971875" y="106.705207" transform="rotate(-0 604.971875 106.705207)">cinch-protobuf: encode the order many times (encode)</text>
      </g>
     </g>
     <g id="ytick_3">

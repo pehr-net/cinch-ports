@@ -50,8 +50,8 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 
 | entry | counted | code | tests | proved safe in all three ways | proved right | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |
 |---|---|---|---|---|---|---|---|---|
-| cinch-arrow | 238 features, roughly | 25% (60 of 238) | 23% (56 of 238) | 0% (0 of 238) | 0% (0 of 238) | 25% (60 of 236) | 2 | the file format: 100% (91 of 91); the calculations: - |
-| - the file format | 91 features, roughly | 65% (60 of 91) | 61% (56 of 91) | 0% (0 of 91) | 0% (0 of 91) | 66% (60 of 90) | 1 | 100% (91 of 91) |
+| cinch-arrow | 238 features, roughly | 25% (61 of 238) | 23% (57 of 238) | 0% (0 of 238) | 0% (0 of 238) | 25% (61 of 236) | 2 | the file format: 100% (91 of 91); the calculations: - |
+| - the file format | 91 features, roughly | 67% (61 of 91) | 62% (57 of 91) | 0% (0 of 91) | 0% (0 of 91) | 67% (61 of 90) | 1 | 100% (91 of 91) |
 | - the calculations | 147 features, roughly | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 146) | 1 | - |
 | cinch-flatbuffers | 164 functions | 35% (58 of 164) | 21% (36 of 164) | 0% (0 of 164) | 0% (0 of 164) | 51% (58 of 113) | 51 | 100% (22013 of 22013) |
 | cinch-protobuf | 71 features, roughly | 57% (41 of 71) | 46% (33 of 71) | 56% (40 of 71) | 0% (0 of 71) | 60% (41 of 68) | 3 | 42% (2866 of 6699) |
@@ -81,9 +81,9 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 
 | port | case: what it times | machine | compiler | Cinch, median ms per call | Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |
 |---|---|---|---|---|---|---|
-| cinch-protobuf | decode the 3 KB order 5,000 times, checking the input (decode/verified) | chatg, 12 cores | `dd48b4847` | 470 | 7.86 | 1.62 |
-| cinch-protobuf | decode it 5,000 times, trusting the input (Cinch alone) (decode/trusted) | chatg, 12 cores | `dd48b4847` | 585 |  |  |
-| cinch-protobuf | encode the order 20,000 times (encode) | chatg, 12 cores | `dd48b4847` | 494 | 12.1 | 8.07 |
+| cinch-protobuf | decode the 3 KB order many times, checking the input (decode/verified) | chatg, 12 cores | `dd48b4847` | 470 | 7.86 | 1.62 |
+| cinch-protobuf | decode it as many times, trusting the input (Cinch alone) (decode/trusted) | chatg, 12 cores | `dd48b4847` | 585 |  |  |
+| cinch-protobuf | encode the order many times (encode) | chatg, 12 cores | `dd48b4847` | 494 | 12.1 | 8.07 |
 | cinch-compression/deflate | decompress 10 MB of English text from a zlib stream (deflate/decompress/dickens) | chatg, 12 cores | `dd48b4847` | 118 | 5.63 | 3.97 |
 | cinch-compression/deflate | decompress 10 MB of English text from a gzip file (deflate/gzip/dickens) | chatg, 12 cores | `dd48b4847` | 193 | 9.57 | 6.62 |
 | cinch-compression/deflate | decompress 5 MB of XML from a zlib stream (deflate/decompress/xml) | chatg, 12 cores | `dd48b4847` | 28.6 | 5.25 | 4.20 |
