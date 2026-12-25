@@ -1,15 +1,14 @@
 # A port called from Rust and Python: what goes where
 
-A proposal, for Pehr to settle before anything is built. The question (Pehr, 2026-12-23): how
-much of making a port callable from Rust and Python lands in each port, and how much in a
-shared resource, cinch-bindings or this kit.
+How a port is called from Rust and Python: what each port writes, and what cinch-bindings and
+this kit hold for all of them. The README's m11 says what to do; this says why it is so. What is
+designed and not built is marked.
 
 The machinery exists. cinch-bindings turns a program's `foreign export`s into a Rust crate
 and a Python wheel with no code written per library (its `docs/cross-language.md` and
 `project/README.md`, "Routes"), and `--make-cargo` and `--make-pypi` lay them out for the
-registries. One port uses it: cinch-arrow exports `sum`, timed by its `embed` step. What is
-missing is a parser's natural interface, bytes in and bytes or a structure out, and a way for
-every port to offer one without copying the boundary code.
+registries. A port adds its interface, bytes in and bytes or a number out, and never a copy of the
+boundary code.
 
 ## The answer: thin in the port, the machinery shared
 
@@ -18,14 +17,14 @@ every port to offer one without copying the boundary code.
     model), thin `foreign export` wrappers over the port's own API. Tens of lines, two
     hundred at most. No `unsafe llvm`, no build script, no Cargo.toml or pyproject, nothing
     generated.
-  - a2. An `exports` entry in port.json: the module, the crate and PyPI names, the routes,
-    the case directory, and the effects the exports may have (below, "What holds at the
-    boundary").
-  - a3. Route cases under `conformance/routes/`: input files with the answer each must give
-    (the output bytes, or the error), taken from the port's gold cases and its malformed
+  - a2. An `exports` entry in port.json, the module and the case directory, and a
+    `package.toml` with a `[publish]` table: the version, licence, description and page text
+    both packages carry. Their name is the module's.
+  - a3. Route cases under `conformance/routes/`: calls with the answer each must give
+    (the output bytes, a number, or the error), taken from the port's gold cases and its malformed
     inputs. They are data; the port writes no Rust or Python to run them.
 - b. **cinch-bindings** owns everything about crossing: the driver, the loader, the macro, the
-  type mapping, packaging, the route checks and gaps. New here:
+  type mapping, packaging, the route checks and gaps. Among them:
   - b1. A Cinch module, `route/lent`, beside `route/held` in `project/route/cinch/route/`,
     which ports already receive as the cinch-bindings source: the boundary's only unsafe code. It turns a lent pointer and length into `Bytes` and
     writes a result into a lent buffer, bounds checked once. Today cinch-arrow and
@@ -37,11 +36,11 @@ every port to offer one without copying the boundary code.
   - b4. The compiler patches the routes want (below), proposed to the Patch Series like any
     other.
 - c. **The kit** runs it the same way for every port:
-  - c1. An `exports` step that needs no script from the port: given port.json's `exports`, it
-    builds the crate and the wheel through cinch-bindings, installs both offline, runs the
-    port's route cases from Rust and from Python, and refuses any answer that differs. Each
-    case also runs under the runtime's leak check.
-  - c2. A record of call overhead: one small call and one large call from each language,
+  - c1. Two steps that need no script from the port. `package` builds the crate and the wheel
+    through cinch-bindings. `exports` builds them, installs both offline, runs the port's route
+    cases from Rust and from Python under the runtime's leak check, and refuses any answer that
+    is wrong or differs.
+  - c2. Not built: a record of call overhead: one small call and one large call from each language,
     against the native library's own call (`zlib.decompress`, flate2). It is a timing step,
     so it is Preliminary outside a window.
   - c3. A **callable** column in the registry's tally, computed from port.json's `exports` and
@@ -60,9 +59,9 @@ and 69), so the source overlay stays until one of those closes.
 (route-types.md, "The export routes"). The export copies the bytes into `Bytes` and calls the
 port. b1 moves the copy into the shared module.
 
-**Bytes out has no route today.** Two ways to get it:
+**Bytes out** goes through a buffer the caller lends; a compiler patch would make it a value:
 
-- d. **Now, with no compiler change: a buffer the caller lends.** An export that ends with a
+- d. **With no compiler change: a buffer the caller lends.** An export that ends with a
   `RawPtr U8` named `out` and an integer `cap` writes its result there. It returns `n`:
   - d1. `0 <= n <= cap`: `n` bytes written.
   - d2. `n > cap`: nothing written, and `n` bytes are needed.
@@ -70,11 +69,8 @@ port. b1 moves the copy into the shared module.
   The loader and the macro recognise the pair by its names, as they already recognise a
   byte-string argument, and hide it: Python returns `bytes` and raises on d3, Rust returns
   `Result<Vec<u8>, Error>`. Each sizes the buffer from a hint and calls again on d2. The cost
-  is a second run of the whole call when the first buffer was too small. Writing into `out`
-  needs a store prim beside the read one: whether Stage 3 admits it as it admits `lent-u8`
-  is the first thing the pilot checks (nobody has built either result shape yet; the routes'
-  owner, 2026-12-23). For inflate a
-  `max_out` argument bounds that, and the record (c2) shows it.
+  is a second run of the whole call when the first buffer was too small; for inflate a
+  `max_out` argument bounds that.
 - e. **With a compiler patch: `Bytes` as a result** (Patch Series 0064, both halves). The
   export returns the `Bytes` value's own handle, which the caller then owns. The library keeps
   the three runtime functions that read and release it, renamed with the library's prefix
@@ -135,13 +131,13 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
   loader and macro that establish it. No port carries `unsafe` code for the boundary, so a
   review of a port's proofs never has to read any. d's writes into `out` go through b1 too,
   checked against `cap`.
-- l. **Effects are the export's type, and the kit checks them.** An export whose type has no
+- l. **Effects are the export's type.** An export whose type has no
   `[IO]` is a function of its arguments: it reads no file, opens no socket and keeps no state
   between calls. That is what makes it safe to import from a process that holds secrets or
-  serves requests, and safe to call from several threads. The manifest already carries each
-  export's Cinch type. port.json's `exports` says which effects are allowed (`"effects":
-  "pure"` for a decoder; cinch-arrow's `sum` reads a path, so `"io"`), and c1 refuses an export
-  whose type exceeds that. A write into the caller's memory is an effect, so a d export's
+  serves requests, and safe to call from several threads. The manifest carries each
+  export's Cinch type, and the result `exports` commits holds them. Not built: an
+  `effects` key in port.json's `exports` (`"pure"` for a decoder; cinch-arrow's `sum` reads a path,
+  so `"io"`), with c1 refusing an export whose type exceeds it. A write into the caller's memory is an effect, so a d export's
   own type carries `[IO]`: until h, its purity rests on review of its wrapper, a few lines
   of a1 calling one function of the port's API whose type has no `[IO]`. With h the export
   returns its bytes and its own type says pure. The loader shows the type in `help()` and the macro in the item's
@@ -152,27 +148,9 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
   include the port's malformed inputs, so c1 shows that none of them stops the process, and
   the leak check shows that none leaks.
 
-## The pilot
+## Settled
 
-**cinch-compression's DEFLATE inflate**, because its answer is bytes and so it needs d, the one
-piece missing. FlatBuffers verify-and-read needs only a status out and would prove less. The
-pilot would add:
-
-- n1. cinch-compression: `cinch-compression.cinch` exporting `inflate`, `zlib_decompress`
-  and `gzip_decompress` (each bytes in, bytes out through d, with a `max_out` bound),
-  port.json's `exports`, and `conformance/routes/` from its gold and malformed cases. Only
-  new files, so it does not cross the DEFLATE proof session's work.
-- n2. cinch-bindings: b1 (`route/lent`), d in the loader and the macro, b3. I would ask its
-  owner to review rather than to write.
-- n3. The kit: c1 to c4.
-- n4. Proved on a VM: the route cases from Python and Rust equal to zlib's answers, and the
-  malformed ones refused without stopping the process or leaking. The overhead record goes
-  beside flate2 and `zlib.decompress`.
-
-## For Pehr to settle
-
-- o1. The split above (a, b, c), and that a port's whole footprint is a1 to a3.
-- o2. d now, with e as a patch, rather than waiting for e.
-- o3. DEFLATE inflate as the pilot.
-- o4. The kit's `exports` as a step the kit provides, with no script in the port, unlike every
-  step today.
+The Cinch lead settled these on 2026-12-24, after Pehr asked that every port build with one line:
+the split above, with a port's whole footprint a1 to a3; the lent buffer (d) now, with e to follow
+as a patch; both steps the kit's own, with no script in the port. cinch-compression's DEFLATE is
+the first port to use them.
