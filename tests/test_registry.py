@@ -29,9 +29,9 @@ class Registry(unittest.TestCase):
         rows = [[c.strip() for c in line.strip('|').split('|')] for line in text.splitlines()
                 if re.match(r'\| \d+ \|', line)]
         self.assertEqual([r[0] for r in rows], [str(n) for n in range(1, len(rows) + 1)])
-        # A listed port by its repository and Rust crate; Snappy is ported and not listed.
+        # A port by its repository and Rust crate.
         ports = {(p['repo'], p['competitors']['rust']): p['status']
-                 for p in strictjson.load(KIT / 'ports.json')['ports'] if p['part'] != 'snappy'}
+                 for p in strictjson.load(KIT / 'ports.json')['ports']}
         crates = {'arrow-ipc': 'arrow-rs'}
         marks = {'started': 'no', 'conformant': "no; passes its format's tests", 'complete': 'yes'}
         listed = set()

@@ -58,11 +58,11 @@ Take the first library in [Port-Priority-List.md](Port-Priority-List.md) that ha
 not in Cinch's standard library. The list holds the libraries that qualify, by popularity. A good
 candidate:
 
-- a1. has a native Rust crate and a Python version in any language but Rust, two code bases that
-  do not run the same code, so there are two implementations to measure against (the Python one
-  is often C or C++ underneath: say so);
-- a2. has a conformance suite or a set of gold files maintained by the format's own project,
-  so correctness is judged by someone else's tests, not ours;
+- a1. has a popular Rust crate that is native Rust. Where there is a Python version, measure
+  against it too, and say what it runs underneath (often C or C++, sometimes the Rust crate);
+- a2. can be checked independently: a conformance suite or a set of gold files maintained by the
+  format's own project, or failing that a second implementation that shares no code with the
+  crate, so correctness is judged by someone else's work, not ours;
 - a3. carries a permissive licence (Apache-2.0, MIT, BSD) for whatever you will port code
   from or copy; a specification you only implement imposes less, but read its terms too;
 - a4. has a core small enough to port whole in days: a format's reader and writer, a codec, a
@@ -74,7 +74,7 @@ candidate:
 Write down which parts you will port and which you will not, before you start; that list is
 the README's "What works" table later, its rows Done, Next or Not planned.
 
-Done: the library, its upstream repositories, its crate and its PyPI package named, and the
+Done: the library, its upstream repositories, its crate and any PyPI package named, and the
 scope written down.
 
 ### m2. Start the repository
