@@ -1,11 +1,14 @@
 """A machine's own scheduler (portkit.systemd_ssh, `queue` and `unqueue`): which steps wait for its
 room, and that a stop cancels the ones still waiting."""
+import contextlib
+import io
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 from portkit.systemd_ssh import SystemdSsh
 
@@ -102,6 +105,37 @@ class Queue(unittest.TestCase):
         self.assertIn('&& sudo systemd-run ', self.lines[0])
         self.assertIn(' ; for u in ', self.lines[1])
 
+
+
+class Unanswered(unittest.TestCase):
+    """`run.py --stop` when a machine does not answer."""
+
+    def stop(self, answers, *args):
+        r = SystemdSsh(machines={t: {'machine': t, 'ssh': [t]} for t in answers}, default=next(iter(answers)),
+                       home='/h', user='u', cinch={'CINCH': '/c'})
+        r.stop = lambda target, *_: answers[target]
+        r.holds = lambda *_: False
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(said), \
+                mock.patch.object(run.runners, 'load', return_value=r), \
+                mock.patch.object(run, 'Port', return_value=mock.Mock()), \
+                mock.patch.object(sys, 'argv', ['run.py', '-C', tmp, '--stop', *args]):
+            return run.main(), said.getvalue()
+
+    def test_a_machine_named_must_answer(self):
+        code, said = self.stop({'a': (255, '')}, '--target', 'a')
+        self.assertEqual(code, 255)
+        self.assertIn('a: does not answer', said)
+        self.assertNotIn('nothing of this checkout', said)
+
+    def test_with_none_named_one_that_does_not_is_passed_over_aloud(self):
+        code, said = self.stop({'a': (255, ''), 'b': (0, 'stopped x')})
+        self.assertEqual(code, 0)
+        self.assertIn('a: does not answer', said)
+        self.assertIn('stopped x', said)
+
+    def test_none_answering_is_a_failure(self):
+        self.assertEqual(self.stop({'a': (255, ''), 'b': (255, '')})[0], 255)
 
 if __name__ == '__main__':
     unittest.main()

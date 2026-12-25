@@ -1083,7 +1083,7 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   and a build step is refused there too, before anything ships or waits, when it lacks the
   compilers or does not answer (a `--sh` line that names neither `$CINCH...` nor a `steps/` script always goes); a site's runner may set `absent` to add what
   the machine has and the command that makes the rest. `run.py --stop` with no target asks every
-  machine. The runner sees only the compilers it is configured with, so a run whose own script
+  machine and names each that does not answer; it fails when the one `--target` names, or every one, is silent. The runner sees only the compilers it is configured with, so a run whose own script
   reads another tree by path names its `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
   `PORT_SRC`, `CINCH`, `CINCH_STAGE3`, `CINCH_STAGE3_TREE`, `CINCH_PROJECT`,
