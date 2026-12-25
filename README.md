@@ -1115,6 +1115,12 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   tests` checks the window logic here; `tests/test_windows_live.py` checks it on a machine,
   through your runner, with a window file of its own. Builds already queued for a slot
   when the window opens may still start.
+- h7. optionally **another root** (`run.py --root NAME`): a build step whose whole file system is the
+  directory `NAME` of `PORT_CACHE`, an unpacked distribution, say, to test a package on a system that
+  never had Cinch. It is the build sandbox with nothing taken away: the root is read-only, the step
+  writes only `/work/tree` and `/work/out`, and of the machine it sees only what the runner file lends
+  it read-only (`root_tools`, such as Rust's two homes). An earlier step fills the directory. The
+  name is a plain one, and a directory reached through a symbolic link is refused.
 
 Interrupted, a runner stops what it started: a step outlives a dropped connection otherwise.
 A machine whose scheduler keeps a job when its client goes (`follow`, and `'holds': True` in the runner file) says so as a
