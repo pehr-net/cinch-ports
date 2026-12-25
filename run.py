@@ -123,9 +123,9 @@ def main():
     ap.add_argument('--window-id', metavar='NAME', default=os.environ.get('CINCH_PORTS_WINDOW'),
                     help='the window a timing step runs in, for a record that may be reviewed (default: $CINCH_PORTS_WINDOW); '
                          'without one a timing step runs as a build on any machine, its record Preliminary')
-    ap.add_argument('--stop', nargs='?', const='', metavar='RUN',
-                    help="stop this checkout's runs on the target, or the one run RUN (its id, printed when it starts): "
-                         "its step, running or queued, and nothing of anyone else's (writes)")
+    ap.add_argument('--stop', nargs='?', const='', metavar='RUN|all',
+                    help="stop the run RUN of this checkout (its id, printed when it starts), or with `all` every run of it, "
+                         "whoever started them: the step, running or queued, and nothing of another checkout's (writes)")
     ap.add_argument('--attach', metavar='RUN',
                     help="take up this checkout's run RUN, whose client went away, on --target: its output from the start, and "
                          "with its step named, what the step brings back. For a machine that holds its jobs, which the run said")
@@ -144,17 +144,21 @@ def main():
     sources = dict(s.split('=', 1) for s in args.source)
     port = Port(args.port, sources)
     if args.stop is not None:
+        if not args.stop:
+            sys.exit("--stop needs the run's id, printed when it started, or `all`: every run of this checkout, another "
+                     "session's too")
+        one = None if args.stop == 'all' else args.stop
         r = runners.load(args.runner)
         # A run may be on any machine placement chose, so with no target every machine is asked.
         code = lost = 0
         targets = [r.pick(args.target)] if args.target else list(r.targets())
         for target in targets:
             try:
-                got, out = r.stop(target, port.name, port.lane(), args.stop or None)
+                got, out = r.stop(target, port.name, port.lane(), one)
             except NotImplementedError:
                 sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
-            if args.stop and out.strip() and got == 0 and r.holds(target, 'build'):
-                r.clean(target, port.name, port.lane(), args.stop)   # its client may have left it there
+            if one and out.strip() and got == 0 and r.holds(target, 'build'):
+                r.clean(target, port.name, port.lane(), one)   # its client may have left it there
             if got == runners.SSH_LOST:
                 print(f'{r.machine(target)}: does not answer, so whether a run of this checkout is there is unknown', file=sys.stderr)
                 lost += 1

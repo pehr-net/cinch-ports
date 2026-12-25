@@ -68,6 +68,7 @@ EXPORTS = {'help': "build the same packages, install each offline and run the ro
            'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['exports']}
 EXPORTS_FILES = {'.portkit/exports.sh': KIT / 'portkit' / 'steps' / 'exports.sh',
                  '.portkit/exports.py': KIT / 'portkit' / 'exports.py',
+                 '.portkit/boundary.py': KIT / 'portkit' / 'boundary.py',
                  '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
                  '.portkit/record.py': KIT / 'portbench' / 'record.py'}
 

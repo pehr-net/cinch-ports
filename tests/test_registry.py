@@ -2,6 +2,7 @@
 import csv
 import sys
 import unittest
+import warnings
 from pathlib import Path
 from unittest import mock
 
@@ -87,25 +88,18 @@ class Registry(unittest.TestCase):
                       f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
 
     @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")
-    def test_the_callable_marks_agree_with_the_committed_results(self):
-        """For each port whose checkout is beside the kit: yes only with a committed exports result,
-        and yes wherever that result is current."""
-        with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
-            marked = {(r['port'], CRATES.get(r['rust_crate'], r['rust_crate'])): r['callable'] for r in csv.DictReader(f, strict=True)}
+    def test_a_callable_mark_agrees_with_its_result(self):
+        rows = [{'port': 'cinch-x', 'rust_crate': 'x', 'callable': 'no'}, {'port': 'cinch-arrow', 'rust_crate': 'arrow-ipc', 'callable': 'yes'}]
+        for x, arrow, wrong in ((None, 'passed', 0), ('stale', 'stale', 0), ('passed', 'passed', 1), ('failed', 'failed', 1), (None, None, 1)):
+            got = tally.wrong_marks({('cinch-x', 'x'): x, ('cinch-arrow', 'arrow-rs'): arrow}, rows)
+            self.assertEqual(len(got), wrong, got)
+
+    @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")
+    def test_the_marks_of_the_ports_beside_the_kit(self):
+        """Only a warning: a port that lands a result makes its mark here wrong with no commit of the kit's."""
         ports = strictjson.load(KIT / 'ports.json')['ports']
-        for port in ports:
-            repo = KIT.parent / port['repo']
-            # A port with no remote yet is read at its own main.
-            entry = tally.Entry(port, next((r for r in ('origin/main', 'main') if tally.at(repo, r)[0]('port.json')), 'main'),
-                                others=tally.others(port, ports))
-            entry.repo = repo
-            if not (repo / '.git').exists() or not tally.at(repo, entry.ref)[0]('port.json'):
-                continue
-            tally.find_callable(entry)
-            state = (entry.callable or {}).get('state')
-            mark = marked[port['repo'], port['competitors']['rust']]
-            with self.subTest(port=port['name'], state=state):
-                self.assertIn(mark, {'passed': ('yes',), 'stale': ('yes', 'no')}.get(state, ('no',)))
+        for line in tally.marks(ports, tally.beside(ports)):
+            warnings.warn(line, stacklevel=1)
 
 
 if __name__ == '__main__':

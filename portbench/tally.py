@@ -12,6 +12,7 @@ and the Python package.
 
     uv run portbench/tally.py --local LOCAL.json .                    # the kit's results.md
     uv run portbench/tally.py --local LOCAL.json --public OUT_DIR     # the public tally
+    uv run portbench/tally.py --marks                                 # the priority list's marks; writes nothing
 
 Reads the registry, ports.json beside this directory (identity and status, README "The
 registry"), and LOCAL.json, the tally user's own `{name: {"checkout", "ref"}}` saying where each
@@ -34,9 +35,15 @@ through `git show`, never from a working tree:
 Writes OUT_DIR/results.md and OUT_DIR/results.svg. The kit's own tally, beside the registry,
 has every entry with its status and conformance. `--public` writes only the speed figures of
 the entries that have a record, and names nothing private: no registry, no checkout.
+
+Port-Priority-List.csv's `callable` marks are held against the results the ports have committed. A mark
+that disagrees is named, and the kit's own tally is then not written; `--marks` does only that, reading the
+checkouts beside the kit where no LOCAL.json is given. A port's new result makes its mark wrong with no
+commit here, so the kit's tests only warn of it.
 """
 
 import argparse
+import csv
 import json
 import subprocess
 import sys
@@ -341,7 +348,7 @@ def reference(timed):
 def title(sp):
     """The tally chart's title: the finding, the geometric means over the ports, in words."""
     means = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
-    said = [f"{render.times_word(means[r])} than the {an.ROLE_LABEL[r]}" for r in ROLES if means[r]]
+    said = [render.against_words(means[r], f"the {an.ROLE_LABEL[r]}") for r in ROLES if means[r]]
     return (f"Cinch Ports: Cinch is {' and '.join(said)}, geometric mean over {len(sp.means)} ports "
             f"(time ratio, lower is faster)")
 
@@ -381,7 +388,7 @@ def callable_cell(e):
     c = e.callable
     if not c:
         return NONE
-    return f"{c['cases']} cases, {c['date']}" + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
+    return f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
 
 
 def upstream_cell(e):
@@ -418,6 +425,14 @@ def rests_on(key):
     return f"; rests on {note}" if note else ""
 
 
+def held(s):
+    """What follows "proved" where the claims were checked with patches proof-sets.json lists as held
+    (`held_patches`): the proofs stand only with those patches, and are due again without them."""
+    used = {p["file"][:4] for p in (s["compiler"] or {}).get("patches") or []}
+    found = sorted(used & set(PROOF_SETS.get("held_patches") or ()))
+    return f" with patches now held ({', '.join(found)})" if found else ""
+
+
 def checked_on(s):
     """Which compiler an entry's claims were last checked with, as the end of its sentence; empty
     where no claim has a result."""
@@ -443,8 +458,9 @@ def proofs_section(entries, reference_name):
     cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "unanswered", "false",
             "refused")
     rows = [f"| {e.name} | {', '.join(e.port['proof_kinds']) or NONE} | "
-            + " | ".join(str(e.proofs[c]) for c in cols) + " |" for e in seen]
-    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs) + checked_on(e.proofs) for e in seen]
+            + " | ".join(str(e.proofs[c]) + (held(e.proofs) if c == "proved" and e.proofs[c] else "") for c in cols) + " |" for e in seen]
+    lines = [proofs.sentence(e.name, e.port["proof_kinds"], e.proofs).replace(" proved", " proved" + held(e.proofs), 1)
+             + checked_on(e.proofs) for e in seen]
     out = (f"## Proofs\n\n**Each entry's proofs against the proof-set template of its kinds, `{reference_name}`: "
            f"counts of template keys, of claims by state, and of false programs.** A key is proved when its "
            f"claim's check builds with Stage 3's prover and no file it read has changed since; a false program, "
@@ -459,7 +475,7 @@ def proofs_section(entries, reference_name):
            + "\n".join(f"- {line}" for line in lines))
     if any(e.proofs["claims"] for e in seen):
         out += "\n\nEach claim's state, by key; a partial claim says what is tested rather than proved:\n\n" + "\n".join(
-            f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
+            f"- {e.name}:\n" + "\n".join(f"  - `{k}`: {st}" + (held(e.proofs) if st in ("proved", "partial") else "") + (f" (tested: {e.proofs['tested'][k]})" if k in e.proofs["tested"] else "")
                                          + cites_text(e.proofs["cites"].get(k))
                                          + "".join(f"\n    - {r}" for r in e.proofs["reasons"].get(k, []))
                                          + rests_on(k)
@@ -531,13 +547,13 @@ def write(out, entries, public):
         for e in entries:
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
-            keys = f"{e.proofs['proved']}" if e.proofs else NONE
+            keys = f"{e.proofs['proved']}" + (held(e.proofs) if e.proofs["proved"] else "") if e.proofs else NONE
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "
-                 "from Python through the port's packages (stale: a file they were made from has changed since), "
+                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack), "
                  "and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
@@ -575,19 +591,66 @@ def write(out, entries, public):
     print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
 
 
+# The list's crate name where ports.json names the project.
+CRATES = {"arrow-ipc": "arrow-rs"}
+
+
+def beside(ports):
+    """{name: {"checkout", "ref"}} of the ports checked out beside the kit; one with no remote is read at its own main."""
+    out = {}
+    for p in ports:
+        repo = KIT.parent / p["repo"]
+        ref = next((r for r in ("origin/main", "main") if (repo / ".git").exists() and at(repo, r)[0]("port.json")), None)
+        if ref:
+            out[p["name"]] = {"checkout": str(repo), "ref": ref}
+    return out
+
+
+def wrong_marks(states, rows):
+    """A line for each entry of `states`, {(repo, Rust crate): the state of its exports result, or None}, whose
+    `callable` mark in `rows` disagrees: yes only with a committed result, and yes wherever that is current."""
+    marked = {(r["port"], CRATES.get(r["rust_crate"], r["rust_crate"])): r["callable"] for r in rows}
+    allowed = {"passed": ("yes",), "stale": ("yes", "no")}
+    return [f"Port-Priority-List.csv: {repo} ({crate}) is marked callable: {marked.get((repo, crate))}, and its committed result is "
+            f"{state or 'absent'}" for (repo, crate), state in states.items() if marked.get((repo, crate)) not in allowed.get(state, ("no",))]
+
+
+def marks(ports, local):
+    """wrong_marks of the ports `local` says are checked out."""
+    states = {}
+    for port in ports:
+        if where := local.get(port["name"], {}).get("checkout"):
+            entry = Entry(port, local[port["name"]].get("ref", "main"), others=others(port, ports))
+            entry.repo = Path(where).expanduser()
+            if at(entry.repo, entry.ref)[0]("port.json"):
+                find_callable(entry)
+                states[port["repo"], port["competitors"]["rust"]] = (entry.callable or {}).get("state")
+    with (KIT / "Port-Priority-List.csv").open(newline="") as f:
+        return wrong_marks(states, list(csv.DictReader(f, strict=True)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("out_dir", type=Path, help="where results.md and results.svg go")
-    ap.add_argument("--local", type=Path, required=True,
+    ap.add_argument("out_dir", type=Path, nargs="?", help="where results.md and results.svg go")
+    ap.add_argument("--local", type=Path,
                     help='{name: {"checkout", "ref"}}: where each registered port is checked out')
     ap.add_argument("--ref", action="append", default=[], metavar="NAME=REF",
                     help="read entry NAME at REF instead of the local file's ref (repeatable)")
     ap.add_argument("--public", action="store_true",
                     help="only the speed figures of entries with a record, naming nothing private")
+    ap.add_argument("--marks", action="store_true",
+                    help="only hold the priority list's callable marks against the ports' results; writes nothing, 1 when one disagrees")
     args = ap.parse_args()
+    if not args.marks and not (args.out_dir and args.local):
+        ap.error("a tally takes OUT_DIR and --local")
     refs = dict(r.split("=", 1) for r in args.ref)
-    local = strictjson.load(args.local)
     ports = registry.load(KIT / "ports.json")
+    local = strictjson.load(args.local) if args.local else beside(ports)
+    if not args.public and (wrong := marks(ports, local)):
+        sys.exit("\n".join([*wrong, "correct the marks, and the counts in Port-Priority-List.md, then run this again"]))
+    if args.marks:
+        print(f"callable marks agree with the results of {len(local)} of {len(ports)} entries")
+        return
     checkouts = {p["repo"]: Path(local[p["name"]]["checkout"]).expanduser()
                  for p in ports if local.get(p["name"], {}).get("checkout")}
     entries = [read(port, local, refs, checkouts, ports) for port in ports]

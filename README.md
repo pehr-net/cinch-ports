@@ -450,7 +450,12 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
   named by the file.
 - x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
   names, taken from the port's gold and malformed cases. At least one case of each export succeeds
-  and one is refused. In a repository of several ports a case's name starts with `PART/`.
+  and one is refused. An export that reads or writes a sequence (fields, records, lines, symbols, blocks) also has
+  a long case that succeeds: about a million bytes of the format's smallest items, its answer
+  taken from another implementation. The step's own 16 MiB inputs don't stand in for it, since most
+  formats refuse them after the first copy, and a loop that keeps stack for every item shows only
+  here: Stage 3 can keep a frame for a call that is last in the source, where nothing in the text says so.
+  In a repository of several ports a case's name starts with `PART/`.
 - x3. **`package.toml`**, with a `[publish]` table: the version, licence and description both
   packages carry, and the page a user reads on PyPI and crates.io (`readme`).
 - x4. **`exports` in port.json**: `{"module": "<port>.cinch", "cases": "conformance/routes"}`, with
@@ -471,7 +476,17 @@ only its own (`notices` in `[publish]`). A repository without a licence file is 
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
-fails when an answer is wrong, the two languages disagree, or either leaks. The result comes back
+fails when an answer is wrong, the two languages disagree, or either leaks. The cases
+run on a stack of 2 MiB, what a Rust thread has, because an export runs on its caller's.
+After the cases it calls each export as a C program could, with null pointers, false lengths, too
+little room, buffers that overlap and memory another thread rewrites (portkit/boundary.py, which
+needs nothing from the port). A null pointer must stop the process with the message of Cinch's
+runtime, before the library touches memory: that is how an export refuses one. Last, from Rust and
+from Python, it gives every export 16 MiB for each argument that is bytes. That may be answered or
+refused, but must not end the process, as a copy or a reader that takes a stack frame for each byte
+does; an export too slow for it states a smaller size, 1 MiB at least, in `large`. The one thing the
+step can't show is a length longer than the memory lent: no library can see that, so it stays the
+caller's promise. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 
 Done: `run.py exports` passes, its result is committed, and the README says what is left out.
@@ -604,7 +619,11 @@ is packed, and reaches the step as `$PORT_COMMIT`; the record comes back from th
 Two runs of one checkout at once (a probe while a compare runs, a chain of steps started twice)
 are kept apart the same way, one level down: each invocation of `run.py` gets a run id, and
 `PORT_TREE` and `PORT_OUT` carry it too, so a second ship never replaces the tree a running
-step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs. The
+step stands in. `PORT_CACHE`, what a build reuses, stays the lane's, shared by its runs: a second
+run of the kit's `prove`, `exports` or `guards` waits for the first. A step of the port's own that
+builds under `PORT_CACHE` does the same (`flock "$PORT_CACHE/NAME.lock"`), or builds in a
+directory of its own, since `cinch-project` keeps its work at fixed names under `--out` and two
+builds into one directory can take each other's program and report success. The
 driver removes the run's tree and output when its step ends and anything it brings back is
 back; `--keep` leaves them and prints where. What a killed run leaves has no writer to remove
 it, so every ship of a port removes that port's trees and outputs a day old, in any lane: a
@@ -612,8 +631,8 @@ single step that runs longer than a day would lose its tree.
 
 The driver prints the run id as it starts (`cincha: run 80157... (run.py --stop 80157... stops
 it)`). `run.py --stop RUN` stops that run's step on the machine, running or still waiting for a
-build slot, and `run.py --stop` stops every run of this checkout's lane; neither touches
-another checkout's runs or anyone else's. Ctrl-C, SIGTERM and SIGHUP to the driver stop its
+build slot, and `run.py --stop all` stops every run of this checkout, those another person or
+session started from it too; neither touches another checkout's runs. Ctrl-C, SIGTERM and SIGHUP to the driver stop its
 run's step the same way before it exits, so a session that ends its own driver leaves nothing
 running on the machine.
 
@@ -694,6 +713,7 @@ repository that has parts too, counts only what no part owns, so neither row gai
 ```bash
 uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here
 uv run portbench/tally.py --local LOCAL.json --public OUT_DIR   # the speed figures alone
+uv run portbench/tally.py --marks                                  # the priority list's callable marks against the ports' results; writes nothing
 ```
 
 The first writes the tally beside the registry: every entry, its status, conformance, upstream
@@ -886,7 +906,8 @@ A false program is an entry, `X.cinch` in the `false` directory, importing from 
 modules are its surface, and what it leaves unused of the claim's lists is no refusal. It counts as refused
 when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
 answer for it. The tally notes under each effects claim what it rests on, the soundness of
-Cinch's effect checker, from `rests_on` in proof-sets.json.
+Cinch's effect checker, from `rests_on` in proof-sets.json. A claim checked with a patch listed there
+under `held_patches` reads "with patches now held" until the port records a proof without it.
 
 ### Environment
 
@@ -984,7 +1005,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]`; every `result.json` a step brings back is set aside too |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
-| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
+| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB; a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |
@@ -1084,7 +1105,7 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   naming what each lacks; a machine that does not answer is skipped. `--target` names one,
   and a build step is refused there too, before anything ships or waits, when it lacks the
   compilers or does not answer (a `--sh` line that names neither `$CINCH...` nor a `steps/` script always goes); a site's runner may set `absent` to add what
-  the machine has and the command that makes the rest. `run.py --stop` with no target asks every
+  the machine has and the command that makes the rest. `run.py --stop RUN` with no target asks every
   machine and names each that does not answer; it fails when the one `--target` names, or every one, is silent. The runner sees only the compilers it is configured with, so a run whose own script
   reads another tree by path names its `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
