@@ -1,0 +1,59 @@
+"""portkit/registry.py: the registry as committed, and a port's conformance result."""
+import csv
+import sys
+import unittest
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KIT))
+from portkit import registry, strictjson  # noqa: E402
+
+GOOD = {'suite': 'zstd', 'passed': 2, 'total': 3, 'date': '2026-12-25'}
+
+
+class Registry(unittest.TestCase):
+    def test_the_committed_registry_is_sound(self):
+        self.assertEqual(registry.faults(strictjson.load(KIT / 'ports.json')), [])
+
+    def test_a_result_may_carry_its_sections(self):
+        self.assertIsNone(registry.conformance_fault(GOOD))
+        self.assertIsNone(registry.conformance_fault({**GOOD, 'sections': {}}))
+
+    def test_a_result_of_another_shape_is_refused(self):
+        for bad in ([], {**GOOD, 'more': 1}, {'suite': 'zstd'}, {**GOOD, 'passed': 4}, {**GOOD, 'passed': '2'},
+                    {**GOOD, 'passed': 0, 'total': 0}, {**GOOD, 'passed': True}):
+            self.assertIsNotNone(registry.conformance_fault(bad), bad)
+
+    def test_the_priority_list_marks_what_the_registry_says(self):
+        with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
+            rows = list(csv.DictReader(f, strict=True))
+        self.assertEqual([r['rank'] for r in rows], [str(n) for n in range(1, len(rows) + 1)])
+        downloads = [float(r['rust_downloads_m']) for r in rows]
+        self.assertEqual(downloads, sorted(downloads, reverse=True))
+        # A port by its repository and Rust crate.
+        ports = {(p['repo'], p['competitors']['rust']): p['status']
+                 for p in strictjson.load(KIT / 'ports.json')['ports']}
+        crates = {'arrow-ipc': 'arrow-rs'}
+        marks = {'started': ('yes', 'no', 'no'), 'conformant': ('yes', 'yes', 'no'), 'complete': ('yes', 'yes', 'yes')}
+        listed = set()
+        for r in rows:
+            self.assertTrue(all(r[k] for k in r if k not in ('port', 'python_downloads_m')), r)
+            self.assertIn(r['in_stdlib'], ('yes', 'no'), r['library'])
+            mark = (r['started'], r['passes_format_tests'], r['completed'])
+            self.assertIn(r['callable'], ('yes', 'no'), r['library'])
+            if not r['port']:
+                self.assertEqual((*mark, r['callable']), ('no',) * 4, r['library'])
+                continue
+            key = (r['port'], crates.get(r['rust_crate'], r['rust_crate']))
+            self.assertEqual(mark, marks[ports[key]], r['library'])
+            if r['completed'] == 'yes':
+                self.assertEqual(r['callable'], 'yes', f"{r['library']} is complete, which g6 asks a callable port of")
+            listed.add(key)
+        self.assertEqual(listed, set(ports))
+        count = [sum(r[k] == 'yes' for r in rows) for k in ('in_stdlib', 'started', 'callable', 'completed')]
+        self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
+                      f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
+
+
+if __name__ == '__main__':
+    unittest.main()

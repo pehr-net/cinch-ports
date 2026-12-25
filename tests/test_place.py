@@ -8,6 +8,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import run  # noqa: E402
 from portkit.systemd_ssh import SystemdSsh, slice_dir  # noqa: E402
 
 
@@ -75,6 +76,12 @@ class Refusal(unittest.TestCase):
         self.assertEqual(r.refusal('a'), 'a lacks /driver')
         r.absent = lambda target, lacking: f'on {target} make {lacking[0]}'
         self.assertEqual(r.refusal('a'), 'a lacks /driver\non a make /driver')
+
+    def test_a_step_or_a_line_that_uses_a_compiler_needs_them_and_a_look_does_not(self):
+        for line in (None, 'bash steps/stage3.sh', '"$CINCH" --version', 'ls ${CINCH_STAGE3_TREE}'):
+            self.assertTrue(run.uses_compiler(line), line)
+        for line in ('ls bench', 'df -h; uptime', 'cat mysteps/x'):
+            self.assertFalse(run.uses_compiler(line), line)
 
     def test_a_busy_machine_with_them_is_not_and_a_silent_one_is(self):
         self.assertEqual([Seen(self.LOADS).refusal(t) for t in 'bc'], ['', 'c does not answer'])

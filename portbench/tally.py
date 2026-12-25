@@ -25,7 +25,7 @@ through `git show`, never from a working tree:
   their geometric mean per entry; overall, the geometric mean of the entries' means, so an
   entry with many cases counts once;
 - conformance/result.json (a part's: conformance/PART/result.json), `{suite, passed, total,
-  date}`, written by the port's conformance step;
+  date}` and optionally `sections`, written by the port's conformance step;
 - upstream-ledger.json, checked against upstream.json by `portkit.ledger.faults`, and its
   figures from `portkit.ledger.figures`: entries pending, the untriaged among them and the age
   of the oldest (a part's: the entries naming its files, or none). A faulty ledger gives no
@@ -55,7 +55,6 @@ from portkit import environment, exports, ledger, proofs, registry, strictjson  
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
-CONFORMANCE_KEYS = {"suite", "passed", "total", "date"}
 NONE = "-"  # a cell with nothing to show, such as a port without a ledger
 PROOF_SETS = strictjson.load(KIT / "portbench" / "proof-sets.json")
 TRUSTED_BASE = strictjson.load(KIT / "portbench" / "trusted-base.json")
@@ -124,8 +123,8 @@ def find_conformance(entry):
     except subprocess.CalledProcessError:
         return
     doc = json.loads(text)
-    if not isinstance(doc, dict) or set(doc) != CONFORMANCE_KEYS:
-        entry.problems.append(f"{path} is not {{suite, passed, total, date}}")
+    if fault := registry.conformance_fault(doc):
+        entry.problems.append(f"{path} {fault}")
         return
     entry.conformance = doc
 

@@ -28,6 +28,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
 | `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
+| `Port-Priority-List.csv`, `Port-Priority-List.md` | The libraries to port, by popularity, with licences and how far each port is ([the list](Port-Priority-List.csv)); what qualifies and what is left out ([Port-Priority-List.md](Port-Priority-List.md)) |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 | `tests/` | The kit's own tests, standard library only: `python3 -m unittest discover -s tests`, or `python3 -m pytest` (pyproject.toml points it at `tests/`, so a copy of the kit under `scratch/` is never collected) |
@@ -54,12 +55,15 @@ lettered so a step can be cited (m4, c2).
 
 ### m1. Choose what to port
 
-A good candidate:
+Take the first library in [Port-Priority-List.csv](Port-Priority-List.csv) that has no port and is
+not in Cinch's standard library. The list holds the libraries that qualify, by popularity. A good
+candidate:
 
-- a1. exists on both crates.io and PyPI, as a library people use, so there is a Rust crate and
-  a Python package to measure against (the Python one is often C or C++ underneath: say so);
-- a2. has a conformance suite or a set of gold files maintained by the format's own project,
-  so correctness is judged by someone else's tests, not ours;
+- a1. has a popular Rust crate that is native Rust. Where there is a Python version, measure
+  against it too, and say what it runs underneath (often C or C++, sometimes the Rust crate);
+- a2. can be checked independently: a conformance suite or a set of gold files maintained by the
+  format's own project, or failing that a second implementation that shares no code with the
+  crate, so correctness is judged by someone else's work, not ours;
 - a3. carries a permissive licence (Apache-2.0, MIT, BSD) for whatever you will port code
   from or copy; a specification you only implement imposes less, but read its terms too;
 - a4. has a core small enough to port whole in days: a format's reader and writer, a codec, a
@@ -71,7 +75,7 @@ A good candidate:
 Write down which parts you will port and which you will not, before you start; that list is
 the README's "What works" table later, its rows Done, Next or Not planned.
 
-Done: the library, its upstream repositories, its crate and its PyPI package named, and the
+Done: the library, its upstream repositories, its crate and any PyPI package named, and the
 scope written down.
 
 ### m2. Start the repository
@@ -134,8 +138,8 @@ format), by full commit, with its licence read at that commit:
   `-- Upstream (upstream.json): google/flatbuffers v26.12.11 at 2dd7856f4, rust/flatbuffers/src/verifier.rs.`
   A file that cannot carry a header (a binary gold file) is named, with the commit, in its
   directory's README.md.
-- b5. `python3 ../cinch-ports/watch.py . --check` checks the file and every header; it runs
-  nothing.
+- b5. `python3 ../cinch-ports/watch.py . --check` checks the file, every header, and that NOTICE
+  and LICENSE.* credit what the files follow (m9); it runs nothing.
 - b6. Start the ledger: the first `python3 ../cinch-ports/watch.py .` writes
   `upstream-ledger.json` with each followed upstream's `since` at its pin. Add under `at_pin`
   what the followed implementation has at the pin that you have not taken yet (a technique, a
@@ -348,10 +352,19 @@ remains theirs, what is fetched and never copied, and "Not affiliated with or en
 upstream's project, its foundation and the Cinch project, with any trademark line the upstream
 asks for (Apache projects do).
 
-The port is Apache-2.0, the whole repository, in LICENSE. Record each upstream's licence at its
-pin (m3); moving a pin is a licence re-validation.
+The port's own work is Apache-2.0, in LICENSE. Code that follows an upstream's source, translated
+or not, keeps that upstream's terms as well: name it in NOTICE with its copyright line, and where
+its licence is not Apache-2.0, commit the licence's own text beside the code as
+`LICENSE.NAME`, NAME being its key in upstream.json. Packages carry NOTICE and those files. Code written from a specification alone
+owes no such licence, and NOTICE then says so. Record each upstream's licence at its pin (m3);
+moving a pin is a licence re-validation.
 
-Done: README, NOTICE and LICENSE as above.
+`watch.py . --check` looks for both: for each upstream whose content a file of ours follows
+(`modules`, `copies`), `OWNER/NAME` in NOTICE, and `LICENSE.NAME` where its role is `ported-from` or
+`reference` and its licence is neither Apache-2.0 nor public domain. Where only its specification was
+read, its role is `format-spec`. The copyright line itself is for you to check.
+
+Done: README, NOTICE and LICENSE as above, and `watch.py . --check` finds nothing.
 
 ### m10. Keeping up with upstream
 
@@ -416,7 +429,7 @@ python3 ../cinch-ports/run.py package    # builds both, into scratch/packages/; 
 python3 ../cinch-ports/run.py exports    # builds both, installs each offline, runs the cases from both languages
 ```
 
-The port writes four things and nothing else: no Rust, no Python, no build script
+The port writes the first four of these and nothing else: no Rust, no Python, no build script
 (docs/callable.md has the design).
 
 - x1. **An exports module** at the tree's root, `<port>.cinch`, of thin `foreign export`
@@ -450,6 +463,9 @@ The port writes four things and nothing else: no Rust, no Python, no build scrip
 - x4. **`exports` in port.json**: `{"module": "<port>.cinch", "cases": "conformance/routes"}`, with
   the module, the cases, `package.toml` and the files it names in `ship`, and cinch-bindings'
   `project` shipped as a source (it holds the routes, the loader, the macro and the case harness).
+- x5. **What to export.** What a user of the Rust or Python library the port is measured against
+  would reach for first, under a name that user would know. The README lists the exports and names
+  what that library offers and this one does not: a user finds the gap there, not at a call.
 
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
@@ -457,7 +473,7 @@ that depends on the packed `.crate` files, built with nothing of Cinch in its en
 fails when an answer is wrong, the two languages disagree, or either leaks. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 
-Done: `run.py exports` passes and its result is committed.
+Done: `run.py exports` passes, its result is committed, and the README says what is left out.
 
 ### A port is complete when
 
@@ -465,10 +481,13 @@ Done: `run.py exports` passes and its result is committed.
 - g2. `test`, `stage3` and `conformance` pass through the runner, and the conformance result is
   in the README;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
-  and the README's speed section is rendered from it, labelled Preliminary;
+  and the README's speed section is rendered from it, labelled Preliminary until
+  the record is reviewed (m7);
 - g4. friction items are filed with numbers, and the README cites them;
 - g5. README, NOTICE and LICENSE are as m9 says;
-- g6. `exports` passes and its result is committed (m11).
+- g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
+  carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
+  compiler present, and every route case agrees, refusals included; the result is committed.
 
 ## Working with Cinch
 
@@ -639,14 +658,14 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private), `note` (optional: how a competitor is reached, or what it lacks), `status`
+private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
 (`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g6, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
-date}`, written by the conformance step and brought back), the speed ratios from its newest
+date}`, and optionally `sections`, the suite's own breakdown; written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
 among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
 finds the ledger sound (a part counts the entries naming its files, or none), and its proofs from
@@ -967,7 +986,7 @@ One object, `upstreams`, an entry per upstream repository:
 | `tag` | the release tag naming that commit, a label; `null` for a repository with no releases |
 | `licence`, `licence_file` | the licence at that commit and the file it was read from |
 | `roles` | one or more of: `ported-from` (we port its code), `format-spec` (we implement what it specifies), `reference` (we follow an interface or read its code for technique, without porting it), `conformance-suite` (its tests judge us), `test-data` (we read its files) |
-| `stable` | a regular expression matching exactly its stable release tags, a group per version number, so pre-releases and release candidates never match |
+| `stable` | a regular expression matching exactly its stable release tags, a group per version number (one a tag lacks counts as 0), so pre-releases and release candidates never match |
 | `branch` | instead of `stable`, for a repository with no releases: the branch whose head is its newest state |
 | `note` | how the pin was chosen, where that is not obvious |
 | `modules` | our file to the upstream paths it follows, for any role whose content we follow |
@@ -1050,7 +1069,7 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   only one machine can take goes there and says so; one no machine can take is refused,
   naming what each lacks; a machine that does not answer is skipped. `--target` names one,
   and a build step is refused there too, before anything ships or waits, when it lacks the
-  compilers or does not answer (`--sh` always goes); a site's runner may set `absent` to add what
+  compilers or does not answer (a `--sh` line that names neither `$CINCH...` nor a `steps/` script always goes); a site's runner may set `absent` to add what
   the machine has and the command that makes the rest. `run.py --stop` with no target asks every
   machine. The runner sees only the compilers it is configured with, so a run whose own script
   reads another tree by path names its `--target`. A shared queue across hosts would replace this;
