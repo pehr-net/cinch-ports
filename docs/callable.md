@@ -150,7 +150,7 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
 
 ## Settled
 
-The Cinch lead settled these on 2026-12-24, after Pehr asked that every port build with one line:
+So that every port builds with one line, these hold for all of them:
 the split above, with a port's whole footprint a1 to a3; the lent buffer (d) now, with e to follow
 as a patch; both steps the kit's own, with no script in the port. cinch-compression's DEFLATE is
 the first port to use them.
