@@ -379,7 +379,6 @@ def test(entry, out, made):
               'packages': {p.name: {'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in made},
               'cases': by_rust, 'large': large,
               'stack': CASE_STACK,
-              'cases': by_rust,
               'boundary': edges,
               'files': {p: blob(Path(p).read_bytes()) for p in own}}
     (Path(os.environ['PORT_OUT']) / RESULT_NAME).write_text(json.dumps(result, indent=1) + '\n')
