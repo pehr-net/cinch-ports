@@ -26,7 +26,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 25,ASN.1 DER,der,0.8.3,Apache-2.0 OR MIT,77.3,asn1crypto,Python,141,OpenSSL; Wycheproof's malformed signatures,yes,,no,no,no,no
 26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,yes,no
 27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,yes,yes,no
-28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,cinch-encoding,yes,yes,no,no
+28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,cinch-encoding,yes,yes,yes,no
 29,MD5,md-5,0.11.0,MIT OR Apache-2.0,69.1,hashlib (standard library),C,,RFC 1321; OpenSSL,yes,,no,no,no,no
 30,"Object files (ELF, Mach-O, PE)",object,0.41.1,Apache-2.0 OR MIT,64.4,pyelftools,"Python, ELF only",15,GNU binutils and LLVM reading the same files,yes,,no,no,no,no
 31,AES and AES-GCM,aes,0.9.4,MIT OR Apache-2.0,60.0,cryptography,C,1506,NIST's ACVP vectors; Wycheproof,yes,,no,no,no,no
