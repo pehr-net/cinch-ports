@@ -40,7 +40,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 4 | unchecked |  |  |  |
 | cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25, small inputs only, no long input yet: siphash13_tag128, siphash13_tag64, siphash24_tag128, siphash24_tag64, siphash24_verify128, siphash24_verify64 |  |  |  |
 | cinch-encoding | Character encodings | conformant | 184596 of 184596 (the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders, 2026-12-25) | 0 pending | 6 | unchecked |  |  |  |
-| cinch-nats | NATS client protocol | started | - | 0 pending | 0 | 25 cases, 2026-12-25, stale, no long input yet: check_headers, next_message |  |  |  |
+| cinch-nats | NATS client protocol | started | 89905 of 89905 (generated client and server messages, whole, split, joined and damaged, read and written again, held against nats-server's parser for what a client sends and nats.c's for what a server sends, 2026-12-25) | 0 pending | 6 | 25 cases, 2026-12-25, stale, no long input yet: check_headers, next_message |  |  |  |
 | cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25, stale, no long input yet: normalize, stream_batch_len, validate |  |  |  |
 | cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 6 | - |  |  |  |
 | **all ports** |  | | | | | | chatg; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.06** | **0.834** |
@@ -111,7 +111,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-wasm | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 | cinch-siphash | crypto, effects | 11 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 14 |
 | cinch-encoding | parser, effects | 14 | 6 | 0 | 2 | 6 | 0 | 0 | 0 | 0 | 22 | 22 |
-| cinch-nats | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
+| cinch-nats | parser, effects | 14 | 6 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 8 | 8 |
 | cinch-zenoh | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 10 | 10 |
 | cinch-safetensors | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 15 | 15 |
 
@@ -134,7 +134,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-wasm (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-siphash (crypto, effects): 5 of 11 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 14 of 14 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-encoding (parser, effects): 6 of 14 keys proved, 2 partial, 6 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-nats (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
+- cinch-nats (parser, effects): 6 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 8 of 8 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-zenoh (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 10 of 10 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-safetensors (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 15 of 15 false programs refused; checked with plain upstream `dd48b4847`
 
@@ -364,14 +364,14 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
 - cinch-nats:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
   - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `parser/bounds`: unchecked
-  - `parser/no-fault`: unchecked
-  - `parser/terminates`: unchecked
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
@@ -428,7 +428,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-dwarf | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
 | cinch-wasm | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
 | cinch-encoding | 11 | 9 | 2 | 9 | 0 | 5 | no | no |
-| cinch-nats | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
+| cinch-nats | 10 | 7 | 3 | 9 | 0 | 5 | no | no |
 | cinch-zenoh | 14 | 11 | 3 | 9 | 0 | 5 | no | no |
 
 - cinch-arrow, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
@@ -470,9 +470,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-encoding, Trusted base: 11 rows stated, 9 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-encoding, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-encoding, environment: not answered (Trusted base not complete), so not closed
-- cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
-- cinch-nats, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
-- cinch-nats, environment: not answered (Trusted base and Isolation not complete), so not closed
+- cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-nats, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-nats, environment: not answered (Trusted base not complete), so not closed
 - cinch-zenoh, Trusted base: 14 rows stated, 11 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 2 not relied on; not answered: new-buffer-is-zero
 - cinch-zenoh, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-zenoh, environment: not answered (Trusted base not complete), so not closed
