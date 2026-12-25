@@ -639,12 +639,13 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
 - n11. **Name what the last call of a loop is given, before the call.** A record written in place, a `let` inside an
   argument, or a call whose result must meet a condition goes in a `let` around the call: `let next = step (d - 1) n in
   loop d (k - 1) next`, not `loop d (k - 1) (step (d - 1) n)`. Then try the loop on an input of 16 MB with a 2 MiB
-  stack ("m11", x2), built by Stage 3: the seed compiles these forms differently, so its test says nothing here.
+  stack ("m11", x2), `CINCH_STACK_SIZE=2M` (`ulimit -s` doesn't set it), built by Stage 3: the seed compiles these forms differently, so its test says nothing here.
 - n12. **A small result that costs no object.** A function called for every byte or field can give back two values
   in registers when: the result's type has at most two constructors of at most two fields each (one constructor: three);
   the function doesn't call itself; the caller matches on the result at once; and both are in one module. A record goes
   in a `let` before it goes into a constructor: `let v = Version { ... } in Ok v`. In cinch-dwarf and cinch-semver this
-  took away 5 to 21% of the instructions run.
+  took away 5 to 21% of the instructions run. Don't hand each item to a function the caller gives: in cinch-dwarf a
+  reader built so ran 12% more instructions than one that returns a list.
 
 ## portlib
 

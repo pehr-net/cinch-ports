@@ -53,7 +53,7 @@
     "build": {
      "type": "object",
      "required": ["opt", "lto"],
-     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "scalar_imports": {"type": ["boolean", "null"]}}
+     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "driver_key": {"type": ["string", "null"]}, "driver_sha256": {"type": ["string", "null"]}, "scalar_imports": {"type": ["boolean", "null"]}}
     },
     "implementations": {
      "type": "object",

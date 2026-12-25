@@ -1,9 +1,15 @@
 """What each side of a comparison checks of its input (portbench/README.md, "What each side checks")."""
+import contextlib
+import hashlib
+import io
 import json
+import os
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path, PurePosixPath
+from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(KIT), str(KIT / 'portbench')]
@@ -48,6 +54,35 @@ class Shipped(unittest.TestCase):
                 p = object.__new__(port.Port)
                 p.root, p.name, p.doc = Path(d), 'cinch-x', {'port': 'cinch-x', 'ship': ship}
                 self.assertEqual(PurePosixPath('bench/checks.json') in p.overlay(), held, ship)
+
+
+class Driver(unittest.TestCase):
+    def test_a_record_names_the_build_of_the_driver(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / 'base.driver' / 'abc123' / 'cinch-project'
+            path.parent.mkdir(parents=True)
+            path.write_text('driver')
+            with mock.patch.dict(os.environ, {'CINCH_PROJECT': str(path)}):
+                self.assertEqual(record.driver(), {'driver_key': 'abc123', 'driver_sha256': hashlib.sha256(b'driver').hexdigest()})
+            with mock.patch.dict(os.environ, {'CINCH_PROJECT': ''}):
+                self.assertEqual(record.driver(), {'driver_key': None, 'driver_sha256': None})
+
+
+@unittest.skipUnless(render, "needs the reports' libraries: README, `tests/`")
+class Copy(unittest.TestCase):
+    def test_a_copy_newer_than_the_kit_stops_the_report(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'bench').mkdir()
+            copy = Path(d) / 'bench' / 'record.py'
+            copy.write_text(render.COPY_HEADER.format(commit='0' * 40) + '\nnewer = 1\n')
+            with self.assertRaises(SystemExit) as e:
+                render.check_copy(Path(d))
+            self.assertIn('does not hold', str(e.exception))
+            head = subprocess.run(['git', '-C', str(KIT), 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+            copy.write_text(render.COPY_HEADER.format(commit=head) + '\nolder = 1\n')
+            with contextlib.redirect_stderr(io.StringIO()) as said:
+                render.check_copy(Path(d))
+            self.assertIn('warning', said.getvalue())
 
 
 @unittest.skipUnless(render, "needs the results page's libraries: README, `tests/`")

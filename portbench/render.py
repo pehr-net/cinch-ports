@@ -112,7 +112,8 @@ def compiler_line(ctx):
     if per_impl_compilers(ctx):
         return f"each Cinch implementation's own compiler, listed below; `--opt {b['opt']}`"
     return (f"{compiler_text(ctx['compiler'])}; `--opt {b['opt']}`, LTO {b['lto']}"
-            + (", the standard library's arithmetic inlined by our driver (`--scalar-imports`)" if b.get("scalar_imports") else ""))
+            + (", the standard library's arithmetic inlined by our driver (`--scalar-imports`)" if b.get("scalar_imports") else "")
+            + (f"; driver `{b['driver_key'][:12]}`" if b.get("driver_key") else ""))
 
 
 def per_impl_compilers(ctx):
@@ -543,7 +544,7 @@ def readme_section(summary, record_name, svg, bench):
 
 
 def check_copy(port_dir):
-    """Warn when the port's bench/record.py is not this record.py. A copy's first line names its
+    """Warn when the port's bench/record.py is not this record.py, and refuse one newer than this checkout. A copy's first line names its
     source and the commit it was copied at (`COPY_HEADER`); the rest must match."""
     copy = port_dir / "bench" / "record.py"
     source = HERE / "record.py"
@@ -557,6 +558,9 @@ def check_copy(port_dir):
         now = subprocess.run(["git", "-C", str(HERE), "log", "-1", "--format=%h", "--abbrev=9", "--", "record.py"],
                              capture_output=True, text=True, check=False).stdout.strip() or "unknown"
         was = named.group(1) if named else "an unnamed commit"
+        if named and now != "unknown" and subprocess.run(["git", "-C", str(HERE), "merge-base", "--is-ancestor", was, "HEAD"], capture_output=True, check=False).returncode:
+            sys.exit(f"{copy} was copied at {was}, which this checkout of the kit does not hold: a report made here would leave out "
+                     "what newer records say. Bring the checkout up to date and render again.")
         why = ("differs from it: it was edited here" if was == now
                else f"was copied at {was}, and the source has changed since (now {now})")
         print(f"warning: {copy} {why}. Copy {source} again, its first line being:\n"

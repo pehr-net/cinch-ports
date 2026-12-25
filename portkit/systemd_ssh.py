@@ -35,9 +35,9 @@ goes only to a machine with the timing role, and with `window_file` given, only 
 window opened for it: a window has an owner, a label given when it is opened (`run.py --window
 open --for NAME`), and admits only timing steps that name it (`--window-id NAME`, or
 CINCH_PORTS_WINDOW); a timing step naming another waits for that window to close. While one is
-open, every other build step for
-that machine waits before it starts, and opening one waits for the builds already running to
-finish. So the machine is quiet for the timing and for nothing else, and which machine does what
+open, every other step for
+that machine, a fetch among them, waits before it starts, and opening one waits for the builds already running to
+finish, though not for a fetch. So the machine is quiet for the timing and for nothing else, and which machine does what
 is the user's configuration, never the kit's.
 
 A machine whose jobs another scheduler admits (Slurm, for one) gives the runner that scheduler's
@@ -329,7 +329,7 @@ class SystemdSsh(Runner):
         # The marker names the unit in the login shell's command line, so stop() finds a run
         # still waiting for its window, before its unit exists.
         prep = f': cinch-ports-unit={unit} ; sudo install -d -o {u} -g {u} {dirs} && '
-        if self.window_file and sandbox == 'build':
+        if self.window_file:
             w = shlex.quote(self.window_file)
             if timing:
                 if not window or not WINDOW_ID.fullmatch(window):
@@ -340,8 +340,11 @@ class SystemdSsh(Runner):
                          f'sudo -u {u} test -e {w} || {{ echo "no timing window {window} is open on this machine '
                          f'(run.py --window open --for {window})" >&2; exit 75; }}; }} && ')
             else:
-                prep += (f'{{ ! sudo -u {u} test -e {w} || echo "a timing window is open: this build waits for it to close" >&2; '
-                         f'while sudo -u {u} test -e {w}; do sleep 20; done; }} && ')
+                # A fetch for the window's own timing goes ahead; any other step, a fetch too, is work beside the timing.
+                mine = shlex.quote(window) if window and sandbox != 'build' else "''"
+                other = f'sudo -u {u} test -e {w} && {{ [ -z {mine} ] || [ "$(sudo -u {u} head -1 {w})" != {mine} ]; }}'
+                prep += (f'{{ ! {{ {other}; }} || echo "a timing window is open: this step waits for it to close" >&2; '
+                         f'while {other}; do sleep 20; done; }} && ')
         full = {**self.env, **self.machines[target].get('env', {}), **p, **env}
         props, cwd = self.properties(target, port, lane, sandbox, run), p['PORT_TREE']
         if root is not None:

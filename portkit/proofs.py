@@ -428,21 +428,20 @@ def compiler_facts(env=os.environ):
     the upstream commit the runner made the tree from. A tree on another commit than that is refused."""
     patches = env.get('CINCH_PATCHES')
     base = env.get('CINCH_BASE')
-    c = kit_module('portbench', 'record').compiler(env['CINCH_STAGE3_TREE'], patches)
+    record = kit_module('portbench', 'record')
+    c = record.compiler(env['CINCH_STAGE3_TREE'], patches)
     if base and c['upstream_rev'] != base:
         sys.exit(f"the compiler's tree stands on {c['upstream_rev']}, not on the runner's CINCH_BASE {base}: "
                  'its patches are not the ones CINCH_PATCHES holds')
     if not base and not (patches and Path(patches).is_dir()):
         c['patches'] = None
     clang = env.get('CINCH_CLANG') or 'clang'
-    driver = re.search(r'\.driver/([^/]+)/', env['CINCH_PROJECT'])
     try:
         system = platform.freedesktop_os_release().get('PRETTY_NAME')
     except OSError:
         system = platform.system()
     return {**c, 'stage3_sha256': hashlib.sha256((Path(env['CINCH_STAGE3']) / 'cinch').read_bytes()).hexdigest(),
-            'driver_sha256': hashlib.sha256(Path(env['CINCH_PROJECT']).read_bytes()).hexdigest(),
-            'driver_key': driver and driver[1],
+            **record.driver(env['CINCH_PROJECT']),
             'target': said(clang, '-dumpmachine'), 'llvm': said(clang, '--version'), 'os': system}
 
 
