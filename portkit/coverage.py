@@ -36,7 +36,9 @@ HEADS = {'code': 'code', 'tests': 'tests', 'bounds': 'proved in bounds', 'traps'
 BEGINS = ('Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were '
           'compared with the reference or an official test set. ')
 THREE = 'in bounds (every read and write by index stays inside its buffer), never to trap, and always to end'
-ENDS = ('Proved right: that it gives the right answer is proved. A function with no read by index, or nothing that can trap, is ticked '
+ENDS = ('Proved right: that it gives the right answer is proved. '
+        'A proof is of the port\'s own code: what that calls in the standard library is outside it, unless the claim says otherwise. '
+        'A function with no read by index, or nothing that can trap, is ticked '
         'only where a claim covers it, and a type or a constant has nothing to prove and is not. '
         'Computed from the committed list and results, never typed in.')
 

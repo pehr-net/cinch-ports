@@ -1148,7 +1148,8 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   The results page gives one figure for safety, the functions that have all of the first three. Only a claim
   proved now counts, not one partial or stale, and where a row names several functions, each one's
   file must be named by such a claim. A function that reads nothing by index, or can't trap, is ticked only where a claim
-  covers it. A row that names only types or constants has nothing to prove and is never ticked.
+  covers it. The proofs are of the port's own code, not of what it calls in the standard library, unless the
+  claim says otherwise. A row that names only types or constants has nothing to prove and is never ticked.
 - c5. **Count by feature where the library is too large, or to have a first list soon**: `"counted_by":
   "feature"`, with a row for each data type, verb or encoding, those we lack included. The page then says
   "roughly". A list by function replaces it when there is one.

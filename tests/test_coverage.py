@@ -141,7 +141,7 @@ class Page(unittest.TestCase):
     def test_the_block_names_what_is_missing_and_is_replaced_in_place(self):
         text = coverage.block(standing())
         for said in ('50% (3 of 6)', '60% (3 of 5)', '`later`', '`half`: no builds', '`never`: the format has none',
-                     '| Proved in bounds | 33% (2 of 6)', 'All three hold of 0% (0 of 6)'):
+                     '| Proved in bounds | 33% (2 of 6)', 'All three hold of 0% (0 of 6)', 'standard library is outside it'):
             self.assertIn(said, text)
         once = coverage.put('# Port\n', text)
         self.assertEqual(coverage.put(once, text), once)
