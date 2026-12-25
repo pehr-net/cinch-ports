@@ -39,7 +39,7 @@ library ranks by the crate's.
 | 9 | SemVer | `semver` | `semver` (Python) | 127 | 91 | no | not started |
 | 10 | XML | `quick-xml` | `lxml` (libxml2, C) | 79 | 454 | yes | not started |
 | 11 | Protocol Buffers | `prost` | `protobuf` (upb, C) | 72 | 845 | no | cinch-protobuf |
-| 12 | Unicode normalization | `unicode-normalization` | `unicodedata`, standard library (C) | 70 | n/a | yes | not started |
+| 12 | Unicode normalization | `unicode-normalization` | `unicodedata`, standard library (C) | 70 | n/a | no | not started |
 | 13 | Brotli | `brotli` | `Brotli` (C) | 41 | 126 | no | not started |
 | 14 | CBOR | `ciborium` | `cbor2` (C) | 36 | 75 | no | not started |
 | 15 | xxHash | `twox-hash` | `xxhash` (C) | 33 | 164 | yes | not started |
