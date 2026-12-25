@@ -398,7 +398,17 @@ def chart(sp, timed, path, edit):
 
 def conformance_cell(e):
     c = e.conformance
-    return f"{c['passed']} of {c['total']} ({c['suite']}, {c['date']})" if c else NONE
+    return f"{c['passed']} of {c['total']}{skipped_words(c)} ({c['suite']}, {c['date']})" if c else NONE
+
+
+def skipped_words(c):
+    out = registry.skipped(c)
+    return f" run, with {out} more skipped: {test_set_cell(c)} of the set" if out else ""
+
+
+def test_set_cell(c):
+    """A result's passes out of its whole test set, the cases it skipped counted."""
+    return coverage.cell(c["passed"], c["total"] + registry.skipped(c)) if c else NONE
 
 
 def callable_cell(e):
@@ -531,17 +541,18 @@ def coverage_section(entries):
     def row(e):
         c = e.coverage
         if not c:
-            return f"| {e.name} | not counted |" + " |" * 6
+            return f"| {e.name} | not counted |" + " |" * 6 + f" {test_set_cell(e.conformance)} |"
         planned = NONE if c["planned"] == c["total"] else f"{coverage.cell(c['code'], c['planned'])}"
         return (f"| {e.name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
-                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.COLUMNS) + f" | {planned} | {len(c['left_out'])} |")
+                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.COLUMNS) + f" | {planned} | {len(c['left_out'])} | {test_set_cell(e.conformance)} |")
     return ("## Feature coverage\n\n**How much of the library each entry is measured against it has.** The percentages are "
             "computed from a list each port commits of that library's public functions, and from the port's results. "
             "A library too large for that is counted by feature, which is rougher. "
             + coverage.MEANS.replace("; what Rust and Python can call is said elsewhere on this page", "")
-            + " Each port's README names what is not written yet, and what is left out and why.\n\n"
-            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.COLUMNS)} | code, of what is planned | left out on purpose |\n"
-            "|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
+            + " Each port's README names what is not written yet, and what is left out and why. "
+            "The last column is the port's test set: a case it skips counts against it there.\n\n"
+            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.COLUMNS)} | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |\n"
+            "|---|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
 
 
 def sources_lines(entries, public):

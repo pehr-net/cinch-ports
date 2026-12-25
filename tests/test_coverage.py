@@ -17,7 +17,7 @@ CLAIMS = {'parser/bounds': {'claim': 'x', 'proved': ['lib/read.cinch']},
           'parser/round-trip': {'excluded': 'tested, not proved'}}
 STATES = {'parser/bounds': 'proved', 'parser/validator-matches-spec': 'proved', 'parser/round-trip': 'excluded'}
 RESULT = {'suite': 's', 'passed': 5, 'total': 6, 'date': 'd', 'sections': {
-    'reading': {'passed': 3, 'total': 3}, 'writing': {'passed': 2, 'total': 3}}}
+    'left': {'skipped': 9}, 'reading': {'passed': 3, 'total': 3}, 'writing': {'passed': 2, 'total': 3}}}
 DOC = {'reference': 'the crate', 'counted_by': 'function', 'claims': ['parser/bounds'], 'functions': {
     'parse': {'ours': ['lib/read.cinch:parse'], 'tests': ['conformance/reading', 'cases/check'],
               'claims': ['parser/bounds', 'parser/validator-matches-spec']},
@@ -49,6 +49,11 @@ class Figures(unittest.TestCase):
     def test_a_claim_not_proved_now_ticks_nothing(self):
         s = standing(states={**STATES, 'parser/bounds': 'stale', 'parser/validator-matches-spec': 'partial'})
         self.assertEqual((s['safe'], s['right']), (0, 0))
+
+    def test_a_skipped_section_ticks_nothing(self):
+        doc = copy.deepcopy(DOC)
+        doc['functions']['other']['tests'] = ['conformance/left']
+        self.assertEqual(standing(doc)['tests'], 1)
 
     def test_a_part_names_its_own_claims(self):
         self.assertTrue(any('no claim lz4:parser/bounds' in f for f in standing(part='lz4')['faults']))

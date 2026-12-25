@@ -1126,10 +1126,14 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   ticks a function. Two figures are kept apart: *proved safe* (in bounds, no trap, ends) and *proved right*
   (gives the right answer); `coverage` in portbench/proof-sets.json says which key is which. Only a claim
   proved now counts, not one partial or stale.
-- c5. **Count by feature where the library is too large**: `"counted_by": "feature"`, with a row for each
-  data type, verb or encoding. The page then says "roughly".
+- c5. **Count by feature where the library is too large, or to have a first list soon**: `"counted_by":
+  "feature"`, with a row for each data type, verb or encoding, those we lack included. The page then says
+  "roughly". A list by function replaces it when there is one.
 - c6. **A name that doesn't exist is refused**: a function the module doesn't export, a claim, a section
   or a case. Until it is mended the port shows as "not counted", as one with no list does.
+- c7. **Skipped cases are counted.** A conformance step that leaves out part of its test set writes how many
+  in a section of its result, `{"skipped": 945}`; the results page then gives the passes out of the whole set.
+- c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port.
 
 ```bash
 python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list

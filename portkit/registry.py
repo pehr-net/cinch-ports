@@ -76,6 +76,12 @@ def conformance_fault(doc):
     return None
 
 
+
+def skipped(doc):
+    """The cases of its test set a conformance result says it skipped: the `skipped` of its sections."""
+    return sum(s.get('skipped', 0) for s in (doc.get('sections') or {}).values())
+
+
 def load(path):
     doc = strictjson.load(path)
     bad = faults(doc)

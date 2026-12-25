@@ -108,12 +108,17 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
             continue
         out['code'] += 1
         passed = [t for t in row.get('tests', []) if not t.startswith('conformance/')
-                  or sections[t.partition('/')[2]]['passed'] == sections[t.partition('/')[2]]['total']]
+                  or all_pass(sections[t.partition('/')[2]])]
         out['tests'] += bool(passed)
         proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
         for column in ('safe', 'right'):
             out[column] += bool(proved & set(sets[column]))
     return out
+
+
+def all_pass(section):
+    """Whether every case of a section was run and passed; one that was skipped ticks nothing."""
+    return not section.get('skipped') and bool(section.get('total')) and section['passed'] == section['total']
 
 
 def percent(done, total):

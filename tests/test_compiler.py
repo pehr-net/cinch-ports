@@ -133,11 +133,12 @@ class Said(unittest.TestCase):
         self.assertEqual((note('9998-b.patch'), note(), tally.held({'compiler': None})), ('', '', ''))
 
     def test_a_port_with_no_list_of_functions_is_not_counted_rather_than_none(self):
+        result = {'suite': 's', 'date': 'd', 'passed': 390, 'total': 390, 'sections': {'a': {'passed': 390, 'total': 390}, 'b': {'skipped': 945}}}
         listed = tally.Entry({'name': 'a'}, 'main', coverage={'counted_by': 'feature', 'total': 4, 'planned': 3, 'left_out': {'x': 'y'},
                                                               'code': 3, 'tests': 2, 'safe': 1, 'right': 0})
-        rows = [x for x in tally.coverage_section([listed, tally.Entry({'name': 'b'}, 'main')]).splitlines() if x.startswith(('| a', '| b'))]
-        self.assertEqual(rows, ['| a | 4 features, roughly | 75% (3 of 4) | 50% (2 of 4) | 25% (1 of 4) | 0% (0 of 4) | 100% (3 of 3) | 1 |',
-                                '| b | not counted | | | | | | |'])
+        rows = [x for x in tally.coverage_section([listed, tally.Entry({'name': 'b'}, 'main', conformance=result)]).splitlines() if x.startswith(('| a', '| b'))]
+        self.assertEqual(rows, ['| a | 4 features, roughly | 75% (3 of 4) | 50% (2 of 4) | 25% (1 of 4) | 0% (0 of 4) | 100% (3 of 3) | 1 | - |',
+                                '| b | not counted | | | | | | | 29% (390 of 1335) |'])
 
 
 class Shipped(unittest.TestCase):
