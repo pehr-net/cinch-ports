@@ -18,6 +18,7 @@ import argparse
 import io
 import json
 import os
+import re
 import secrets
 import shlex
 import signal
@@ -92,6 +93,12 @@ def collect(r, target, port, step, run_id, keep, follow):
             print(f"kept on {machine}: {places['PORT_TREE']} {places['PORT_OUT']}", file=sys.stderr)
         elif not goes_on:
             r.clean(target, port.name, port.lane(), run_id)
+
+
+def uses_compiler(line):
+    """Whether a run needs the lane's compilers: a step does, and so does a --sh LINE that names one of
+    their places ($CINCH...) or a step's script. Any other line is a look at a machine and always goes."""
+    return not line or bool(re.search(r'CINCH|\bsteps/', line))
 
 
 def main():
@@ -180,8 +187,7 @@ def main():
     timing = bool(step.get('timing')) and bool(args.window_id)
     target = r.pick(args.target, timing=timing, place=True)
     # Placement asks this of every machine; a named one is asked here, before anything ships or waits.
-    # A command given with --sh is how one looks at a machine, so it always goes.
-    if args.target not in (None, 'any') and step['sandbox'] == 'build' and not args.sh and (why := r.refusal(target, timing)):
+    if args.target not in (None, 'any') and step['sandbox'] == 'build' and uses_compiler(args.sh) and (why := r.refusal(target, timing)):
         sys.exit(f'refused before queueing: {why}')
     machine, lane = r.machine(target), port.lane()
     # Each run ships to a tree and an output of its own, so runs of one checkout overlap safely;
