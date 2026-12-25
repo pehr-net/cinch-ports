@@ -3,10 +3,12 @@ import json
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'portbench'))
-import record
+KIT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(KIT), str(KIT / 'portbench')]
+import record  # noqa: E402 - after the kit is on the path
+from portkit import port  # noqa: E402
 
 try:
     import analysis
@@ -36,14 +38,26 @@ class Table(unittest.TestCase):
             self.assertEqual(record.checks(path), {'*': {'a': OURS}})
 
 
+class Shipped(unittest.TestCase):
+    def test_the_file_ships_wherever_the_record_module_does(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / 'bench').mkdir()
+            for f in ('checks.json', 'record.py', 'compare.py'):
+                (Path(d) / 'bench' / f).write_text('{}')
+            for ship, held in ((['bench/record.py'], True), (['bench'], True), (['bench/compare.py'], False)):
+                p = object.__new__(port.Port)
+                p.root, p.name, p.doc = Path(d), 'cinch-x', {'port': 'cinch-x', 'ship': ship}
+                self.assertEqual(PurePosixPath('bench/checks.json') in p.overlay(), held, ship)
+
+
 @unittest.skipUnless(render, "needs the results page's libraries: README, `tests/`")
 class Reports(unittest.TestCase):
     def summary(self, table, case='read'):
         impls = {'cinch-x': {'role': 'cinch'}, 'x-rs': {'role': 'rust'}}
         entries = [{'case': case, 'implementation': i, 'repetition_index': n, 'real_time': 100 + n, 'time_unit': 'ns', 'answer': 1, 'input': 'verified'}
                    for i in impls for n in range(3)]
-        return analysis.checks(analysis.summarise({'context': {'implementations': impls, 'date': '2026-12-25', 'port': 'cinch-x', 'machine': 'm'}, 'benchmarks': entries}),
-                               json.dumps(table) if table else None)
+        return analysis.checks([analysis.summarise({'context': {'implementations': impls, 'date': '2026-12-25', 'port': 'cinch-x', 'machine': 'm'}, 'benchmarks': entries})],
+                               json.dumps(table) if table else None)[0]
 
     def test_a_difference_is_named_in_either_direction(self):
         for ours, theirs, said in ((OURS, THEIRS, 'in read, x-rs checks null counts, which Cinch does not'),
@@ -54,12 +68,14 @@ class Reports(unittest.TestCase):
 
     def test_two_sides_said_to_verify_are_not_taken_for_alike(self):
         for table in (None, {'*': {'cinch-x': OURS}}):
-            self.assertIn('has not been read', render.results_table(self.summary(table)))
-        self.assertNotIn('has not been read', render.results_table(self.summary({'*': {'cinch-x': OURS, 'x-rs': OURS}})))
+            self.assertIn('does not say', render.results_table(self.summary(table)))
+        self.assertNotIn('does not say', render.results_table(self.summary({'*': {'cinch-x': OURS, 'x-rs': OURS}})))
 
     def test_a_record_that_holds_its_checks_keeps_them(self):
         s = self.summary({'*': {'cinch-x': OURS, 'x-rs': THEIRS}})
-        self.assertEqual(analysis.checks(s, '{}').context['checks']['*']['x-rs'], THEIRS)
+        old = self.summary(None)
+        analysis.checks([s, old], json.dumps({'*': {'x-rs': OURS}}))
+        self.assertEqual((s.context['checks']['*']['x-rs'], old.context['checks']), (THEIRS, {}), 'the file is of the newer program')
 
 
 if __name__ == '__main__':

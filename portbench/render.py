@@ -427,8 +427,8 @@ def results_table(summary):
         out += "\n\nNot like for like: " + "; ".join(sorted(notes)) + "."
     unread = sorted({n for case in summary.cases for n in case.comparisons if not both_checks(summary, case, n)})
     if unread:
-        out += ("\n\nWhether Cinch and " + " or ".join(map(quoted, unread)) + " check the same things of their input has not been read "
-                "in the source for every case, so part of a difference may be work one of them does not do.")
+        out += ("\n\nThis record does not say, for every case, whether Cinch and " + " or ".join(map(quoted, unread)) + " check the same "
+                "things of their input, so part of a difference may be work one of them does not do.")
     return out + checks_lines(summary)
 
 
@@ -569,7 +569,8 @@ def records(port_dir):
     said = port_dir / "bench" / "checks.json"
     out = []
     for path in sorted((port_dir / "bench" / "results").glob("*.json")):
-        out.append((path.name, an.checks(an.words(an.summarise(an.load(path.read_text(), str(path))), doc), said.read_text() if said.is_file() else None)))
+        out.append((path.name, an.words(an.summarise(an.load(path.read_text(), str(path))), doc)))
+    an.checks([s for _, s in out], said.read_text() if said.is_file() else None)
     out.sort(key=lambda r: r[1].context["date"], reverse=True)
     return out
 

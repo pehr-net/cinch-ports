@@ -277,7 +277,8 @@ than the range.
 
 - e7. Read in each library's source, at the version you measure, what the calls you time check: lengths and
   offsets, text encoding, checksums, null counts, required fields, limits. Its documentation is not enough, and
-  nor is a default you assume; look for the option that turns a check off.
+  nor is a default you assume; look for the option that turns a check off. Read the route's side too: a crate's
+  `&str` parameter makes the route check the bytes for UTF-8 on every call, which the crate's own users don't pay.
 - e8. Write it in `bench/checks.json`, for each case and each implementation, with where you read it and at
   which version. The record takes a copy, and the reports name the differences from it, in either direction
   (portbench's README, "What each side checks").
@@ -635,6 +636,15 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
     if 0 <= i && i <= lim then whole b l lim (wrapping-add-i64 i 8) (step st (bytes/load-le64-at b i))
     else st
   ```
+- n11. **Name what the last call of a loop is given, before the call.** A record written in place, a `let` inside an
+  argument, or a call whose result must meet a condition goes in a `let` around the call: `let next = step (d - 1) n in
+  loop d (k - 1) next`, not `loop d (k - 1) (step (d - 1) n)`. Then try the loop on an input of 16 MB with a 2 MiB
+  stack ("m11", x2), built by Stage 3: the seed compiles these forms differently, so its test says nothing here.
+- n12. **A small result that costs no object.** A function called for every byte or field can give back two values
+  in registers when: the result's type has at most two constructors of at most two fields each (one constructor: three);
+  the function doesn't call itself; the caller matches on the result at once; and both are in one module. A record goes
+  in a `let` before it goes into a constructor: `let v = Version { ... } in Ok v`. In cinch-dwarf and cinch-semver this
+  took away 5 to 21% of the instructions run.
 
 ## portlib
 

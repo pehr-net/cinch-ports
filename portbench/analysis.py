@@ -199,11 +199,13 @@ def words(summary, port_doc):
     return summary
 
 
-def checks(summary, text):
-    """Give a summary the port's bench/checks.json (its text, or None) where its record holds none."""
-    if not summary.context.get("checks"):
-        summary.context["checks"] = portbench_record.stated(json.loads(text)) if text else {}
-    return summary
+def checks(summaries, text):
+    """Give a port's `summaries` its bench/checks.json (the text, or None), where none of their records holds a table: once
+    one does, the file describes that record's program, not an older one's."""
+    table = portbench_record.stated(json.loads(text)) if text and not any(s.context.get("checks") for s in summaries) else {}
+    for s in summaries:
+        s.context["checks"] = s.context.get("checks") or table
+    return summaries
 
 
 def summarise(record):

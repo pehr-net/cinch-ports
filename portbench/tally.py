@@ -121,13 +121,14 @@ def find_record(entry):
     built as a user's `cinch build` builds them."""
     repo, ref = entry.repo, entry.ref
     names = [n for n in git(repo, "ls-tree", "--name-only", ref, "bench/results/").split() if n.endswith(".json")]
-    best = None
+    best, seen = None, []
     try:
         doc = json.loads(git(repo, "show", f"{ref}:port.json"))
     except subprocess.CalledProcessError:
         doc = None
     for name in names:
         s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
+        seen.append(s)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
             continue
         cases = [c for c in s.cases if registry.owns(c.name, entry.port["cases"], entry.others)]
@@ -139,7 +140,7 @@ def find_record(entry):
     if best:
         name, entry.summary, entry.cases = best
         try:
-            an.checks(entry.summary, at(repo, ref)[0]("bench/checks.json"))
+            an.checks(seen, at(repo, ref)[0]("bench/checks.json"))
         except ValueError as e:
             entry.problems.append(str(e))
         entry.record = Path(name).name

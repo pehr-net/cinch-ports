@@ -18,6 +18,7 @@ from portkit import environment, exports, proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
+CHECKS = 'bench/checks.json'   # what each side of a comparison checks of its input; ships wherever bench/record.py does
 TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports', 'environment'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
@@ -203,6 +204,9 @@ class Port:
                 if key in tree:
                     sys.exit(f'{key} is shipped by both {owner[key]} and {name}: a path in the tree belongs to one')
                 tree[key], owner[key] = top / rel, name
+        # The record takes its copy from beside record.py, and one that isn't there passes for a port that states nothing.
+        if PurePosixPath('bench/record.py') in tree and (self.root / CHECKS).is_file():
+            tree.setdefault(PurePosixPath(CHECKS), self.root / CHECKS)
         kits = {}
         if 'proofs' in self.doc:
             kits = {**(PROVE_FILES if self.steps['prove'] is PROVE else {}),

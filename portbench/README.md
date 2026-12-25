@@ -103,7 +103,7 @@ Ours:
 | `clock` | what was timed, and with which clock |
 | `notes` | the cases' workload, in a sentence or two |
 | `subject` | optional: what the bench measures, its key operation and input, where this run's words differ from port.json's `benches` |
-| `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's |
+| `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's. A number that can change from run to run, such as how many times a case repeats its call, belongs here, or in `notes`, and not in port.json: an older record is drawn with port.json's words |
 | `checks` | what each implementation checks of the input it is given, and where in its source that was read: a copy of the port's `bench/checks.json` ("What each side checks"); `{}` from a port without the file |
 
 **`benchmarks`**, Google Benchmark's keys: `name` and `run_name` (`CASE/IMPLEMENTATION`),
@@ -138,7 +138,9 @@ means it), `time_unit` (`ns`, as the clock reads). Ours:
 - `read` says where in the source it was read, and at which version. The reports show it as "read in the source,
   arrow-data 60.2.0". Leave out an implementation whose source nobody has read: the reports then say that the
   checks were not compared, which is true, where a guess might not be.
-- For a record made before it held `checks`, the reports take the port's file as it is now.
+- For records made before they held `checks`, the reports take the port's file, until one record holds its own: from
+  then on the file describes that one's program, and an older record's report says that it doesn't state its checks.
+- The driver ships the file with `bench/record.py`; port.json needs no line for it.
 
 The three times come from `clocks.rs` ("Clocks"). A record written before it has `real_time`
 alone, and Google Benchmark's `tools/compare.py`, which needs `cpu_time`, reads only the newer.
