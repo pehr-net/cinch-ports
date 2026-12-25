@@ -19,10 +19,10 @@ ENV = {'CARGO_HOME': '/h/.cargo', 'RUSTUP_HOME': '/h/.rustup', 'RUSTUP_TOOLCHAIN
 
 class Root(unittest.TestCase):
     def runner(self, **kw):
-        r = SystemdSsh(machines={'vm': {'machine': 'vm', 'ssh': []}}, default='vm', home='/h', user='cinch',
+        r = SystemdSsh(machines={'vm': {'machine': 'vm', 'ssh': [], 'holds': True}, 'slots': {'machine': 'slots', 'ssh': []}}, default='vm', home='/h', user='cinch',
                        cinch={'CINCH_STAGE3': '/h/work/stage3'}, env=ENV, unit_slice='cinch.slice', build_writable=('/h/target',),
                        slots_file='/h/slots', root_tools={'CARGO_HOME': '/opt/cargo', 'RUSTUP_HOME': '/opt/rustup'}, root_path=['/opt/rustup/toolchains/1.99/bin'],
-                       **{'queue': lambda command, *_: command, 'unqueue': lambda glob: glob, **kw})
+                       **{'queue': lambda command, *_: command, 'unqueue': lambda glob: glob, 'follow': lambda unit: unit, **kw})
         self.lines = []
         r.ssh = lambda t, line, **k: self.lines.append(line) or subprocess.CompletedProcess('', 0, '', '')
         return r
@@ -72,8 +72,19 @@ class Root(unittest.TestCase):
         for sandbox, timing in (('fetch', False), ('build', True)):
             with self.assertRaises(SystemExit):
                 self.runner().run('vm', 'p', '', sandbox, 'true', {}, timing=timing, window='w', run='7', root='old')
-        with self.assertRaises(SystemExit):
-            self.runner(queue=None, unqueue=None).run('vm', 'p', '', 'build', 'true', {}, run='7', root='old')
+        # A queue function serves every machine; only one marked `holds` has a scheduler behind it.
+        for target, kw in (('slots', {}), ('vm', {'queue': None, 'unqueue': None})):
+            with self.assertRaises(SystemExit):
+                self.runner(**kw).run(target, 'p', '', 'build', 'true', {}, run='7', root='old')
+            self.assertEqual(self.lines, [])
+
+    def test_without_room_from_the_scheduler_it_does_not_run(self):
+        words = self.words(root='old')
+        inside = words[next(i for i, w in enumerate(words) if w.startswith('--property=BindReadOnlyPaths')) + 1:]
+        self.assertNotIn('/h/slots', ' '.join(inside))
+        for room, code, said in (('', 75, ''), ('slurm', 0, 'ran\n')):
+            got = subprocess.run([*inside[:-1], 'echo ran'], env={'PATH': '/usr/bin:/bin', 'CINCH_ROOM': room}, capture_output=True, text=True, check=False)
+            self.assertEqual((got.returncode, got.stdout), (code, said), got.stderr)
 
 
 if __name__ == '__main__':

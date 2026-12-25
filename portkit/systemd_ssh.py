@@ -60,6 +60,8 @@ from portkit.runner import SSH_LOST, Runner
 PRIVATE = ('10.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10')
 WINDOW_ID = re.compile(r'[A-Za-z0-9._-]{1,64}')
 ROOT_NAME = re.compile(r'(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
+# A step in a root of its own runs in room its scheduler gave, or not at all: it sees no build slot to take.
+ROOM_ONLY = ('[ -n "${CINCH_ROOM:-}" ] || { echo "--root: this machine\'s scheduler gave no room" >&2; exit 75; }; exec "$@"')
 # Where a step that runs in a root of its own finds its tree and its output, the two places it may write.
 ROOT_PLACES = {'PORT_TREE': '/work/tree', 'PORT_OUT': '/work/out'}
 COMMON = (
@@ -318,8 +320,9 @@ class SystemdSsh(Runner):
     def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run='', root=None):
         if root is not None and (sandbox != 'build' or timing):
             sys.exit('--root is for a build step, and not for a timing one')
-        if root is not None and self.slot and not self.queue:
-            sys.exit('--root needs a machine whose scheduler gives its builds room: a build slot is a file of the machine\'s, not seen from there')
+        if root is not None and not self.holds(target, sandbox):
+            sys.exit(f'--root needs a machine whose scheduler gives builds their room, and {self.machine(target)} is not marked as one: '
+                     'a build slot is a file of the machine\'s, not seen from there')
         p = self.places(target, port, lane, run)
         u, unit = self.user, self.unit_name(port, lane, run)
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
@@ -353,6 +356,8 @@ class SystemdSsh(Runner):
         words += [f'--setenv={k}={v}' for k, v in full.items()]
         words += [f'--property={x}' for x in props]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
+        if root is not None:
+            lock = ['bash', '-c', ROOM_ONLY, 'room']
         start = shlex.join([*words, *lock, 'bash', '-c', script])
         if self.queue and sandbox == 'build':
             start = self.queue(start, unit, f'{port}{lane}', timing)
