@@ -105,7 +105,8 @@ def others(port, ports):
 
 
 def find_record(entry):
-    """The newest committed record of the compare bench holding any of the entry's cases."""
+    """The newest committed record of the compare bench holding any of the entry's cases, of programs
+    built as a user's `cinch build` builds them."""
     repo, ref = entry.repo, entry.ref
     names = [n for n in git(repo, "ls-tree", "--name-only", ref, "bench/results/").split() if n.endswith(".json")]
     best = None
@@ -116,6 +117,8 @@ def find_record(entry):
     for name in names:
         s = an.words(an.summarise(an.load(git(repo, "show", f"{ref}:{name}"), f"{entry.name} {ref}:{name}")), doc)
         if s.bench != "compare":   # the tally compares languages; a port's other benches stay in its own report
+            continue
+        if not render.as_users_build(s.context):   # its figures are the port's report's, never this table's
             continue
         cases = [c for c in s.cases if registry.owns(c.name, entry.port["cases"], entry.others)]
         if cases and (best is None or s.context["date"] > best[1].context["date"]):

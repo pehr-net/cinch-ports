@@ -52,7 +52,7 @@
     "build": {
      "type": "object",
      "required": ["opt", "lto"],
-     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}}
+     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "scalar_imports": {"type": ["boolean", "null"]}}
     },
     "implementations": {
      "type": "object",

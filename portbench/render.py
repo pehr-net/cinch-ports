@@ -88,6 +88,11 @@ def patched_note(ctxs):
                if any(patch_number(f) == "0011" for f in files) else "")) + (" " + driver if driver else "")
 
 
+def as_users_build(ctx):
+    """Whether a record's program was built as `cinch build` builds one: without the driver's `--scalar-imports`."""
+    return not (ctx.get("build") or {}).get("scalar_imports")
+
+
 def compiler_text(c):
     rev = (c.get("upstream_rev") or "unknown")[:9]
     n = len(c["patches"])
@@ -564,7 +569,8 @@ def main():
     readme = port_dir / "README.md"
     text = readme.read_text()
     newest = {}
-    for name, summary in recs:   # newest first, so the first of each bench is its newest
+    # Newest first, so the first of each bench is its newest; one built with `--scalar-imports` only where there is no other.
+    for name, summary in sorted(recs, key=lambda r: not as_users_build(r[1].context)):
         newest.setdefault(summary.bench, (name, summary))
     for bench, (name, summary) in newest.items():
         begin, end = markers(bench)

@@ -4,8 +4,10 @@ import json
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from portbench import record  # noqa: E402
@@ -139,6 +141,22 @@ class Said(unittest.TestCase):
         rows = [x for x in tally.coverage_section([listed, tally.Entry({'name': 'b'}, 'main', conformance=result)]).splitlines() if x.startswith(('| a', '| b'))]
         self.assertEqual(rows, ['| a | 4 features, roughly | 75% (3 of 4) | 50% (2 of 4) | 25% (1 of 4) | 0% (0 of 4) | 100% (3 of 3) | 1 | - |',
                                 '| b | not counted | | | | | | | 29% (390 of 1335) |'])
+
+    def test_the_page_takes_the_newest_record_a_user_could_build(self):
+        built = {'bench/results/1.json': None, 'bench/results/2.json': False, 'bench/results/3.json': True}
+
+        def git(repo, *args):
+            return ' '.join(built) if args[0] == 'ls-tree' else 'abc' if args[0] == 'log' else args[1].partition(':')[2]
+
+        def summary(name):
+            return types.SimpleNamespace(bench='compare', cases=[types.SimpleNamespace(name='c')],
+                                         context={'date': name, 'build': {'scalar_imports': built[name]}})
+        entry = tally.Entry({'name': 'a', 'cases': None}, 'main', Path())
+        with (mock.patch.object(tally, 'git', git), mock.patch.object(tally.json, 'loads', lambda t: {}),
+              mock.patch.object(tally.an, 'load', lambda text, origin: text), mock.patch.object(tally.an, 'summarise', summary),
+              mock.patch.object(tally.an, 'words', lambda s, doc: s)):
+            tally.find_record(entry)
+        self.assertEqual(entry.record, '2.json')
 
 
 class Shipped(unittest.TestCase):
