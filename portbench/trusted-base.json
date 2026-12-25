@@ -16,7 +16,7 @@
   "termination-checker": {
    "assumed": "A function that Stage 3 accepts as terminating does end (compiler/cinch/infer/termination/)",
    "relied_on_when": "every proof about a recursive function, and every claim that a port always returns",
-   "tested": "Not true at this commit. Two calls of bytes/new with different sizes contradict each other inside the checker, which then accepts any #[decreases] measure. Upstream's own test, a loop that never ends, is accepted here and refused once the two sizes are equal (cinchb, 2026-12-24). Upstream fixed it after our pin (f215a15b4, in 970e0380b)",
+   "tested": "Not true at this commit. Two calls of bytes/new with different sizes contradict each other inside the checker, which then accepts any #[decreases] measure. Upstream's own test, a loop that never ends, is accepted here and refused once the two sizes are equal (2026-12-24). Upstream fixed it after our pin (f215a15b4, in 970e0380b)",
    "note": "Open hole at the pin, closed by moving to 970e0380b or later. A text search of every measured function on the ports' main branches (2026-12-24) found one that calls a function that promises a buffer's length more than once: serve in cinch-protobuf's testee.cinch. It counts down by one, so it ends without the false fact"
   },
   "arithmetic-checker": {
