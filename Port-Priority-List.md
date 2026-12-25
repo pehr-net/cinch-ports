@@ -23,14 +23,14 @@ Downloads in millions a month, read on 2026-12-23 and 2026-12-24: crates.io's la
 by three, and pypistats.org's last month. A library ranks by its Rust crate's figure. The Python
 figure is there to read beside it; a module of Python's standard library has none.
 
-A library joins at ten million Rust downloads a month or more. The few below that have a port, were
-on the first list, or were asked for by name (tokenizers).
+A library joins at ten million Rust downloads a month or more. The few below that have a port or
+were on the first list.
 
 ## The list
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-89 libraries: 49 in the standard library, 11 with a port started, 0 with a port completed.
+88 libraries: 49 in the standard library, 11 with a port started, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
@@ -47,7 +47,7 @@ on the first list, or were asked for by name (tokenizers).
 Notes:
 - **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and
   `serde_urlencoded` (83), Base64 covers `data-encoding` (70), dates cover `time` (106) and `jiff`
-  (65), and AES covers `aes-gcm` (36). Tokenizers cover `tiktoken-rs` (4.5).
+  (65), and AES covers `aes-gcm` (36).
 - **Near misses in the standard library.** It has Punycode, without the Unicode mapping and
   validity rules IDNA adds. It uses SipHash inside one table and a rapidhash-style mix inside
   another, and offers neither to a caller.
@@ -84,7 +84,7 @@ licence is read at the pin. What a port owes the source it follows is in the
 | `rustls` (123), `quinn-proto` (QUIC, 69) | whole protocols, too large for one port; Cinch has its own TLS and QUIC |
 | `polars` (1.5) | a data-frame engine, not a format |
 | `orjson`, `pydantic-core`, `pendulum` | Python packages whose Rust is not on crates.io; `orjson`'s format is JSON, on the list |
-| ML-KEM (`ml-kem`, 6.1), XZ (`lzma-rust2`, 7.3), JSON5 (`json5`, 7.5), Bech32 (`bech32`, 7.7), Thrift (`thrift`, 5.8), RIPEMD (`ripemd`, 6.4), BSON (`bson`, 2.6) | below ten million a month |
+| Tokenizers (`tokenizers`, 8.4; `tiktoken-rs`, 4.5), ML-KEM (`ml-kem`, 6.1), XZ (`lzma-rust2`, 7.3), JSON5 (`json5`, 7.5), Bech32 (`bech32`, 7.7), Thrift (`thrift`, 5.8), RIPEMD (`ripemd`, 6.4), BSON (`bson`, 2.6) | below ten million a month |
 
 ## Keeping it
 
