@@ -677,7 +677,8 @@ private), `note` (optional: how a competitor is reached or what it lacks, or wha
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
-date}`, and optionally `sections`, the suite's own breakdown; written by the conformance step and brought back), the speed ratios from its newest
+date}`, and optionally `sections`, the suite's own breakdown, and `port_commit`, the step's `$PORT_COMMIT`, so that a
+reader knows which code the cases ran on; written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
 among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
 finds the ledger sound (a part counts the entries naming its files, or none), and its proofs from
@@ -980,7 +981,7 @@ One object, strictly parsed (no duplicate keys):
 | `ship` | the port's paths that go to the runner's machine, directories whole; build output, caches, `.git`, `scratch/` and editor litter never ship |
 | `sources` | optional: other repositories laid over the tree's root, each `{"ship": [paths]}` or `{"ship_file": "ship.json"}` (that repository's own list); found beside the port, or where `--source NAME=PATH` says. A path two repositories ship is refused. Each source's commit reaches the step as `$PORT_SOURCES` |
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
-| `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
+| `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]`; every `result.json` a step brings back is set aside too |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
 | `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |

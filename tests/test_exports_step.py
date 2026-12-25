@@ -148,5 +148,30 @@ class Standing(unittest.TestCase):
         self.assertEqual(exports.standing(self.ENTRY, None, {}.get)['state'], 'unchecked')
 
 
+class ResultsAside(unittest.TestCase):
+    """What a step brought back does not make the next run's commit dirty, unless the run is made of it."""
+
+    def test_a_result_is_set_aside_and_a_lock_is_not(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            step = {'help': 'x', 'sandbox': 'build', 'script': 's.sh', 'bring_back': [
+                {'from': 'result.json', 'to': 'conformance/', 'as': 'file'}, {'from': 'x', 'to': 'conformance/zstd/result.json', 'as': 'file'},
+                {'from': 'Cargo.lock', 'to': 'crates/Cargo.lock', 'as': 'file'}]}
+            names = ('conformance/result.json', 'conformance/zstd/result.json', 'crates/Cargo.lock', 'conformance/judge.py')
+            for name in names:
+                (root / name).parent.mkdir(parents=True, exist_ok=True)
+                (root / name).write_text('old')
+            (root / 's.sh').write_text('true\n')
+            (root / 'port.json').write_text(json.dumps({'port': 'x', 'ship': ['port.json', 's.sh'], 'steps': {'conformance': step}}))
+            git = ['git', '-C', tmp, '-c', 'user.name=t', '-c', 'user.email=t@t']
+            subprocess.run([*git, 'init', '-q'], check=True)
+            subprocess.run([*git, 'add', '.'], check=True)
+            subprocess.run([*git, 'commit', '-q', '-F', '-'], input='x', text=True, check=True)
+            for name, dirty in zip(names, (False, False, True, True), strict=True):
+                (root / name).write_text('new')
+                self.assertEqual(Port(root).commit().endswith('-dirty'), dirty, name)
+                (root / name).write_text('old')
+
+
 if __name__ == '__main__':
     unittest.main()

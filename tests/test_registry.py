@@ -29,6 +29,12 @@ class Registry(unittest.TestCase):
         self.assertIsNone(registry.conformance_fault(GOOD))
         self.assertIsNone(registry.conformance_fault({**GOOD, 'sections': {}}))
 
+    def test_a_result_may_name_the_commit_it_ran_on(self):
+        for commit in ('85777be', '85777be-dirty'):
+            self.assertIsNone(registry.conformance_fault({**GOOD, 'sections': {}, 'port_commit': commit}))
+        for commit in (None, '', 'main', 7):
+            self.assertIsNotNone(registry.conformance_fault({**GOOD, 'port_commit': commit}), commit)
+
     def test_a_result_of_another_shape_is_refused(self):
         for bad in ([], {**GOOD, 'more': 1}, {'suite': 'zstd'}, {**GOOD, 'passed': 4}, {**GOOD, 'passed': '2'},
                     {**GOOD, 'passed': 0, 'total': 0}, {**GOOD, 'passed': True}):
