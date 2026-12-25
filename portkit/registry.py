@@ -15,8 +15,11 @@ STATUS = ('planned', 'started', 'conformant', 'complete')
 KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'status', 'proof_kinds'}
 # The proof-set kinds a port's proofs are counted against (portbench/proof-sets.json).
 PROOF_KINDS = ('parser', 'crypto', 'kernel', 'effects')
-# Optional: how a competitor is reached or what it lacks, where the names alone mislead.
+# Optional: how a competitor is reached or what it lacks, or what the port leaves out, where the
+# names alone mislead.
 OPTIONAL = {'note'}
+# A port's conformance/result.json (README, "The registry"); `sections` is the suite's own breakdown.
+CONFORMANCE = {'suite', 'passed', 'total', 'date'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
 
 
@@ -51,6 +54,16 @@ def faults(doc):
         if e.get('url') is not None and not str(e['url']).startswith('https://'):
             out.append(f'{where}: url is https, or null while the port is private')
     return out
+
+
+def conformance_fault(doc):
+    """What is wrong with a conformance result, or None."""
+    if not isinstance(doc, dict) or set(doc) - {'sections'} != CONFORMANCE:
+        return 'is not {suite, passed, total, date}, with or without sections'
+    passed, total = doc['passed'], doc['total']
+    if type(passed) is not int or type(total) is not int or not 0 <= passed <= total or not total:
+        return 'must count cases: passed no more than total, total above 0'
+    return None
 
 
 def load(path):

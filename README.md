@@ -584,14 +584,14 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private), `note` (optional: how a competitor is reached, or what it lacks), `status`
+private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
 (`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g5, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
 Every figure is computed, never written by hand: the tally reads each port's committed files at
 its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
-date}`, written by the conformance step and brought back), the speed ratios from its newest
+date}`, and optionally `sections`, the suite's own breakdown; written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
 among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
 finds the ledger sound (a part counts the entries naming its files, or none), and its proofs from
