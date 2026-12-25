@@ -36,24 +36,35 @@ def crate_version(lockfile, name):
 
 
 # Cargo's release profile where a manifest leaves a key out (the Cargo Book, "Profiles").
-CARGO_RELEASE = {"opt_level": 3, "lto": "thin-local", "codegen_units": 16, "panic": "unwind"}
-# The CPU rustc and clang compile for when no flag names one, by the machine's architecture.
-BASE_CPU = {"x86_64": "x86-64"}.get(platform.machine(), "generic")
+CARGO_RELEASE = {"opt_level": 3, "lto": False, "codegen_units": 16, "panic": "unwind"}
 
 
 def cargo_profile(manifest, profile="release"):
-    """How cargo builds the crate at `manifest` in `profile`: {"opt_level", "lto", "codegen_units", "panic",
-    "target_cpu"}, cargo's defaults where the manifest is silent. `lto` is cargo's name for
-    it: "thin-local" (cargo's default, `lto = false`: within the crate only), "off", "thin" or
-    "fat" (`lto = true`). `target_cpu` is read from the flags cargo hands rustc (`cargo_flags`)."""
+    """How cargo builds the crate at `manifest` in `profile`, called where the build ran, with its environment:
+    {"opt_level", "lto", "codegen_units", "panic", "target_cpu"}. Each is what cargo takes: a CARGO_PROFILE_ variable
+    before the manifest, and cargo's documented default where neither says. `lto` is cargo's name for it: "thin-local"
+    (cargo's default, `lto = false`: within the crate only), "off", "thin" or "fat" (`lto = true`). `target_cpu` is the
+    one the flags cargo hands rustc name (`cargo_flags`), or the one rustc says it takes without; left out where there is
+    no rustc to ask."""
     with open(manifest, "rb") as f:
         table = tomllib.load(f).get("profile", {}).get(profile, {})
-    lto = table.get("lto", False)
-    lto = {False: "thin-local", True: "fat", "off": "off", "thin": "thin", "fat": "fat"}.get(lto, str(lto))
+    said = {k: os.environ.get(f"CARGO_PROFILE_{profile}_{k}".upper()) or table.get(k.replace("_", "-"), default)
+            for k, default in CARGO_RELEASE.items()}
+    lto = str(said["lto"]).lower()
     cpu = re.findall(r"target-cpu=(\S+)", " ".join(cargo_flags(manifest)))
-    return {"opt_level": table.get("opt-level", CARGO_RELEASE["opt_level"]), "lto": lto,
-            "codegen_units": table.get("codegen-units", CARGO_RELEASE["codegen_units"]),
-            "panic": table.get("panic", CARGO_RELEASE["panic"]), "target_cpu": cpu[-1] if cpu else BASE_CPU}
+    cpu = cpu[-1] if cpu else rustc_cpu()
+    number = {k: int(said[k]) if str(said[k]).isdigit() else said[k] for k in ("opt_level", "codegen_units")}
+    return {**number, "lto": {"false": "thin-local", "true": "fat"}.get(lto, lto), "panic": said["panic"],
+            **({"target_cpu": cpu} if cpu else {})}
+
+
+def rustc_cpu():
+    """The CPU rustc compiles for when no flag names one, in its own words, or None."""
+    try:
+        said = subprocess.run([os.environ.get("RUSTC") or "rustc", "--print", "target-cpus"], capture_output=True, text=True)
+    except OSError:
+        return None
+    return next((x.split()[0] for x in said.stdout.splitlines() if "default target CPU" in x), None)
 
 
 def cargo_flags(manifest):
@@ -228,10 +239,7 @@ def built(program):
         mine = False
     if not mine:
         return {"scalar_imports": None}
-    out = {k: note[k] for k in ("opt", "lto") if k in note}
-    if "clang_flags" in note:
-        cpu = re.findall(r"-march=(\S+)", " ".join(note["clang_flags"]))
-        out["target_cpu"] = cpu[-1] if cpu else BASE_CPU
+    out = {k: note[k] for k in ("opt", "lto", "target_cpu") if note.get(k) is not None}
     return {**out, "scalar_imports": note.get("scalar_imports")}
 
 

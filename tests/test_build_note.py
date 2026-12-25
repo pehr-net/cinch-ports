@@ -33,12 +33,12 @@ class BuildNote(unittest.TestCase):
         Path(f'{self.program}.build.json').write_text('[]')
         self.assertIsNone(record.built(self.program)["scalar_imports"])
 
-    def test_the_flags_clang_was_given_name_the_cpu(self):
-        self.note()
-        self.assertNotIn('target_cpu', record.built(self.program), 'a note without the flags says nothing of the CPU')
-        for flags, cpu in (([], record.BASE_CPU), (['-march=x86-64-v3'], 'x86-64-v3')):
-            self.note(clang_flags=flags)
-            self.assertEqual(record.built(self.program)['target_cpu'], cpu)
+    def test_the_cpu_is_the_one_the_note_names(self):
+        for said in ({}, {'target_cpu': None}):
+            self.note(**said)
+            self.assertNotIn('target_cpu', record.built(self.program), 'nothing is said that the note does not say')
+        self.note(target_cpu='x86-64-v3')
+        self.assertEqual(record.built(self.program)['target_cpu'], 'x86-64-v3')
 
     def test_the_context_carries_it(self):
         self.note()

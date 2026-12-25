@@ -36,12 +36,17 @@ class CargoProfile(unittest.TestCase):
                 return record.cargo_profile(manifest)
 
     def test_the_manifest_and_the_flags_are_read(self):
-        with mock.patch.object(record, 'BASE_CPU', 'x86-64'):
+        with mock.patch.object(record, 'rustc_cpu', return_value='x86-64'):
             self.assertEqual(self.profile('[profile.release]\npanic = "abort"\nlto = "fat"\ncodegen-units = 1\n'), RUST)
             self.assertEqual((self.profile('')['panic'], self.profile('')['target_cpu']), ('unwind', 'x86-64'))
         v3 = '[build]\nrustflags = ["-C", "target-cpu=x86-64-v3"]\n'
         self.assertEqual(self.profile('', v3)['target_cpu'], 'x86-64-v3')
         self.assertEqual(self.profile('', v3, RUSTFLAGS='-Ctarget-cpu=native')['target_cpu'], 'native')
+        own = self.profile('', v3, CARGO_PROFILE_RELEASE_PANIC='abort', CARGO_PROFILE_RELEASE_LTO='true', CARGO_PROFILE_RELEASE_OPT_LEVEL='2')
+        self.assertEqual((own['panic'], own['lto'], own['opt_level'], own['codegen_units']), ('abort', 'fat', 2, 16))
+
+    def test_without_rustc_the_cpu_is_left_out(self):
+        self.assertNotIn('target_cpu', self.profile('', RUSTC='/nowhere/rustc'))
 
 
 @unittest.skipUnless(render, "needs the reports' libraries: README, `tests/`")
