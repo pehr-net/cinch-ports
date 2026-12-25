@@ -196,7 +196,7 @@ def main():
         signal.signal(sig, signal.default_int_handler)
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
-    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
+    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_COMMIT_TIME': port.commit_time(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
            'PORT_SOURCES': sources,
            'PORT_TIMING': '1' if timing else '0'}
     if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:

@@ -14,11 +14,11 @@ import tempfile
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from portkit import environment, proofs, strictjson
+from portkit import environment, exports, proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'environment'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports', 'environment'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -53,6 +53,18 @@ GUARDS = {'help': "one claim's guards removed one at a time, each edit and each 
           'bring_back': [{'from': 'guards-result.json', 'to': 'scratch/guards/result.json', 'as': 'file'}]}
 GUARDS_FILES = {'.portkit/guards.sh': KIT / 'portkit' / 'steps' / 'guards.sh',
                 '.portkit/guards.py': KIT / 'portkit' / 'guards.py'}
+# The steps a port with `exports` is offered unless it names its own (README, m11).
+PACKAGE = {'help': "port.json's exports module as a wheel and a crate, laid out for PyPI and crates.io, "
+                   'into scratch/packages/; publishes nothing',
+           'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['package'],
+           'bring_back': [{'from': exports.PACKAGES_NAME, 'to': 'scratch/packages/', 'as': 'tar'}]}
+EXPORTS = {'help': "build the same packages, install each offline and run the route cases through both, from Rust "
+                   "and Python, under the leak check; the result into the cases' directory",
+           'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['exports']}
+EXPORTS_FILES = {'.portkit/exports.sh': KIT / 'portkit' / 'steps' / 'exports.sh',
+                 '.portkit/exports.py': KIT / 'portkit' / 'exports.py',
+                 '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
+                 '.portkit/record.py': KIT / 'portbench' / 'record.py'}
 
 
 def _litter(rel):
@@ -78,7 +90,13 @@ class Port:
             self.steps = {**self.steps, 'prove': PROVE}
         if 'proofs' in self.doc and 'guards' not in self.steps:
             self.steps = {**self.steps, 'guards': GUARDS}
-        self.results = self.doc.get('results', RESULTS)
+        if 'exports' in self.doc:
+            result = f"{self.doc['exports']['cases'].rstrip('/')}/result.json"
+            self.steps = {'package': PACKAGE,
+                          'exports': {**EXPORTS, 'bring_back': [{'from': exports.RESULT_NAME, 'to': result, 'as': 'file'}]},
+                          **self.steps}
+        self.results = [*self.doc.get('results', RESULTS),
+                        *([result] if 'exports' in self.doc else [])]
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
     def faults(self):
@@ -101,6 +119,9 @@ class Port:
                 out.append(f"benches[{name!r}] must hold 'subject' (a line) and 'cases' (a line per case name)")
         if 'proofs' in d:
             out += proofs.faults(d['proofs'], strictjson.load(PROOF_SETS))
+        if 'exports' in d:
+            covered = [PurePosixPath(p) for p in d.get('ship') or []]
+            out += exports.faults(d['exports'], lambda p: any(c == PurePosixPath(p) or c in PurePosixPath(p).parents for c in covered))
         if 'environment' in d and not out:
             out += environment.faults(d['environment'], d.get('proofs'), strictjson.load(TRUSTED_BASE),
                                       strictjson.load(ISOLATION))
@@ -172,13 +193,16 @@ class Port:
                 if key in tree:
                     sys.exit(f'{key} is shipped by both {owner[key]} and {name}: a path in the tree belongs to one')
                 tree[key], owner[key] = top / rel, name
+        kits = {}
         if 'proofs' in self.doc:
             kits = {**(PROVE_FILES if self.steps['prove'] is PROVE else {}),
                     **({**GUARDS_FILES, '.portkit/proofs.py': PROVE_FILES['.portkit/proofs.py']} if self.steps['guards'] is GUARDS else {})}
-            for key, path in kits.items():
-                if PurePosixPath(key) in tree:
-                    sys.exit(f'{key} is the kit\'s, for its proof steps: a port does not ship it')
-                tree[PurePosixPath(key)] = path
+        if 'exports' in self.doc:
+            kits |= EXPORTS_FILES
+        for key, path in kits.items():
+            if PurePosixPath(key) in tree:
+                sys.exit(f"{key} is the kit's, for its own steps: a port does not ship it")
+            tree[PurePosixPath(key)] = path
         return tree
 
     def git_deps(self, tree=None):
@@ -234,6 +258,11 @@ class Port:
     def commit(self):
         """The port's short commit, `-dirty` when its tree differs from it (results aside)."""
         return commit(self.root, self.results)
+
+    def commit_time(self):
+        """When that commit was made, in seconds, for the dates inside a package; '' without one."""
+        return subprocess.run(['git', '-C', str(self.root), 'log', '-1', '--format=%ct'], capture_output=True,
+                              text=True, check=False).stdout.strip()
 
     def source_commits(self, unpinned=()):
         """{source name: its commit}, read the same way, for the record. A source that is also a
