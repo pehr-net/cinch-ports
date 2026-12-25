@@ -474,22 +474,22 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-arrow/compute](https://github.com/pehr-net/cinch-arrow): no record committed at `origin/main` yet
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- cinch-compression/deflate: no record committed at `origin/main` yet
-- cinch-compression/lz4: no record committed at `origin/main` yet
-- cinch-compression/snappy: no record committed at `origin/main` yet
-- cinch-compression/zstd: no record committed at `origin/main` yet
-- cinch-compression/brotli: no checkout given
-- cinch-compression/bzip2: no record committed at `origin/main` yet
-- cinch-ml-dsa: no record committed at `origin/main` yet
-- cinch-slh-dsa at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- cinch-semver: no record committed at `main` yet
+- [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-parquet](https://github.com/pehr-net/cinch-parquet) at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-compression/deflate](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/lz4](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/snappy](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/zstd](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-compression/brotli](https://github.com/pehr-net/cinch-compression): no checkout given
+- [cinch-compression/bzip2](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
+- [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa): no record committed at `origin/main` yet
+- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa) at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
+- [cinch-semver](https://github.com/pehr-net/cinch-semver): no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
 - cinch-dwarf: no record committed at `main` yet
 - cinch-wasm: no record committed at `main` yet
-- cinch-siphash: no record committed at `main` yet
+- [cinch-siphash](https://github.com/pehr-net/cinch-siphash): no record committed at `main` yet
 - cinch-encoding: no record committed at `main` yet
 - cinch-nats: no record committed at `main` yet
 - cinch-zenoh: no record committed at `main` yet

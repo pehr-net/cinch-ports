@@ -694,6 +694,7 @@ repository that has parts too, counts only what no part owns, so neither row gai
 ```bash
 uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here
 uv run portbench/tally.py --local LOCAL.json --public OUT_DIR   # the speed figures alone
+uv run portbench/tally.py --marks                                  # the priority list's callable marks against the ports' results; writes nothing
 ```
 
 The first writes the tally beside the registry: every entry, its status, conformance, upstream

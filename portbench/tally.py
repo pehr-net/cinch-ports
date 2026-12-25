@@ -12,6 +12,7 @@ and the Python package.
 
     uv run portbench/tally.py --local LOCAL.json .                    # the kit's results.md
     uv run portbench/tally.py --local LOCAL.json --public OUT_DIR     # the public tally
+    uv run portbench/tally.py --marks                                 # the priority list's marks; writes nothing
 
 Reads the registry, ports.json beside this directory (identity and status, README "The
 registry"), and LOCAL.json, the tally user's own `{name: {"checkout", "ref"}}` saying where each
@@ -34,9 +35,15 @@ through `git show`, never from a working tree:
 Writes OUT_DIR/results.md and OUT_DIR/results.svg. The kit's own tally, beside the registry,
 has every entry with its status and conformance. `--public` writes only the speed figures of
 the entries that have a record, and names nothing private: no registry, no checkout.
+
+Port-Priority-List.csv's `callable` marks are held against the results the ports have committed. A mark
+that disagrees is named, and the kit's own tally is then not written; `--marks` does only that, reading the
+checkouts beside the kit where no LOCAL.json is given. A port's new result makes its mark wrong with no
+commit here, so the kit's tests only warn of it.
 """
 
 import argparse
+import csv
 import json
 import subprocess
 import sys
@@ -575,19 +582,66 @@ def write(out, entries, public):
     print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
 
 
+# The list's crate name where ports.json names the project.
+CRATES = {"arrow-ipc": "arrow-rs"}
+
+
+def beside(ports):
+    """{name: {"checkout", "ref"}} of the ports checked out beside the kit; one with no remote is read at its own main."""
+    out = {}
+    for p in ports:
+        repo = KIT.parent / p["repo"]
+        ref = next((r for r in ("origin/main", "main") if (repo / ".git").exists() and at(repo, r)[0]("port.json")), None)
+        if ref:
+            out[p["name"]] = {"checkout": str(repo), "ref": ref}
+    return out
+
+
+def wrong_marks(states, rows):
+    """A line for each entry of `states`, {(repo, Rust crate): the state of its exports result, or None}, whose
+    `callable` mark in `rows` disagrees: yes only with a committed result, and yes wherever that is current."""
+    marked = {(r["port"], CRATES.get(r["rust_crate"], r["rust_crate"])): r["callable"] for r in rows}
+    allowed = {"passed": ("yes",), "stale": ("yes", "no")}
+    return [f"Port-Priority-List.csv: {repo} ({crate}) is marked callable: {marked.get((repo, crate))}, and its committed result is "
+            f"{state or 'absent'}" for (repo, crate), state in states.items() if marked.get((repo, crate)) not in allowed.get(state, ("no",))]
+
+
+def marks(ports, local):
+    """wrong_marks of the ports `local` says are checked out."""
+    states = {}
+    for port in ports:
+        if where := local.get(port["name"], {}).get("checkout"):
+            entry = Entry(port, local[port["name"]].get("ref", "main"), others=others(port, ports))
+            entry.repo = Path(where).expanduser()
+            if at(entry.repo, entry.ref)[0]("port.json"):
+                find_callable(entry)
+                states[port["repo"], port["competitors"]["rust"]] = (entry.callable or {}).get("state")
+    with (KIT / "Port-Priority-List.csv").open(newline="") as f:
+        return wrong_marks(states, list(csv.DictReader(f, strict=True)))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("out_dir", type=Path, help="where results.md and results.svg go")
-    ap.add_argument("--local", type=Path, required=True,
+    ap.add_argument("out_dir", type=Path, nargs="?", help="where results.md and results.svg go")
+    ap.add_argument("--local", type=Path,
                     help='{name: {"checkout", "ref"}}: where each registered port is checked out')
     ap.add_argument("--ref", action="append", default=[], metavar="NAME=REF",
                     help="read entry NAME at REF instead of the local file's ref (repeatable)")
     ap.add_argument("--public", action="store_true",
                     help="only the speed figures of entries with a record, naming nothing private")
+    ap.add_argument("--marks", action="store_true",
+                    help="only hold the priority list's callable marks against the ports' results; writes nothing, 1 when one disagrees")
     args = ap.parse_args()
+    if not args.marks and not (args.out_dir and args.local):
+        ap.error("a tally takes OUT_DIR and --local")
     refs = dict(r.split("=", 1) for r in args.ref)
-    local = strictjson.load(args.local)
     ports = registry.load(KIT / "ports.json")
+    local = strictjson.load(args.local) if args.local else beside(ports)
+    if not args.public and (wrong := marks(ports, local)):
+        sys.exit("\n".join([*wrong, "correct the marks, and the counts in Port-Priority-List.md, then run this again"]))
+    if args.marks:
+        print(f"callable marks agree with the results of {len(local)} of {len(ports)} entries")
+        return
     checkouts = {p["repo"]: Path(local[p["name"]]["checkout"]).expanduser()
                  for p in ports if local.get(p["name"], {}).get("checkout")}
     entries = [read(port, local, refs, checkouts, ports) for port in ports]
