@@ -35,6 +35,11 @@
    "note": "ruzstd decompresses only (its compressor is unreachable, gap g7); zstd-c, the C-binding zstd crate, is a variant and the only Rust compressor reached; Python is the 3.14 standard library; the port decompresses only so far",
    "url": null, "status": "conformant",
    "proof_kinds": ["parser", "kernel", "effects"]},
+  {"name": "cinch-compression/brotli", "repo": "cinch-compression", "part": "brotli", "cases": "brotli/",
+   "library": "Brotli", "competitors": {"rust": "brotli", "python": "Brotli"},
+   "note": "decompresses only so far",
+   "url": null, "status": "started",
+   "proof_kinds": ["parser", "kernel", "effects"]},
   {"name": "cinch-compression/bzip2", "repo": "cinch-compression", "part": "bzip2", "cases": "bzip2/",
    "library": "bzip2", "competitors": {"rust": "bzip2", "python": "bz2"},
    "note": "the bzip2 crate over libbz2-rs-sys; the port decompresses only so far",
@@ -73,6 +78,10 @@
   {"name": "cinch-siphash", "repo": "cinch-siphash", "part": null, "cases": null,
    "library": "SipHash", "competitors": {"rust": "siphasher", "python": "siphash24"},
    "url": null, "status": "started",
-   "proof_kinds": ["crypto", "effects"]}
+   "proof_kinds": ["crypto", "effects"]},
+  {"name": "cinch-encoding", "repo": "cinch-encoding", "part": null, "cases": null,
+   "library": "Character encodings", "competitors": {"rust": "encoding_rs", "python": "codecs"},
+   "url": null, "status": "started",
+   "proof_kinds": ["parser", "effects"]}
  ]
 }
