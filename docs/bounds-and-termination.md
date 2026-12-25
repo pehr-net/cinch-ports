@@ -104,7 +104,8 @@ makes 1,000,000 turns. Compare along a row's compiler, not between compilers.
 So a passed-in limit costs what the guard that needs 0013 costs, within 6% either way, and needs no
 patch. That holds with five limits in one loop too. 0074 makes the guards through `Nat` cheaper, but
 they still cost 39% more than a passed-in limit in b1's form, and about twice as much in the other.
-The build with 0011 and 0074 is the one keyed d411d2552b5769e5. These are small loops. In a whole decoder:
+The build with 0011 and 0074 is the one keyed d411d2552b5769e5; Cinch has neither yet, and 0011 reaches a
+program only through our driver, `cinch-project`, never through `cinch build`. These are small loops. In a whole decoder:
 
 - cinch-parquet's reader with the limit found at each access takes 2.1 times the instructions of its
   0013 guards on an uncompressed file (4,135M against 1,926M) and 1.6 times on a Snappy one, at

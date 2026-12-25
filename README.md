@@ -484,7 +484,9 @@ a function a more exact type, the other wraps it.
 
 - g1. `watch.py . --check` passes, the report has no `!` lines, and the ledger has nothing untriaged;
 - g2. `test`, `stage3` and `conformance` pass through the runner, and the conformance result is
-  in the README;
+  in the README, which names each judge and says whether it shares code with what the port
+  follows. Agreement with the library a port was translated from shows a faithful translation, not
+  that both are right; where no independent judge is known, the README says that;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
   and the README's speed section is rendered from it, labelled Preliminary until
   the record is reviewed (m7);

@@ -73,6 +73,18 @@ def patch_numbers(patches):
     return ", ".join(runs) or "none"
 
 
+def patched_note(ctxs):
+    """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any."""
+    files = [p["file"] for ctx in ctxs for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx["implementations"].values())]
+             for p in (c or {}).get("patches") or []]
+    if not files:
+        return ""
+    return ("Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with "
+            "Cinch's own `cinch build` may be slower than these figures."
+            + (" Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it."
+               if any(patch_number(f) == "0011" for f in files) else ""))
+
+
 def compiler_text(c):
     rev = (c.get("upstream_rev") or "unknown")[:9]
     n = len(c["patches"])
@@ -449,8 +461,8 @@ def extra_lines(summary):
 
 
 def label_line(ctx):
-    label = preliminary(ctx)
-    return f"{label}\n\n" if label else ""
+    """What a reader needs before any figure, a paragraph each."""
+    return "".join(f"{part}\n\n" for part in (preliminary(ctx), patched_note([ctx])) if part)
 
 
 def section(summary, record_name, svg, level="##", svg_dir="."):

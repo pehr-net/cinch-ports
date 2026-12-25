@@ -514,6 +514,7 @@ def write(out, entries, public):
     out.mkdir(parents=True, exist_ok=True)
     chart(sp, timed, out / "results.svg", edit)
     unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
+    patched = render.patched_note([e.summary.context for e in timed])
     note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + "."
             if any(sp.notes.values()) else "")
     if public:
@@ -559,6 +560,7 @@ def write(out, entries, public):
         f"round of one process. The chart shows every round and each median's 95% interval; the line "
         f"under the cases says which differences are significant. A figure holds for its machine and "
         f"compiler, which every row names.\n\n"
+        + (f"{patched}\n\n" if patched else "") +
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
         f"## Per case\n\n"
