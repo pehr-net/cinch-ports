@@ -98,7 +98,7 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-safetensors", "repo": "cinch-safetensors", "part": null, "cases": null,
    "library": "Safetensors", "competitors": {"rust": "safetensors", "python": "safetensors"},
-   "url": "https://github.com/pehr-net/cinch-safetensors", "status": "started",
+   "url": "https://github.com/pehr-net/cinch-safetensors", "status": "conformant",
    "proof_kinds": ["parser", "effects"]}
  ]
 }
