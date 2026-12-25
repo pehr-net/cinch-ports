@@ -146,7 +146,8 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
   errors (d3). What the runtime cannot return (allocation failure, an internal assertion) stops
   the process, as a Rust panic does under the bridge's `panic = "abort"`. The route cases
   include the port's malformed inputs, so c1 shows that none of them stops the process, a 16 MiB
-  input on a 2 MiB stack shows that length alone does not, and
+  input on a 2 MiB stack shows that length alone does not, a long case of the format's
+  smallest items (the README's x2) that their number does not, and
   the leak check shows that none leaks.
 
 ## Settled

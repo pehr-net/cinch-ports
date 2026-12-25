@@ -450,7 +450,12 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
   named by the file.
 - x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
   names, taken from the port's gold and malformed cases. At least one case of each export succeeds
-  and one is refused. In a repository of several ports a case's name starts with `PART/`.
+  and one is refused. An export that reads or writes a sequence (fields, records, lines, symbols, blocks) also has
+  a long case that succeeds: about a million bytes of the format's smallest items, its answer
+  taken from another implementation. The step's own 16 MiB inputs don't stand in for it, since most
+  formats refuse them after the first copy, and a loop that keeps stack for every item shows only
+  here: Stage 3 can keep a frame for a call that is last in the source, where nothing in the text says so.
+  In a repository of several ports a case's name starts with `PART/`.
 - x3. **`package.toml`**, with a `[publish]` table: the version, licence and description both
   packages carry, and the page a user reads on PyPI and crates.io (`readme`).
 - x4. **`exports` in port.json**: `{"module": "<port>.cinch", "cases": "conformance/routes"}`, with
