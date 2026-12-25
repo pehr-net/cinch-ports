@@ -20,7 +20,8 @@ python3 ../cinch-ports/run.py compare --target TIMING_MACHINE
 That command, run in the port's checkout, runs its `compare` step through your runner on a
 machine with the timing role, inside a timing window (the kit's README, "Runners"). The record
 comes back to the port's `bench/results/`, named by its date and machine. It is a product:
-commit it. It launches the program 10 times and takes about five minutes; `--launches N` and
+commit it. A record from a machine without the timing role is a trial and stays off the port's
+main branch, since the results page shows the newest record it finds there. It launches the program 10 times and takes about five minutes; `--launches N` and
 `--rounds N` change that for a trial, and a record of fewer than the method asks stays
 preliminary ("Integrity").
 
