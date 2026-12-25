@@ -92,7 +92,7 @@ makes 1,000,000 turns. Compare along a row's compiler, not between compilers.
 
 | Guard | Compiler | One load, one store | Four loads, one store | Writes to a buffer that doubles |
 | --- | --- | --- | --- | --- |
-| limit passed in (b5, b6) | plain dd48b4847 | 33.4 | not yet counted | 26.9 |
+| limit passed in (b5, b6) | plain dd48b4847 | 33.4 | 59.4 | 26.9 |
 | limit found at each access, through `Nat` | plain dd48b4847 | 111.3 | 261.4 | 63.9 |
 | `from-i64 i <= from-i64 n - 4` at each access (b1) | plain dd48b4847 | 131.3 | | |
 | limit passed in (b5, b6) | 078988572, series with 0013 | 33.3 | 59.4 | 26.9 |
