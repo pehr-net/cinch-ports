@@ -151,6 +151,17 @@ class Said(unittest.TestCase):
                           'ports.json: a is complete, and its functions are not counted'])
         self.assertEqual(tally.unfinished([entry('complete', 37), entry('conformant', 25), entry('started', None)]), [])
 
+    def test_a_release_is_the_newest_tag_its_ref_holds(self):
+        with tempfile.TemporaryDirectory() as d:
+            run = lambda *a: tally.git(d, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'tag.gpgsign=false', '-c', 'commit.gpgsign=false', *a)
+            run('init', '-q', '-b', 'main')
+            run('commit', '-q', '--allow-empty', '-m', 'a')
+            self.assertIsNone(tally.released(d, 'main'))
+            for v in ('v0.1.1', 'v0.1.2', 'vendor'):
+                run('commit', '-q', '--allow-empty', '-m', v)
+                run('tag', '-a', v, '-m', v)
+            self.assertEqual((tally.released(d, 'main'), tally.released(d, 'v0.1.1')), ('0.1.2', '0.1.1'))
+
     def test_the_page_takes_the_newest_record_a_user_could_build(self):
         built = {'bench/results/1.json': None, 'bench/results/2.json': False, 'bench/results/3.json': True}
 

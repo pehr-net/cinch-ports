@@ -92,6 +92,7 @@ class Entry:
     environment: dict | None = None  # portkit.environment.standing; None where the port states none
     callable: dict | None = None     # portkit.exports.standing; None where the port exports nothing
     coverage: dict | None = None     # portkit.coverage.standing; None where the port commits no list, or a faulty one
+    version: str | None = None       # the newest release its ref holds, from the repository's vX.Y.Z tags
     others: tuple = ()               # the `cases` prefixes of the repository's other entries
     problems: list = field(default_factory=list)
 
@@ -103,6 +104,14 @@ class Entry:
 def others(port, ports):
     """The `cases` prefixes of the repository's other entries: an entry with no part counts what none of them owns."""
     return tuple(p["cases"] for p in ports if p["repo"] == port["repo"] and p["name"] != port["name"] and p["cases"])
+
+
+def released(repo, ref):
+    """The version of the newest vX.Y.Z tag at or before `ref`, or None: a release is a tag, never typed in."""
+    try:
+        return git(repo, "describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*", ref).strip()[1:]
+    except subprocess.CalledProcessError:
+        return None
 
 
 def find_record(entry):
@@ -274,6 +283,7 @@ def read(port, local, refs, checkouts=None, ports=()):
     except (subprocess.CalledProcessError, FileNotFoundError, NotADirectoryError):
         return entry
     entry.repo = repo
+    entry.version = released(repo, entry.ref)
     find_record(entry)
     find_conformance(entry)
     find_upstream(entry)
@@ -439,7 +449,7 @@ def overall_row(sp, timed, public):
     overall = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
     machines = ", ".join(sorted({e.summary.context["machine"] for e in timed}))
     compilers = ", ".join(sorted({short_compiler(e.summary.context) for e in timed}))
-    run = f"{machines} | {compilers}" if public else f" | | | | | | {machines}; {compilers}"
+    run = f"{machines} | {compilers}" if public else f" | | | | | | | {machines}; {compilers}"
     return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
 
 
@@ -601,7 +611,7 @@ def write(out, entries, public):
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
             keys = f"{e.proofs['proved']}" + (held(e.proofs) if e.proofs["proved"] else "") if e.proofs else NONE
-            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
+            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {conformance_cell(e)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
@@ -611,8 +621,8 @@ def write(out, entries, public):
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
                  f"Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**\n\n"
-                 "| entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
-                 "|---|---|---|---|---|---|---|---|---|---|\n"
+                 "| entry | library | status | release | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
                  "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
         regen = ("How a record is made and what it holds: portbench/README.md. Regenerate: "

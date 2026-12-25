@@ -713,8 +713,8 @@ private), `note` (optional: how a competitor is reached or what it lacks, or wha
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
-Every figure is computed, never written by hand: the tally reads each port's committed files at
-its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
+Every figure is computed, never written by hand: the tally reads each port's newest release from its
+`vX.Y.Z` tags, and from its committed files at its ref, conformance passed and total from `conformance/result.json` (`{suite, passed, total,
 date}`, and optionally `sections`, the suite's own breakdown, and `port_commit`, the step's `$PORT_COMMIT`, so that a
 reader knows which code the cases ran on; written by the conformance step and brought back), the speed ratios from its newest
 record, and its upstream tracking from `upstream-ledger.json`: entries pending, the untriaged
