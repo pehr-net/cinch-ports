@@ -10,7 +10,7 @@ need no patch; friction numbers are cinch-patch-series' friction.md.
 | --- | --- |
 | all but those below | cinch-compression, proofs/result.json |
 | c4's twin programs, d3, d7, g1 to g5 | single test programs run on their own, 2026-12-24; no result file yet |
-| b5, b6 | single test programs with their false versions, built and run on cinchb, 2026-12-24; no result file yet |
+| b5, b6 | single test programs with their false versions, built and run on our build VM, 2026-12-24; no result file yet |
 | c5, d8 | cinch-slh-dsa 035ad5c, proofs/result.json |
 | the nested measure, c6, g6 | cinch-protobuf 1093bc8, proofs/result.json |
 
