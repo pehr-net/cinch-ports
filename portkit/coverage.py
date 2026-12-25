@@ -31,6 +31,7 @@ COLUMNS = ('code', 'tests', 'safe', 'right')
 HEADS = {'code': 'code', 'tests': 'tests', 'safe': 'proved safe', 'right': 'proved right'}
 MEANS = ('Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of '
          'staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. '
+         'A type or a constant has nothing to prove, and is not ticked. '
          'Computed from the committed list and results, never typed in.')
 BEGIN, END = '<!-- coverage:begin -->', '<!-- coverage:end -->'
 
@@ -43,6 +44,13 @@ def exported(text):
     """The names a module's export lines give."""
     lines = re.findall(r'^export\b[^\n]*(?:\n[ \t]+[^\n]*)*', re.sub(r'--.*', '', text), re.M)
     return set(re.findall(r"[A-Za-z_][\w'-]*", ' '.join(x.removeprefix('export') for x in lines)))
+
+
+
+def computes(text, name):
+    """Whether `name` of a module's source is a function: a type, or a value that takes nothing, has nothing to prove."""
+    signature = re.search(rf'^{re.escape(name)}[ \t]*:((?:.*\n)(?:[ \t]+.*\n)*)', re.sub(r'--.*', '', text) + '\n', re.M)
+    return bool(signature) and '->' in signature.group(1)
 
 
 def standing(doc, show, claims, states, sets, part=None, conformance=None, exports=()):
@@ -111,6 +119,7 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
                   or all_pass(sections[t.partition('/')[2]])]
         out['tests'] += bool(passed)
         proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
+        proved &= {k for k in proved if any(computes(show(f), n) for f, _, n in (x.partition(':') for x in row['ours']))}
         for column in ('safe', 'right'):
             out[column] += bool(proved & set(sets[column]))
     return out

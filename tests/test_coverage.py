@@ -10,7 +10,7 @@ sys.path.insert(0, str(KIT))
 from portkit import coverage, strictjson  # noqa: E402
 
 SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
-FILES = {'lib/read.cinch': 'export parse, Version (..)\n  , to-text -- not: hidden\n\nparse: Bytes -> I64\n',
+FILES = {'lib/read.cinch': 'export parse, Version (..)\n  , to-text, star -- not: hidden\n\nparse: Bytes -> I64\nto-text:\n  Version\n  -> String\nstar: Req -- a -> b\n',
          'lib/other.cinch': 'export other\n'}
 CLAIMS = {'parser/bounds': {'claim': 'x', 'proved': ['lib/read.cinch']},
           'parser/validator-matches-spec': {'claim': 'x', 'proved': ['lib/read.cinch']},
@@ -54,6 +54,11 @@ class Figures(unittest.TestCase):
         doc = copy.deepcopy(DOC)
         doc['functions']['other']['tests'] = ['conformance/left']
         self.assertEqual(standing(doc)['tests'], 1)
+
+    def test_a_type_or_a_constant_has_no_proof_to_tick(self):
+        doc = copy.deepcopy(DOC)
+        doc['functions'] = {n: {'ours': [f'lib/read.cinch:{n}']} for n in ('parse', 'to-text', 'star', 'Version')}
+        self.assertEqual((standing(doc)['code'], standing(doc)['safe']), (4, 2))
 
     def test_a_part_names_its_own_claims(self):
         self.assertTrue(any('no claim lz4:parser/bounds' in f for f in standing(part='lz4')['faults']))

@@ -1105,7 +1105,7 @@ one types a percentage. A repository that holds several ports has `coverage/PART
  "counted_by": "function",
  "claims": ["parser/bounds"],
  "functions": {
-  "Version::parse": {"ours": ["semver/version.cinch:parse"], "tests": ["conformance/Rust crate, versions", "cases/check_version"]},
+  "Version::parse": {"ours": ["semver/version.cinch:parse"], "tests": ["conformance/Rust crate, versions"]},
   "Version: Hash": {},
   "python-semver: bump_major": {"left_out": "raises a version, which the Rust crate doesn't do"}}}
 ```
@@ -1119,13 +1119,14 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   what is missing of it; the row then counts as not written.
 - c3. **`tests` names what compares its answers with the reference or an official test set**:
   `conformance/SECTION`, or `conformance` where the result has no sections, and `cases/EXPORT`, its
-  route cases. A test that only calls it, or that we wrote the answers for, is not named. A section
-  counts while all of it passes.
+  route cases, where the reference gave their answers. A test that only calls it, or that we wrote the
+  answers for, is not named. A section counts while all of it passes.
 - c4. **`claims` are keys of port.json's `proofs`.** The file's own hold for every row whose module
   they name in `proved`; a row that lists its own uses those alone. Read what the claim says before it
   ticks a function. Two figures are kept apart: *proved safe* (in bounds, no trap, ends) and *proved right*
   (gives the right answer); `coverage` in portbench/proof-sets.json says which key is which. Only a claim
-  proved now counts, not one partial or stale.
+  proved now counts, not one partial or stale. A row that names only types or constants has nothing to
+  prove and is never ticked.
 - c5. **Count by feature where the library is too large, or to have a first list soon**: `"counted_by":
   "feature"`, with a row for each data type, verb or encoding, those we lack included. The page then says
   "roughly". A list by function replaces it when there is one.
