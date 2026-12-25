@@ -24,7 +24,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 23,Unicode text segmentation,unicode-segmentation,1.14.0,MIT OR Apache-2.0,80.0,grapheme,Python,1.5,"Unicode's GraphemeBreakTest.txt, and its word and sentence files",no,,no,no,no,no
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no
 25,ASN.1 DER,der,0.8.3,Apache-2.0 OR MIT,77.3,asn1crypto,Python,141,OpenSSL; Wycheproof's malformed signatures,yes,,no,no,no,no
-26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,no,no
+26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,yes,no
 27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,no,no,no
 28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,,no,no,no,no
 29,MD5,md-5,0.11.0,MIT OR Apache-2.0,69.1,hashlib (standard library),C,,RFC 1321; OpenSSL,yes,,no,no,no,no
@@ -85,5 +85,5 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 84,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
 85,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
 86,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
-87,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,no,no
+87,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,yes,no
 88,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,no,no
