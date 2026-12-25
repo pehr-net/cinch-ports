@@ -37,7 +37,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 36,Unicode bidirectional text,unicode-bidi,0.3.18,MIT OR Apache-2.0,50.5,python-bidi,wraps the Rust crate,10.9,Unicode's BidiTest.txt,no,,no,no,no,no
 37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,yes,yes,no
 38,ZIP,zip,9.10.1,MIT,45.6,zipfile (standard library),Python,,"Python, and Info-ZIP",yes,,no,no,no,no
-39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,no,no
+39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,yes,no
 40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,yes,yes,no
 41,Ed25519,ed25519-dalek,3.0.0,BSD-3-Clause,39.8,cryptography,C,1506,RFC 8032; Wycheproof,yes,,no,no,no,no
 42,CRC catalogue,crc,3.4.0,MIT OR Apache-2.0,39.1,crcmod,C and Python,13.6,the CRC RevEng catalogue's check values,yes,,no,no,no,no
