@@ -3,7 +3,3 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 norecursedirs = ["scratch", ".git"]
-
-# Nothing to install or lock: `uv run` here leaves no .venv and no uv.lock.
-[tool.uv]
-managed = false

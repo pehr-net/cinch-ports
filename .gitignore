@@ -10,3 +10,7 @@ __pycache__/
 scratch/*
 !scratch/README.md
 !scratch/CACHEDIR.TAG
+
+# uv writes these when run here without --no-project; the kit has nothing to install or lock.
+/uv.lock
+/.venv/
