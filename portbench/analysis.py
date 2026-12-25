@@ -283,6 +283,15 @@ def save(fig, path):
     plt.close(fig)
 
 
+def titled(ax, title, builds, pad=6, **how):
+    """The chart's title, and under it in small type `builds`, how each side was compiled: a chart is not drawn without."""
+    if not builds or not all(builds):
+        raise ValueError("a chart says how the Rust and the Cinch side were built")
+    below = mpl.transforms.offset_copy(ax.transAxes, fig=ax.figure, y=pad, units="points")
+    ax.text(0, 1, "\n".join(builds), transform=below, ha="left", va="bottom", color=INK_2, fontsize=7.5, linespacing=1.25)
+    ax.set_title(title, loc="left", color=INK, pad=pad + 9.6 * len(builds) + 5, **how)
+
+
 def dot_rows(ax, rows, ref_line=None):
     """Plot `rows`, (label, [(value, low, high, colour, hollow, series[, rounds])]), one row per
     label, top to bottom, on a log x axis: each point a median with its 95% interval as an error

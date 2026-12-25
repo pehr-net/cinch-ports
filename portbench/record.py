@@ -36,20 +36,41 @@ def crate_version(lockfile, name):
 
 
 # Cargo's release profile where a manifest leaves a key out (the Cargo Book, "Profiles").
-CARGO_RELEASE = {"opt_level": 3, "lto": "thin-local", "codegen_units": 16}
+CARGO_RELEASE = {"opt_level": 3, "lto": "thin-local", "codegen_units": 16, "panic": "unwind"}
+# The CPU rustc and clang compile for when no flag names one, by the machine's architecture.
+BASE_CPU = {"x86_64": "x86-64"}.get(platform.machine(), "generic")
 
 
 def cargo_profile(manifest, profile="release"):
-    """How cargo builds the crate at `manifest` in `profile`: {"opt_level", "lto",
-    "codegen_units"}, cargo's defaults where the manifest is silent. `lto` is cargo's name for
+    """How cargo builds the crate at `manifest` in `profile`: {"opt_level", "lto", "codegen_units", "panic",
+    "target_cpu"}, cargo's defaults where the manifest is silent. `lto` is cargo's name for
     it: "thin-local" (cargo's default, `lto = false`: within the crate only), "off", "thin" or
-    "fat" (`lto = true`). Build flags from the environment (RUSTFLAGS) are not seen here."""
+    "fat" (`lto = true`). `target_cpu` is read from the flags cargo hands rustc (`cargo_flags`)."""
     with open(manifest, "rb") as f:
         table = tomllib.load(f).get("profile", {}).get(profile, {})
     lto = table.get("lto", False)
     lto = {False: "thin-local", True: "fat", "off": "off", "thin": "thin", "fat": "fat"}.get(lto, str(lto))
+    cpu = re.findall(r"target-cpu=(\S+)", " ".join(cargo_flags(manifest)))
     return {"opt_level": table.get("opt-level", CARGO_RELEASE["opt_level"]), "lto": lto,
-            "codegen_units": table.get("codegen-units", CARGO_RELEASE["codegen_units"])}
+            "codegen_units": table.get("codegen-units", CARGO_RELEASE["codegen_units"]),
+            "panic": table.get("panic", CARGO_RELEASE["panic"]), "target_cpu": cpu[-1] if cpu else BASE_CPU}
+
+
+def cargo_flags(manifest):
+    """The flags cargo gives rustc for the crate at `manifest`: the environment's, which replace any file's, else every
+    `rustflags` of the `.cargo/config.toml` files from the crate's directory up, and of cargo's home."""
+    for name, sep in (("CARGO_ENCODED_RUSTFLAGS", "\x1f"), ("RUSTFLAGS", None)):
+        if os.environ.get(name):
+            return os.environ[name].split(sep)
+    places = [p / ".cargo" for p in Path(manifest).resolve().parents] + [Path(os.environ.get("CARGO_HOME") or Path.home() / ".cargo")]
+    out = []
+    for path in dict.fromkeys(p / n for p in reversed(places) for n in ("config", "config.toml")):
+        if path.is_file():
+            table = tomllib.loads(path.read_text())
+            for t in [table.get("build", {}), *table.get("target", {}).values()]:
+                said = t.get("rustflags", []) if isinstance(t, dict) else []
+                out += said.split() if isinstance(said, str) else said
+    return out
 
 
 def dist_version(name):
@@ -196,16 +217,22 @@ def place(host=None):
     }
 
 
-def scalar_imports(program):
-    """Whether cinch-project gave `program` the standard library's arithmetic at each call site
-    (`--scalar-imports`), from the note it writes beside a program, PROGRAM.build.json; None where
-    there is no note, or the note is another build's."""
+def built(program):
+    """How cinch-project built `program`, from the note it leaves beside it, PROGRAM.build.json: {"opt", "lto",
+    "target_cpu", "scalar_imports"}, each only where the note says it, and `scalar_imports` (whether the program got the
+    standard library's arithmetic at each call site) None where there is no note, or the note is another build's."""
     try:
         note = json.loads(Path(f"{program}.build.json").read_text())
         mine = note["sha256"] == hashlib.sha256(Path(program).read_bytes()).hexdigest()
     except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return note.get("scalar_imports") if mine else None
+        mine = False
+    if not mine:
+        return {"scalar_imports": None}
+    out = {k: note[k] for k in ("opt", "lto") if k in note}
+    if "clang_flags" in note:
+        cpu = re.findall(r"-march=(\S+)", " ".join(note["clang_flags"]))
+        out["target_cpu"] = cpu[-1] if cpu else BASE_CPU
+    return {**out, "scalar_imports": note.get("scalar_imports")}
 
 
 def driver(path=None):
@@ -224,14 +251,14 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
     appended when the shipped tree held uncommitted changes. `sources` maps each other
     repository the build read (the bindings, the patch series) to its commit, read the same way.
     `upstreams` is the port's pins, as `upstreams(path)` reads them from its upstream.json.
-    `build` gains the driver's key and hash, and `scalar_imports`, read from beside `executable`, a path the program is still at.
+    `build` gains the driver's key and hash, and what the driver's note beside `executable`, a path the program is still at, says (`built`).
     `subject` says what the bench measures, in words a reader without the port's README follows
     ("verify and read an Arrow file footer"), and `cases` maps each case's name to a line saying
     what it times ("sum of 1 M int64 values"); a report's titles and rows are made from them.
 
     `implementations` maps each implementation's name to {"role": cinch|rust|python, "package",
     "version", and optionally "variant" (a second way to the same library, left out of the
-    tally), "via" (how the bench reaches it) and "build" ({"opt_level", "lto", "codegen_units"},
+    tally), "via" (how the bench reaches it) and "build" ({"opt_level", "lto", "codegen_units", "panic", "target_cpu"},
     each optional: how it was compiled, so a reader can check LTO parity)}. `host` goes to
     place(), default the runner's PORT_HOST. `timing` is whether the runner ran the step as
     timing, from PORT_TIMING (README.md, "Integrity"). The context also holds /proc/stat at its making, from which write() takes the
@@ -257,7 +284,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "kernel": platform.release(),
         "python": platform.python_version(),
         "compiler": compiler_info,
-        "build": {**build, **driver(), "scalar_imports": scalar_imports(executable)},
+        "build": {**build, **driver(), **built(executable)},
         "implementations": implementations,
         "warmup_rounds": warmup_rounds,
         "clock": clock,

@@ -422,6 +422,35 @@ def subtitle(timed):
     return " · ".join(parts)
 
 
+def build_lines(timed):
+    """How the two sides of every row were compiled: a line a side with the commonest settings, then each entry that
+    differs from it, by name and by what differs."""
+    out = []
+    for role in ("rust", "cinch"):
+        said = {}
+        for e in timed:
+            s = e.summary
+            names = dict.fromkeys(headline(s, c, "rust") for c in e.cases) if role == "rust" else [s.cinch()]
+            for n in filter(None, names):
+                said.setdefault(e.name, []).append(render.rust_settings(s.implementations[n]) if role == "rust"
+                                                   else render.cinch_settings(s.context, s.implementations[n]))
+        every = [tuple(x.items()) for xs in said.values() for x in xs]
+        if not every:
+            continue
+        common = dict(max(dict.fromkeys(every), key=every.count))
+        other = {}
+        for name, xs in said.items():
+            for x in xs:
+                if x != common:
+                    text = render.settings_words({k: v for k, v in x.items() if v != common[k]})
+                    if name not in other.setdefault(text, []):
+                        other[text].append(name)
+        side = role.capitalize()
+        text = f"{side}: {render.settings_words(common)}" + "".join(f"; {an.listed(names)}: {t}" for t, names in other.items())
+        out += textwrap.wrap(text, 150, subsequent_indent="    ")
+    return out
+
+
 def chart(sp, timed, path, edit):
     an.setup()
     fig, ax = an.plt.subplots(figsize=(9.5, 0.6 + 0.45 * len(sp.chart_rows)))
@@ -433,7 +462,7 @@ def chart(sp, timed, path, edit):
         ax.text(1, 1.005, text, transform=side, ha=ha, va="bottom", color=an.INK_2, fontsize=9)
     # The title wraps to the plot's width, and the legend sits under the axis, so the chart is
     # no wider than its data.
-    ax.set_title(textwrap.fill(title(sp), 88) + f"\n{subtitle(timed)}", loc="left", color=an.INK, pad=16)
+    an.titled(ax, textwrap.fill(title(sp), 88) + f"\n{subtitle(timed)}", build_lines(timed), pad=22)
     below = an.mpl.transforms.offset_copy(ax.transAxes, fig=fig, y=-42, units="points")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, 0), bbox_transform=below, ncol=2, frameon=False)
     an.save(fig, path)

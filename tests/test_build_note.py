@@ -24,14 +24,21 @@ class BuildNote(unittest.TestCase):
     def test_the_note_is_read(self):
         for said in (True, False):
             self.note(scalar_imports=said)
-            self.assertIs(record.scalar_imports(self.program), said)
+            self.assertIs(record.built(self.program)["scalar_imports"], said)
 
     def test_no_note_or_another_builds_says_nothing(self):
-        self.assertIsNone(record.scalar_imports(self.program))
+        self.assertIsNone(record.built(self.program)["scalar_imports"])
         self.note(sha256='0' * 64)
-        self.assertIsNone(record.scalar_imports(self.program))
+        self.assertIsNone(record.built(self.program)["scalar_imports"])
         Path(f'{self.program}.build.json').write_text('[]')
-        self.assertIsNone(record.scalar_imports(self.program))
+        self.assertIsNone(record.built(self.program)["scalar_imports"])
+
+    def test_the_flags_clang_was_given_name_the_cpu(self):
+        self.note()
+        self.assertNotIn('target_cpu', record.built(self.program), 'a note without the flags says nothing of the CPU')
+        for flags, cpu in (([], record.BASE_CPU), (['-march=x86-64-v3'], 'x86-64-v3')):
+            self.note(clang_flags=flags)
+            self.assertEqual(record.built(self.program)['target_cpu'], cpu)
 
     def test_the_context_carries_it(self):
         self.note()
