@@ -31,7 +31,7 @@ languages exchange messages or data by. Each stands where its downloads put it.
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-92 libraries: 49 in the standard library, 23 with a port started, 5 callable from Rust and Python, 1 with a port completed.
+92 libraries: 49 in the standard library, 23 with a port started, 10 callable from Rust and Python, 1 with a port completed.
 
 | Column | What it says |
 | --- | --- |
