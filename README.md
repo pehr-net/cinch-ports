@@ -351,8 +351,12 @@ remains theirs, what is fetched and never copied, and "Not affiliated with or en
 upstream's project, its foundation and the Cinch project, with any trademark line the upstream
 asks for (Apache projects do).
 
-The port is Apache-2.0, the whole repository, in LICENSE. Record each upstream's licence at its
-pin (m3); moving a pin is a licence re-validation.
+The port's own work is Apache-2.0, in LICENSE. Code that follows an upstream's source, translated
+or not, keeps that upstream's terms as well: name it in NOTICE with its copyright line, and where
+its licence is not Apache-2.0, commit the licence's own text beside the code as
+`LICENSE.NAME`. Packages carry NOTICE and those files. Code written from a specification alone
+owes no such licence, and NOTICE then says so. Record each upstream's licence at its pin (m3);
+moving a pin is a licence re-validation.
 
 Done: README, NOTICE and LICENSE as above.
 

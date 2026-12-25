@@ -84,6 +84,20 @@ Notes:
 - **YAML**: `yaml-rust2` is ranked, since `serde_yaml` runs a translation of the same C library
   PyYAML can use.
 
+## Licences
+
+As each Rust crate declared on crates.io on 2026-12-24. All are permissive.
+
+- **Apache-2.0, alone or as a choice**: every crate on the list but those below. Most offer MIT as
+  the other choice.
+- **MIT**: `quick-xml`, `twox-hash`, `pulldown-cmark`, `lz4_flex`, `jsonschema`, `rmp-serde`,
+  `ruzstd`; `csv` offers MIT or the Unlicense.
+- **BSD-3-Clause**: `snap`; `brotli` is BSD-3-Clause and MIT.
+- **With a condition of its own**: `unicode-normalization` adds Unicode-3.0 for its tables.
+
+A port may follow another source than the crate, C code for instance: its licence is read at the
+pin. What a port owes the source it follows is in the [README](README.md#m9-readme-notice-and-licence).
+
 ## Left out, and why
 
 | Library | Why |
