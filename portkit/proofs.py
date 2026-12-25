@@ -340,12 +340,23 @@ def sentence(name, kinds, s):
 
 
 def build(entry, out, opt):
-    """Build one entry with the lane's Stage 3, as a port's own stage3 step does; (exit, output)."""
+    """Build one entry with the lane's Stage 3, as a port's own stage3 step does; (exit, output).
+
+    cinch-project prints the last 3000 characters of the entry's diagnostics, and a refusal is
+    known by its first line, so a failed entry's output here holds the whole file. Builds share
+    OUT, so the file goes first: one left from an earlier entry says nothing of this one."""
     env = dict(os.environ, CINCH_SHARED_CACHE=os.environ['CINCH_STAGE3_CACHE'])
+    diagnostics = Path(out) / 'pass' / 'modules' / 'Main' / 'main.ll.diagnostics'
+    diagnostics.unlink(missing_ok=True)
     got = subprocess.run([os.environ['CINCH_PROJECT'], '--stage', os.environ['CINCH_STAGE3'], '--root', '.',
                           '--out', str(out), '--opt', str(opt), entry],
                          capture_output=True, text=True, env=env, check=False)
-    return got.returncode, got.stdout + got.stderr
+    output = got.stdout + got.stderr
+    if got.returncode and diagnostics.is_file():
+        whole = diagnostics.read_text(errors='replace')
+        if whole.strip() not in output:
+            output += '\n' + whole
+    return got.returncode, output
 
 
 def kit_module(package, name):
