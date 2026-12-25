@@ -471,7 +471,9 @@ only its own (`notices` in `[publish]`). A repository without a licence file is 
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
-fails when an answer is wrong, the two languages disagree, or either leaks. The result comes back
+fails when an answer is wrong, the two languages disagree, or either leaks. It then gives every export 16 MiB
+for each argument that is bytes, on a 2 MiB stack: any answer will do, a crash fails. An export too slow for that
+states a smaller size, 1 MiB at least, in `large`. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 
 Done: `run.py exports` passes, its result is committed, and the README says what is left out.
@@ -985,7 +987,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]`; every `result.json` a step brings back is set aside too |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
-| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
+| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB; a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |

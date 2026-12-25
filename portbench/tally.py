@@ -388,7 +388,7 @@ def callable_cell(e):
     c = e.callable
     if not c:
         return NONE
-    return f"{c['cases']} cases, {c['date']}" + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
+    return f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
 
 
 def upstream_cell(e):
@@ -544,7 +544,7 @@ def write(out, entries, public):
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "
-                 "from Python through the port's packages (stale: a file they were made from has changed since), "
+                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack), "
                  "and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "

@@ -5,6 +5,7 @@ ship, and gives the tally the standing of the committed result. What the steps d
 
     python3 -m unittest discover -s tests
 """
+import contextlib
 import io
 import json
 import os
@@ -14,6 +15,7 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from portkit import exports  # noqa: E402
@@ -125,6 +127,61 @@ class Check(unittest.TestCase):
                 self.assertIn('demo.cinch does not compile', done.stderr)
 
 
+class Large(unittest.TestCase):
+    """One large input for every argument that is bytes, through a stand-in for the harness."""
+
+    LISTED = [  # noqa: RUF012 - never written to
+        {'name': 'bad', 'export': 'f', 'args': [{'hex': 'ff'}, 3], 'error': 1},
+        {'name': 'good', 'export': 'f', 'args': [{'file': 'in'}, 7], 'accepted': True},
+        {'name': 'two', 'export': 'g', 'args': [{'hex': ''}, {'hex': '0102'}], 'returns': 1}]
+    HARNESS = '''
+import json, os, pathlib, resource, signal, sys
+how, where = sys.argv[1], pathlib.Path(sys.argv[2])
+case, = json.loads((where / 'cases.json').read_text())['cases']
+assert resource.getrlimit(resource.RLIMIT_STACK)[0] == 2 << 20
+sizes = [(where / a['file']).stat().st_size if 'file' in a else a for a in case['args'] if isinstance(a, dict)]
+if how == 'dies':
+    os.kill(os.getpid(), signal.SIGSEGV)
+print(case['name'], 'refused', 2 if how == 'differs' else 1)
+print('cinch-leak: leaked=%d' % (how == 'leaks'), file=sys.stderr)
+sys.exit(1)
+'''
+
+    def run_large(self, rust, python='fine', large=None):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            (tmp / 'in').write_bytes(b'abc')
+            (tmp / 'h.py').write_text(self.HARNESS)
+            sides = {s: [sys.executable, '-I', tmp / 'h.py', how] for s, how in (('rust', rust), ('python', python))}
+            with mock.patch.object(exports, 'LARGE', 5 << 20), contextlib.redirect_stdout(io.StringIO()) as said:
+                try:
+                    return exports.run_large({'large': large or {}}, self.LISTED, tmp, sides, tmp), said.getvalue()
+                except SystemExit as e:
+                    return str(e), said.getvalue()
+
+    def test_each_bytes_argument_of_each_export_gets_one(self):
+        got, _ = self.run_large('fine', large={'g': 1 << 20})
+        self.assertEqual(got, {'f/1': 5 << 20, 'g/1': 1 << 20, 'g/2': 1 << 20})
+
+    def test_the_accepted_case_is_repeated(self):
+        read = {'in': b'abc'}
+        name, case, i, data = next(iter(exports.large_cases(self.LISTED, {'f': 7}, lambda a: read[a['file']] if 'file' in a else b'')))
+        self.assertEqual((name, case['name'], i, data), ('f/1', 'good', 0, b'abcabca'))
+
+    def test_a_crash_a_leak_or_two_answers_fail(self):
+        for how, said in (('dies', 'ended by signal 11'), ('leaks', 'leaked=1'), ('differs', 'refused 2')):
+            got, printed = self.run_large(how)
+            self.assertIn('a large input crashed', got)
+            self.assertIn(said, printed)
+
+    def test_a_smaller_size_is_stated_within_bounds(self):
+        entry = {'module': 'm.cinch', 'cases': 'c'}
+        for large, right in (({'f': 1 << 20}, True), ({'f': 1000}, False), ({'f': 16 << 20}, False), ({'f': True}, False), ([], False)):
+            self.assertEqual(not exports.faults({**entry, 'large': large}, lambda _: True), right, large)
+        with self.assertRaises(SystemExit):
+            list(exports.large_cases(self.LISTED, {'h': 1 << 20}, lambda _: b'x'))
+
+
 class Standing(unittest.TestCase):
     """What the tally's callable column reads."""
 
@@ -136,7 +193,8 @@ class Standing(unittest.TestCase):
         return exports.standing(self.ENTRY, self.RESULT, {'demo.cinch': blob}.get, prefix)
 
     def test_counts_whole_port_and_part(self):
-        self.assertEqual(self.standing(), {'state': 'passed', 'cases': 3, 'date': '2026-12-24'})
+        self.assertEqual(self.standing(), {'state': 'passed', 'cases': 3, 'date': '2026-12-24', 'large': False})
+        self.assertTrue(exports.standing(self.ENTRY, {**self.RESULT, 'large': {'stack': 1, 'bytes': {'f/1': 2}}}, {}.get)['large'])
         self.assertEqual(self.standing(prefix='a/')['cases'], 2)
         self.assertIsNone(self.standing(prefix='c/'))
 

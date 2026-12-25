@@ -145,7 +145,8 @@ proofs and its effects. Both have to hold for a caller's call, and here is how:
 - m. **Failure is a value or a stopped process, never a wrong answer.** A decoder returns its
   errors (d3). What the runtime cannot return (allocation failure, an internal assertion) stops
   the process, as a Rust panic does under the bridge's `panic = "abort"`. The route cases
-  include the port's malformed inputs, so c1 shows that none of them stops the process, and
+  include the port's malformed inputs, so c1 shows that none of them stops the process, a 16 MiB
+  input on a 2 MiB stack shows that length alone does not, and
   the leak check shows that none leaks.
 
 ## Settled
