@@ -107,7 +107,7 @@ class Tree(unittest.TestCase):
         self.assertIn('CINCH_BASE', str(e.exception))
 
 
-@unittest.skipIf(tally is None, 'the tally needs its environment: uv run python -m unittest')
+@unittest.skipIf(tally is None, "needs the results page's libraries: README, `tests/`")
 class Said(unittest.TestCase):
     def said(self, compiler, state='proved'):
         return tally.checked_on({'claims': {'parser/bounds': state}, 'compiler': compiler})

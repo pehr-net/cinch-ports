@@ -15,7 +15,7 @@ def ctx(*files, own=()):
             'implementations': {'cinch': {'compiler': {'patches': [{'file': f} for f in own]}}, 'rust': {}}}
 
 
-@unittest.skipUnless(render, 'needs matplotlib, as the renderer does')
+@unittest.skipUnless(render, "needs the results page's libraries: README, `tests/`")
 class PatchedNote(unittest.TestCase):
     def test_plain_says_nothing(self):
         self.assertEqual(render.patched_note([ctx()]), '')

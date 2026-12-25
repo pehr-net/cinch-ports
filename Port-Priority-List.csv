@@ -19,7 +19,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 18,HTTP/2 framing and HPACK,h2,0.4.21,MIT,94.4,h2,Python,212,h2spec; the http2jp frame and HPACK cases,yes,,no,no,no,no
 19,IP addresses and networks,ipnet,2.12.3,MIT OR Apache-2.0,93.9,ipaddress (standard library),Python,,Python's ipaddress,yes,,no,no,no,no
 20,Hexadecimal,hex,0.4.3,MIT OR Apache-2.0,93.6,binascii (standard library),C,,RFC 4648; Python,yes,,no,no,no,no
-21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,no,no
+21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,yes,no
 22,Media types (MIME),mime,0.3.18,MIT OR Apache-2.0,90.4,email (standard library),Python,,Python's parser; the web platform tests' MIME cases,yes,,no,no,no,no
 23,Unicode text segmentation,unicode-segmentation,1.14.0,MIT OR Apache-2.0,80.0,grapheme,Python,1.5,"Unicode's GraphemeBreakTest.txt, and its word and sentence files",no,,no,no,no,no
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no
@@ -37,7 +37,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 36,Unicode bidirectional text,unicode-bidi,0.3.18,MIT OR Apache-2.0,50.5,python-bidi,wraps the Rust crate,10.9,Unicode's BidiTest.txt,no,,no,no,no,no
 37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,no,no,no
 38,ZIP,zip,9.10.1,MIT,45.6,zipfile (standard library),Python,,"Python, and Info-ZIP",yes,,no,no,no,no
-39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,no,no,no
+39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,no,no
 40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,no,no,no
 41,Ed25519,ed25519-dalek,3.0.0,BSD-3-Clause,39.8,cryptography,C,1506,RFC 8032; Wycheproof,yes,,no,no,no,no
 42,CRC catalogue,crc,3.4.0,MIT OR Apache-2.0,39.1,crcmod,C and Python,13.6,the CRC RevEng catalogue's check values,yes,,no,no,no,no
@@ -73,7 +73,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 72,Unicode line breaking,unicode-linebreak,0.1.5,Apache-2.0,15.3,uniseg,Python,0.1,Unicode's LineBreakTest.txt,no,,no,no,no,no
 73,Argon2,argon2,0.6.0,MIT OR Apache-2.0,14.8,argon2-cffi,C,87,the authors' C code and vectors,no,,no,no,no,no
 74,DNS messages,hickory-proto,0.26.4,MIT OR Apache-2.0,14.6,dnspython,Python,360,dnspython,no,,no,no,no,no
-75,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,no,no,no
+75,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,yes,yes,no
 76,MessagePack,rmp-serde,1.3.1,MIT,13,msgpack,C,243,"msgpack, in C",no,,no,no,no,no
 77,Snappy,snap,1.1.2,BSD-3-Clause,13.0,python-snappy,"cramjam, Rust",11,Google's C++ library,yes,cinch-compression,yes,yes,yes,no
 78,scrypt,scrypt,0.12.0,MIT OR Apache-2.0,12.8,hashlib (standard library),C,,RFC 7914; OpenSSL,no,,no,no,no,no
@@ -86,4 +86,4 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 85,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
 86,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
 87,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,yes,no
-88,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,no,no
+88,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,yes,no
