@@ -21,7 +21,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-arrow | Apache Arrow IPC | conformant | - | - | 3 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-flatbuffers | FlatBuffers | started | - | 0 pending | 4 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
 | cinch-protobuf | Protocol Buffers (binary wire format) | started | - | - | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
-| cinch-parquet | Apache Parquet | started | - | 0 pending | 0 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
+| cinch-parquet | Apache Parquet | started | - | 0 pending | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
 | cinch-compression/deflate | DEFLATE (zlib, gzip) | started | - | - | 6 |  |  |  |
 | cinch-compression/lz4 | LZ4 | planned | - | - | 7 |  |  |  |
 | cinch-compression/snappy | Snappy | planned | - | - | 0 |  |  |  |
@@ -68,7 +68,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-arrow | parser, kernel, effects | 19 | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 23 | 23 |
 | cinch-flatbuffers | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 | cinch-protobuf | parser, effects | 14 | 6 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 26 | 26 |
-| cinch-parquet | parser, kernel, effects | 19 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 3 |
+| cinch-parquet | parser, kernel, effects | 19 | 6 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 27 | 27 |
 | cinch-compression/deflate | parser, kernel, effects | 19 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 26 | 26 |
 | cinch-compression/lz4 | parser, kernel, effects | 19 | 7 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 23 | 23 |
 | cinch-compression/snappy | parser, kernel, effects | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -78,7 +78,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-arrow (parser, kernel, effects): 3 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 23 of 23 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-flatbuffers (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-protobuf (parser, effects): 6 of 14 keys proved, 2 partial, 5 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-parquet (parser, kernel, effects): 0 of 19 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 3 of 3 false programs refused; the compiler that checked them was not recorded
+- cinch-parquet (parser, kernel, effects): 6 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 27 of 27 false programs refused; checked with upstream `078988572` and patches 0001 to 0004, 0006 to 0009, 0011, 0013, 0015, 0036 to 0043, 0048 to 0049, 0052, 0052, 0056 to 0057, 0062 to 0064, 0068, 0071, not with plain upstream
 - cinch-compression/deflate (parser, kernel, effects): 6 of 19 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/lz4 (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 23 of 23 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/snappy (parser, kernel, effects): 0 of 19 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
@@ -115,7 +115,15 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: partial (tested: that messages and unknown groups share one limit of 100, as protobuf's do (tests/message.cinch); and by reading, not proved: a decode keeps at most one list entry, of a fixed size, per input byte, and copies no string or bytes of the input; an undeclared number in a packed closed enum is encoded again into a buffer of at most 20 bytes)
 - cinch-parquet:
-  - `kernel/matches-reference`: partial (tested: the bit unpacking, the two floating multiplications, the exceptions and every other decoder, by conformance against pyarrow and the parquet crate)
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `kernel/bounds`: proved
+  - `kernel/no-overflow`: partial (tested: that the decoders make those comparisons before each use (tests/malformed.cinch and conformance/malformed.py, a page or file for each overflow found); not proved: the slot positions inside a run, (at + done + j) * width, which stay in range because parquet/column sizes the output first, and whose stores are bounds-checked either way)
+  - `kernel/bounded-output`: partial (tested: conformance/malformed.py, files whose claims would take 200 MB or 2 GB, on which the live heap by the runtime's count peaks at no more than 256 KiB and 128 bytes for each byte of the file: a chunk's buffers start at no more than 64 times its stored bytes and 65536 more, and grow only once a page's runs, blocks or bytes show it holds the values; a page's stated size is refused when its codec cannot reach it from the bytes stored; groups nest at most 64 deep. Not proved: that every buffer goes through fresh, the copies of a page's stored bytes (slice), which the file's length bounds and the limit does not, the Arrow arrays' own buffers, which parquet/assemble checks against the limit first, and what the standard library's codecs allocate for themselves)
+  - `kernel/matches-reference`: partial (tested: by conformance against pyarrow and the parquet crate: the loops around those steps, so that every value is visited once and stored in its place; values packed in 57 to 64 bits; dictionaries and split streams of other widths; ALP's two floating multiplications and its exceptions; and the byte-array decoders)
 - cinch-compression/deflate:
   - `parser/bounds`: proved
   - `parser/no-fault`: proved
@@ -157,6 +165,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-arrow | 16 | 12 | 4 | 8 | 1 | 5 | yes | no |
 | cinch-flatbuffers | 10 | 7 | 3 | 9 | 1 | 4 | yes | no |
 | cinch-protobuf | 12 | 10 | 2 | 9 | 0 | 5 | yes | no |
+| cinch-parquet | 18 | 13 | 5 | 8 | 0 | 6 | yes | no |
 | cinch-compression/deflate | 16 | 14 | 2 | 9 | 0 | 5 | yes | no |
 
 - cinch-arrow, Trusted base: 16 rows stated, 12 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 2 not relied on
@@ -168,6 +177,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-protobuf, Trusted base: 12 rows stated, 10 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on
 - cinch-protobuf, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-protobuf, environment: answered, not closed: 10 of 12 rows tested, 9 of 14 routes excluded
+- cinch-parquet, Trusted base: 18 rows stated, 13 tested, 5 with nothing testing them (declared-preconditions, foreign-code, library-crc64, limit-at-most-default, memory-and-stack), 1 not relied on
+- cinch-parquet, Isolation: 8 routes excluded by a check, 0 used, 6 that cannot be excluded today (raw-memory, caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-parquet, environment: answered, not closed: 13 of 18 rows tested, 8 of 14 routes excluded
 - cinch-compression/deflate, Trusted base: 16 rows stated, 14 tested, 2 with nothing testing them (memory, declared-preconditions), 2 not relied on
 - cinch-compression/deflate, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, memory-exhaustion, input-changed-by-another-process)
 - cinch-compression/deflate, environment: answered, not closed: 14 of 16 rows tested, 9 of 14 routes excluded
