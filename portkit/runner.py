@@ -102,6 +102,15 @@ class Runner:
         it; other builds and other timing steps there wait while it is open. Interrupted, the runner stops what it started."""
         raise NotImplementedError
 
+    def holds(self, target, sandbox):
+        """Whether a step in `sandbox` goes on there when its driver goes away, for `attach` to take up."""
+        return False
+
+    def attach(self, target, port, lane, run):
+        """Follow the step of an earlier driver's `run`, on a machine that holds it: its output from the
+        start, streamed; a status, as `run` gives."""
+        raise NotImplementedError
+
     def window(self, target, action, owner=None):
         """Open or close (each naming its `owner`, a label of the run it is for) or report
         ('status': `open OWNER SINCE`, exit 0; `closed`, exit 1) the target's timing window; a
