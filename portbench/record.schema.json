@@ -53,7 +53,7 @@
     "build": {
      "type": "object",
      "required": ["opt", "lto"],
-     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "driver_key": {"type": ["string", "null"]}, "driver_sha256": {"type": ["string", "null"]}, "scalar_imports": {"type": ["boolean", "null"]}, "target_cpu": {"type": "string"}}
+     "properties": {"opt": {"type": "integer"}, "lto": {"type": "string"}, "driver": {"type": "string"}, "driver_key": {"type": ["string", "null"]}, "driver_sha256": {"type": ["string", "null"]}, "scalar_imports": {"type": ["boolean", "null"]}, "target_cpu": {"type": "string"}, "target_cpu_from": {"enum": ["asked", "built"]}, "clang_flags": {"type": "array", "items": {"type": "string"}}}
     },
     "implementations": {
      "type": "object",
@@ -72,7 +72,8 @@
         "lto": {"enum": ["off", "thin-local", "thin", "fat"]},
         "codegen_units": {"type": "integer", "minimum": 1},
         "panic": {"enum": ["unwind", "abort"]},
-        "target_cpu": {"type": "string"}}},
+        "target_cpu": {"type": "string"},
+        "target_cpu_from": {"enum": ["asked", "built"]}}},
        "compiler": {"$ref": "#/properties/context/properties/compiler"},
        "built": {"type": "boolean"},
        "reason": {"type": "string"}

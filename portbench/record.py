@@ -55,7 +55,13 @@ def cargo_profile(manifest, profile="release"):
     cpu = cpu[-1] if cpu else rustc_cpu()
     number = {k: int(said[k]) if str(said[k]).isdigit() else said[k] for k in ("opt_level", "codegen_units")}
     return {**number, "lto": {"false": "thin-local", "true": "fat"}.get(lto, lto), "panic": said["panic"],
-            **({"target_cpu": cpu} if cpu else {})}
+            **asked(cpu)}
+
+
+def asked(cpu):
+    """A CPU target a compiler named when asked with the build's flags; nothing where none answered. The build's own
+    report of it is marked "built" (`built`)."""
+    return {"target_cpu": cpu, "target_cpu_from": "asked"} if cpu else {}
 
 
 def rustc_cpu():
@@ -65,6 +71,18 @@ def rustc_cpu():
     except OSError:
         return None
     return next((x.split()[0] for x in said.stdout.splitlines() if "default target CPU" in x), None)
+
+
+def clang_cpu(flags=()):
+    """The CPU the clang that cinch-project calls compiles for with `flags`, in its own words, or None: `-###` prints
+    the compile it would run, which names the CPU whether a flag chose it or not."""
+    try:
+        said = subprocess.run([os.environ.get("CINCH_CLANG") or "clang", *flags, "-###", "-c", "-x", "c", "/dev/null"],
+                              capture_output=True, text=True)
+    except OSError:
+        return None
+    named = re.search(r'"-target-cpu" "([^"]+)"', said.stderr)
+    return named[1] if named else None
 
 
 def cargo_flags(manifest):
@@ -240,6 +258,8 @@ def built(program):
     if not mine:
         return {"scalar_imports": None}
     out = {k: note[k] for k in ("opt", "lto", "target_cpu") if note.get(k) is not None}
+    if "target_cpu" in out:
+        out["target_cpu_from"] = "built"
     return {**out, "scalar_imports": note.get("scalar_imports")}
 
 
@@ -259,7 +279,8 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
     appended when the shipped tree held uncommitted changes. `sources` maps each other
     repository the build read (the bindings, the patch series) to its commit, read the same way.
     `upstreams` is the port's pins, as `upstreams(path)` reads them from its upstream.json.
-    `build` gains the driver's key and hash, and what the driver's note beside `executable`, a path the program is still at, says (`built`).
+    `build` gains the driver's key and hash, and what the driver's note beside `executable`, a path the program is still at, says (`built`), and
+    the CPU clang says it compiles for (`clang_cpu`); a bench that gives cinch-project a `--clang-flag` lists it in `build["clang_flags"]`.
     `subject` says what the bench measures, in words a reader without the port's README follows
     ("verify and read an Arrow file footer"), and `cases` maps each case's name to a line saying
     what it times ("sum of 1 M int64 values"); a report's titles and rows are made from them.
@@ -292,7 +313,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "kernel": platform.release(),
         "python": platform.python_version(),
         "compiler": compiler_info,
-        "build": {**build, **driver(), **built(executable)},
+        "build": {**asked(clang_cpu(build.get("clang_flags", []))), **build, **driver(), **built(executable)},
         "implementations": implementations,
         "warmup_rounds": warmup_rounds,
         "clock": clock,

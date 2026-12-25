@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'portbench'))
 import record
@@ -43,7 +44,26 @@ class BuildNote(unittest.TestCase):
     def test_the_context_carries_it(self):
         self.note()
         ctx = record.context('p', 'm', str(self.program), {}, {'opt': 2}, {}, 0, 'c')
-        self.assertEqual(ctx['build'], {'opt': 2, **record.driver(), 'scalar_imports': True})
+        said = {k: v for k, v in ctx['build'].items() if not k.startswith('target_cpu')}
+        self.assertEqual(said, {'opt': 2, **record.driver(), 'scalar_imports': True})
+
+    def clang(self, *lines):
+        script = self.program.with_name('clang')
+        script.write_text('#!/bin/sh\n' + '\n'.join(lines) + '\n')
+        script.chmod(0o755)
+        return mock.patch.dict('os.environ', CINCH_CLANG=str(script))
+
+    def test_clang_is_asked_with_the_builds_flags_and_the_note_goes_first(self):
+        def build(**said):
+            return record.context('p', 'm', str(self.program), {}, {'opt': 2, **said}, {}, 0, 'c')['build']
+        with self.clang('case "$*" in *-march=x86-64-v3*) c=x86-64-v3;; *) c=x86-64;; esac', 'echo "\\"-target-cpu\\" \\"$c\\"" >&2'):
+            self.assertEqual((build()['target_cpu'], build()['target_cpu_from']), ('x86-64', 'asked'))
+            self.assertEqual(build(clang_flags=['-march=x86-64-v3'])['target_cpu'], 'x86-64-v3')
+            self.note(target_cpu='x86-64-v4')
+            self.assertEqual((build()['target_cpu'], build()['target_cpu_from']), ('x86-64-v4', 'built'))
+        with self.clang('exit 1'):
+            self.note()
+            self.assertNotIn('target_cpu', build())
 
 
 if __name__ == '__main__':

@@ -37,7 +37,7 @@ class CargoProfile(unittest.TestCase):
 
     def test_the_manifest_and_the_flags_are_read(self):
         with mock.patch.object(record, 'rustc_cpu', return_value='x86-64'):
-            self.assertEqual(self.profile('[profile.release]\npanic = "abort"\nlto = "fat"\ncodegen-units = 1\n'), RUST)
+            self.assertEqual(self.profile('[profile.release]\npanic = "abort"\nlto = "fat"\ncodegen-units = 1\n'), {**RUST, 'target_cpu_from': 'asked'})
             self.assertEqual((self.profile('')['panic'], self.profile('')['target_cpu']), ('unwind', 'x86-64'))
         v3 = '[build]\nrustflags = ["-C", "target-cpu=x86-64-v3"]\n'
         self.assertEqual(self.profile('', v3)['target_cpu'], 'x86-64-v3')
@@ -83,6 +83,12 @@ class Charts(unittest.TestCase):
                 self.assertIn(line, path.read_text())
             with mock.patch.object(render, 'build_lines', return_value=[]):
                 self.assertRaises(ValueError, render.chart, self.summary(), path)
+
+    def test_the_text_names_who_chooses_code_by_the_cpu_found(self):
+        s = self.summary()
+        self.assertEqual(render.cpu_note(s), '')
+        s.implementations['x-rs']['package'] = 'zstd'
+        self.assertIn('x-rs also chooses faster code', render.cpu_note(s))
 
     def test_the_results_chart_names_the_ports_that_differ(self):
         def entry(name, **how):

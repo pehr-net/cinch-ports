@@ -205,6 +205,19 @@ DIRECTION = "time per call, lower is faster"
 # How to read a chart's marks: said under it, since the title and subtitle carry what it shows.
 READING = ("Each round is a faint dot and each median a large one with its 95% interval; "
            "the axis is logarithmic.")
+# Packages read to choose faster code by the CPU they find when they run (README.md, "The CPU a build is for").
+BY_THE_CPU_FOUND = {"zstd", "flate2", "ml-dsa", "shake", "slh-dsa", "pyarrow", "compression.zstd", "pqcrypto",
+                    "cryptography", "hashlib"}
+
+
+def cpu_note(summary):
+    """What the CPU target under a chart's title leaves out: code a library chooses when it runs."""
+    names = [n for n, i in summary.implementations.items()
+             if i["role"] != "cinch" and summary.built(n) and str(i.get("package")).split(" ")[0] in BY_THE_CPU_FOUND]
+    if not names:
+        return ""
+    return (f" The CPU target is what each side was compiled for; {an.listed(names)} also "
+            f"{'choose' if len(names) > 1 else 'chooses'} faster code by the CPU found at run time.")
 
 
 def times_word(r):
@@ -582,7 +595,7 @@ def label_line(ctx):
 def section(summary, record_name, svg, level="##", svg_dir="."):
     return (f"{level} {full_title(summary)}\n\n{label_line(summary.context)}Reference: `{reference(summary)}`.\n\n"
             f"{context_block(summary, record_name)}\n\n"
-            f"![{full_title(summary)}]({svg_dir}/{svg})\n\n{READING}\n\n"
+            f"![{full_title(summary)}]({svg_dir}/{svg})\n\n{READING}{cpu_note(summary)}\n\n"
             f"{results_table(summary)}{extra_lines(summary)}{patches_appendix(summary.context)}\n")
 
 
@@ -599,7 +612,7 @@ def readme_section(summary, record_name, svg, bench):
                else f"Median of {rounds} rounds after a warm-up, milliseconds")
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
             f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
-            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}\n\n{results_table(summary)}{extra_lines(summary)}"
+            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}{cpu_note(summary)}\n\n{results_table(summary)}{extra_lines(summary)}"
             f"{patches_appendix(ctx)}\n"
             f"{end}")
 
