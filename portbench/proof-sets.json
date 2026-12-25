@@ -37,8 +37,11 @@
  },
  "held_patches": ["0003", "0009"],
  "coverage": {
-  "safe": ["parser/bounds", "parser/no-fault", "parser/terminates", "parser/verify-implies-safe-read", "parser/bounded-resources", "crypto/bounds-no-fault", "crypto/arithmetic-range", "crypto/terminates", "kernel/bounds", "kernel/no-overflow", "kernel/bounded-output"],
-  "right": ["parser/validator-matches-spec", "crypto/matches-standard", "kernel/matches-reference"]
+  "bounds": ["parser/bounds", "parser/verify-implies-safe-read", "crypto/bounds-no-fault", "kernel/bounds"],
+  "traps": ["parser/no-fault", "crypto/bounds-no-fault"],
+  "ends": ["parser/terminates", "crypto/terminates"],
+  "right": ["parser/validator-matches-spec", "crypto/matches-standard", "kernel/matches-reference"],
+  "none": ["parser/bounded-resources", "crypto/arithmetic-range", "kernel/no-overflow", "kernel/bounded-output"]
  },
  "rests_on": {
   "effects": "the soundness of Cinch's effect checker, under audit"

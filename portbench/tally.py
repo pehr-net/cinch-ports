@@ -558,14 +558,16 @@ def coverage_section(entries):
             return f"| {e.name} | not counted |" + " |" * 6 + f" {test_set_cell(e.conformance)} |"
         planned = NONE if c["planned"] == c["total"] else f"{coverage.cell(c['code'], c['planned'])}"
         return (f"| {e.name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
-                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.COLUMNS) + f" | {planned} | {len(c['left_out'])} | {test_set_cell(e.conformance)} |")
+                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.SUMMARY) + f" | {planned} | {len(c['left_out'])} | {test_set_cell(e.conformance)} |")
     return ("## Feature coverage\n\n**How much of the library each entry is measured against it has.** The percentages are "
             "computed from a list each port commits of that library's public functions, and from the port's results. "
             "A library too large for that is counted by feature, which is rougher. "
-            + coverage.MEANS.replace("; what Rust and Python can call is said elsewhere on this page", "")
+            + coverage.BEGINS.replace("; what Rust and Python can call is said elsewhere on this page", "")
+            + f"Proved safe in all three ways: one function is proved {coverage.THREE}; each port's README gives the three apart, "
+            "and one proved in only some of them is not counted here. " + coverage.ENDS
             + " Each port's README names what is not written yet, and what is left out and why. "
             "The last column is the port's test set: a case it skips counts against it there.\n\n"
-            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.COLUMNS)} | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |\n"
+            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.SUMMARY)} | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |\n"
             "|---|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
 
 

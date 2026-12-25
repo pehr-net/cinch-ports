@@ -1142,10 +1142,13 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   `passed` and `total` nor `skipped` is refused, so that a 0 always means what it says.
 - c4. **`claims` are keys of port.json's `proofs`.** The file's own hold for every row whose module
   they name in `proved`; a row that lists its own uses those alone. Read what the claim says before it
-  ticks a function. Two figures are kept apart: *proved safe* (in bounds, no trap, ends) and *proved right*
-  (gives the right answer); `coverage` in portbench/proof-sets.json says which key is which. Only a claim
-  proved now counts, not one partial or stale. A row that names only types or constants has nothing to
-  prove and is never ticked.
+  ticks a function. Four figures are kept apart: *proved in bounds*, *proved never to trap*, *proved to
+  end*, and *proved right* (gives the right answer); `coverage` in portbench/proof-sets.json says which key
+  ticks which, and lists under `none` those that tick nothing, such as a limit on the output's size.
+  The results page gives one figure for safety, the functions that have all of the first three. Only a claim
+  proved now counts, not one partial or stale, and where a row names several functions, each one's
+  file must be named by such a claim. A function that reads nothing by index, or can't trap, is ticked only where a claim
+  covers it. A row that names only types or constants has nothing to prove and is never ticked.
 - c5. **Count by feature where the library is too large, or to have a first list soon**: `"counted_by":
   "feature"`, with a row for each data type, verb or encoding, those we lack included. The page then says
   "roughly". A list by function replaces it when there is one.

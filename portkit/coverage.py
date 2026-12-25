@@ -28,12 +28,17 @@ import re
 TOP = {'reference', 'counted_by', 'functions'}
 ROW = {'ours', 'tests', 'claims', 'left_out', 'partly'}
 COUNTED = {'function': 'functions', 'feature': 'features'}
-COLUMNS = ('code', 'tests', 'safe', 'right')
-HEADS = {'code': 'code', 'tests': 'tests', 'safe': 'proved safe', 'right': 'proved right'}
-MEANS = ('Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of '
-         'staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. '
-         'A type or a constant has nothing to prove, and is not ticked. '
-         'Computed from the committed list and results, never typed in.')
+SAFETY = ('bounds', 'traps', 'ends')
+COLUMNS = ('code', 'tests', *SAFETY, 'right')
+SUMMARY = ('code', 'tests', 'safe', 'right')
+HEADS = {'code': 'code', 'tests': 'tests', 'bounds': 'proved in bounds', 'traps': 'proved never to trap', 'ends': 'proved to end',
+         'safe': 'proved safe in all three ways', 'right': 'proved right'}
+BEGINS = ('Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were '
+          'compared with the reference or an official test set. ')
+THREE = 'in bounds (every read and write by index stays inside its buffer), never to trap, and always to end'
+ENDS = ('Proved right: that it gives the right answer is proved. A function with no read by index, or nothing that can trap, is ticked '
+        'only where a claim covers it, and a type or a constant has nothing to prove and is not. '
+        'Computed from the committed list and results, never typed in.')
 
 
 def path_of(part):
@@ -78,12 +83,12 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
     missing, partly written and left out; and `faults`, with which nothing is counted. `show` reads a file of
     the port, `claims` is port.json's proofs, `states` each claim's state by its key, `conformance` the committed
     result, `exports` the exports whose committed route cases passed, `library` what used() gives."""
-    out = {'faults': [], 'total': 0, 'planned': 0, 'missing': [], 'partly': {}, 'left_out': {}, **{c: 0 for c in COLUMNS}}
+    out = {'faults': [], 'total': 0, 'planned': 0, 'missing': [], 'partly': {}, 'left_out': {}, **{c: 0 for c in (*COLUMNS, 'safe')}}
     if not isinstance(doc, dict) or set(doc) - {'claims'} != TOP or doc['counted_by'] not in COUNTED or not isinstance(doc['functions'], dict) or not doc['functions']:
         out['faults'].append(f'is not {{reference, counted_by ({" or ".join(COUNTED)}), functions}}, with or without claims')
         return out
     out.update(reference=doc['reference'], counted_by=doc['counted_by'], total=len(doc['functions']))
-    named = {k: f'{part}:{k}' if part else k for k in [*sets['safe'], *sets['right']]}
+    named = {k: f'{part}:{k}' if part else k for keys in sets.values() for k in keys}
     sections = (conformance or {}).get('sections') or {}
     modules = {}
 
@@ -140,10 +145,13 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
         passed = [t for t in row.get('tests', []) if t.startswith('cases/')
                   or all_pass(sections[t.partition('/')[2]] if '/' in t else conformance)]
         out['tests'] += bool(passed)
-        proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
-        proved &= {k for k in proved if any(computes(show(f) or '', n) for f, _, n in (x.partition(':') for x in row['ours']))}
-        for column in ('safe', 'right'):
-            out[column] += bool(proved & set(sets[column]))
+        # A row of several functions is proved where each file that holds one is: half of it would mislead.
+        holding = {f for f, _, n in (x.partition(':') for x in row['ours']) if computes(show(f) or '', n)}
+        proved = {k: set(claims.get(named[k], {}).get('proved', files)) for k in row.get('claims', doc.get('claims', [])) if k in named and states.get(k) == 'proved'}
+        ticked = {c for c in (*SAFETY, 'right') if holding and holding <= set().union(*(proved[k] for k in sets[c] if k in proved))}
+        for c in ticked:
+            out[c] += 1
+        out['safe'] += ticked >= set(SAFETY)
     return out
 
 
@@ -174,7 +182,8 @@ def block(s):
            + (f', of which {s["planned"]} are planned here' if both else '') + '.', '',
            f'| | of all {rows} |' + (' of the planned ones |' if both else ''), '|---|---|' + ('---|' if both else '')]
     out += [f'| {HEADS[c].capitalize()} | {cell(s[c], s["total"])} |' + (f' {cell(s[c], s["planned"])} |' if both else '') for c in COLUMNS]
-    out += ['', MEANS]
+    out += ['', f'{BEGINS}The three proofs of safety are counted apart: {THREE}. All three hold of {cell(s["safe"], s["total"])}, '
+            f'which is the one figure the results page gives. {ENDS}']
     if s['missing']:
         out += ['', f'**Not written yet:** {", ".join(f"`{x}`" for x in s["missing"])}.']
     if s['partly']:

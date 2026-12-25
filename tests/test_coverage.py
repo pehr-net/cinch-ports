@@ -43,12 +43,34 @@ class Figures(unittest.TestCase):
         s = standing()
         self.assertEqual(s['faults'], [])
         self.assertEqual({k: s[k] for k in ('total', 'planned', *coverage.COLUMNS)},
-                         {'total': 6, 'planned': 5, 'code': 3, 'tests': 1, 'safe': 2, 'right': 1})
+                         {'total': 6, 'planned': 5, 'code': 3, 'tests': 1, 'bounds': 2, 'traps': 0, 'ends': 0, 'right': 1})
+        self.assertEqual(s['safe'], 0, 'one of three proofs is not safety')
         self.assertEqual((s['missing'], list(s['partly']), list(s['left_out'])), (['later'], ['half'], ['never']))
 
     def test_a_claim_not_proved_now_ticks_nothing(self):
         s = standing(states={**STATES, 'parser/bounds': 'stale', 'parser/validator-matches-spec': 'partial'})
-        self.assertEqual((s['safe'], s['right']), (0, 0))
+        self.assertEqual((s['bounds'], s['right']), (0, 0))
+
+    def test_safe_is_all_three_and_a_limit_on_size_is_none_of_them(self):
+        keys = ['parser/bounds', 'parser/no-fault', 'parser/terminates']
+        claims = {**CLAIMS, **{k: {'claim': 'x', 'proved': ['lib/read.cinch']} for k in (*keys, 'kernel/bounded-output')}}
+        for named, figures in ((keys, (2, 2, 2, 2)), (keys[:2] + ['kernel/bounded-output'], (2, 2, 0, 0))):
+            s = standing({**DOC, 'claims': named, 'functions': {n: {'ours': [f'lib/read.cinch:{n}']} for n in ('parse', 'to-text')}},
+                         {k: 'proved' for k in claims}, claims=claims)
+            self.assertEqual((s['faults'], *(s[c] for c in (*coverage.SAFETY, 'safe'))), ([], *figures))
+
+    def test_a_row_of_two_functions_is_proved_only_where_both_are(self):
+        files = {**FILES, 'lib/other.cinch': 'export other\n\nother: I64 -> I64\n'}
+        for proved, ticked in ((['lib/read.cinch'], 0), (list(files), 1)):
+            s = coverage.standing({**DOC, 'functions': {'f': {'ours': ['lib/read.cinch:parse', 'lib/other.cinch:other']}}}, files.get,
+                                  {'parser/bounds': {'claim': 'x', 'proved': proved}}, STATES, SETS['coverage'])
+            self.assertEqual((s['faults'], s['bounds']), ([], ticked))
+
+    def test_every_key_of_a_function_ticks_a_row_or_is_listed_as_ticking_none(self):
+        listed = {k for keys in SETS['coverage'].values() for k in keys}
+        self.assertEqual({k for kind in ('parser', 'crypto', 'kernel') for k in SETS['kinds'][kind]} - listed,
+                         {'parser/round-trip', 'parser/non-malleable', 'parser/single-fetch', 'crypto/secret-independence',
+                          'crypto/spec-passes-kat', 'kernel/round-trip'})
 
     def test_a_skipped_section_ticks_nothing(self):
         doc = copy.deepcopy(DOC)
@@ -58,11 +80,11 @@ class Figures(unittest.TestCase):
     def test_a_type_or_a_constant_has_no_proof_to_tick(self):
         doc = copy.deepcopy(DOC)
         doc['functions'] = {n: {'ours': [f'lib/read.cinch:{n}']} for n in ('parse', 'to-text', 'star', 'Version')}
-        self.assertEqual((standing(doc)['code'], standing(doc)['safe']), (4, 2))
+        self.assertEqual((standing(doc)['code'], standing(doc)['bounds']), (4, 2))
 
     def test_a_part_names_its_own_claims(self):
         self.assertTrue(any('no claim lz4:parser/bounds' in f for f in standing(part='lz4')['faults']))
-        self.assertEqual(standing(part='lz4', claims={f'lz4:{k}': v for k, v in CLAIMS.items()})['safe'], 2)
+        self.assertEqual(standing(part='lz4', claims={f'lz4:{k}': v for k, v in CLAIMS.items()})['bounds'], 2)
 
     def test_a_percentage_is_rounded_down(self):
         self.assertEqual(coverage.cell(199, 200), '99% (199 of 200)')
@@ -85,7 +107,7 @@ class Library(unittest.TestCase):
             return coverage.standing(doc, self.FILES.get, claims or {}, {k: 'proved' for k in claims or {}}, SETS['coverage'], library=library)
         self.assertEqual((of()['faults'], of()['code']), ([], 1))
         doc['claims'] = ['parser/bounds']
-        self.assertEqual((of({'parser/bounds': {'claim': 'x'}})['faults'], of({'parser/bounds': {'claim': 'x'}})['safe']), ([], 0))
+        self.assertEqual((of({'parser/bounds': {'claim': 'x'}})['faults'], of({'parser/bounds': {'claim': 'x'}})['bounds']), ([], 0))
         doc['functions']['f']['ours'] = ['lib/crypto/sig.cinch:gone']
         self.assertIn('no program here uses', of()['faults'][-1])
 
@@ -118,7 +140,8 @@ class Refusals(unittest.TestCase):
 class Page(unittest.TestCase):
     def test_the_block_names_what_is_missing_and_is_replaced_in_place(self):
         text = coverage.block(standing())
-        for said in ('50% (3 of 6)', '60% (3 of 5)', '`later`', '`half`: no builds', '`never`: the format has none'):
+        for said in ('50% (3 of 6)', '60% (3 of 5)', '`later`', '`half`: no builds', '`never`: the format has none',
+                     '| Proved in bounds | 33% (2 of 6)', 'All three hold of 0% (0 of 6)'):
             self.assertIn(said, text)
         once = coverage.put('# Port\n', text)
         self.assertEqual(coverage.put(once, text), once)
