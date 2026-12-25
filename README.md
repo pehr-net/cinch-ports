@@ -27,6 +27,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
 | `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
+| `candidates.md` | The libraries to port, by popularity: what qualifies, the list, and what is left out ([candidates.md](candidates.md)) |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 | `tests/` | The kit's own tests, standard library only: `python3 -m unittest discover -s tests`, or `python3 -m pytest` (pyproject.toml points it at `tests/`, so a copy of the kit under `scratch/` is never collected) |
@@ -53,10 +54,12 @@ lettered so a step can be cited (m4, c2).
 
 ### m1. Choose what to port
 
-A good candidate:
+Take the first library in [candidates.md](candidates.md) with no port. The list holds the
+libraries that qualify, by popularity. A good candidate:
 
-- a1. exists on both crates.io and PyPI, as a library people use, so there is a Rust crate and
-  a Python package to measure against (the Python one is often C or C++ underneath: say so);
+- a1. has a native Rust crate and a Python version in any language but Rust, two code bases that
+  do not run the same code, so there are two implementations to measure against (the Python one
+  is often C or C++ underneath: say so);
 - a2. has a conformance suite or a set of gold files maintained by the format's own project,
   so correctness is judged by someone else's tests, not ours;
 - a3. carries a permissive licence (Apache-2.0, MIT, BSD) for whatever you will port code
