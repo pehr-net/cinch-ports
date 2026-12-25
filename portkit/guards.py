@@ -224,7 +224,7 @@ def edited(text, e):
 SEED_REFUSALS = re.compile(
     r'needs `Dec` evidence or a branch fact|\bobligation disproved:|of this call is false: its arguments'
     r'|cannot prove `FixedArray` index bounds|is not proved terminating|termination proof failed for|must terminate:'
-    r'|tactic (plan )?`[^`]+` could not prove|obligation status: (unsupported|timeout)')
+    r'|tactic (plan )?`[^`]+` (could not prove|disproved)\b|obligation status: (unsupported|timeout)')
 
 
 def seed_answer(code, output):
