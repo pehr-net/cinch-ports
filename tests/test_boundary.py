@@ -21,6 +21,11 @@ SOURCE = r"""
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+static void each(uint8_t *to, const uint8_t *from, int64_t n) {   /* a stack frame for each byte */
+  volatile uint8_t byte = *from;
+  if (n > 1) each(to + 1, from + 1, n - 1);
+  *to = byte;
+}
 int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
 #ifndef TAKES_NULL
   if (!in || !out) { fputs("cinchruntime: a foreign boundary contract was violated: null pointer\n", stderr); _exit(71); }
@@ -30,7 +35,11 @@ int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
 #endif
   if (!in || len < 0) len = 0;
   uint8_t *own = malloc(len + 1);
+#ifdef FRAME_A_BYTE
+  if (len) each(own, in, len);
+#else
   memcpy(own, in ? in : (const uint8_t *)"", len);
+#endif
 #ifdef READS_TWICE
   usleep(200); memcpy(own, in, len / 2);
 #endif
@@ -101,7 +110,8 @@ class Boundary(unittest.TestCase):
     def test_each_planted_fault_is_found(self):
         for plant, words in (('TAKES_NULL', 'with input null: exit'), ('TRUSTS_LENGTH', 'with length -1'),
                              ('WRITES_ANYWAY', 'the buffer after room for'), ('PAST_THE_END', 'after room for exactly'),
-                             ('NO_COPY', 'written over input'), ('WRITES_INPUT', 'input after the calls')):
+                             ('NO_COPY', 'written over input'), ('WRITES_INPUT', 'input after the calls'),
+                             ('FRAME_A_BYTE', 'the process ended')):
             with self.subTest(plant):
                 code, said = self.tried(plant)
                 self.assertEqual(code, 1, said)

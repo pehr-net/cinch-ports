@@ -473,10 +473,12 @@ user would install: the wheel in a new virtual environment that holds nothing el
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
 fails when an answer is wrong, the two languages disagree, or either leaks. After the cases it calls
 each export as a C program could, with null pointers, false lengths, too little room, buffers that
-overlap and memory another thread rewrites (portkit/boundary.py, which needs nothing from the
-port). A null pointer must stop the process with the message of Cinch's runtime, before the
-library touches memory: that is how an export refuses one. The one thing it can't show is a length longer than the memory lent: no library can see
-that, so it stays the caller's promise. The result comes back
+overlap, memory another thread rewrites and 16 MiB of input on a stack of 2 MiB
+(portkit/boundary.py, which needs nothing from the port). A null pointer must stop the process with
+the message of Cinch's runtime, before the library touches memory: that is how an export refuses
+one. The large input may be answered or refused, but must not end the process, as a copy or a
+reader that takes a stack frame for each byte does. The one thing it can't show is a length longer
+than the memory lent: no library can see that, so it stays the caller's promise. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 
 Done: `run.py exports` passes, its result is committed, and the README says what is left out.

@@ -17,6 +17,9 @@ and its first that is refused:
     kept      the memory lent as input is as it was after every call
     threads   a bytearray that another thread rewrites during the calls gives the answer for the
               one content or for the other, never for a mixture
+    large     an input of 16 MiB, the case's own bytes over and over, is answered or refused by an
+              export called on a stack of 2 MiB, what a Rust thread has: a copy or a reader that
+              takes a stack frame for each byte ends the process. Each in a process of its own
 
 A length longer than the memory lent is the caller's fault and cannot be seen from the callee, so
 no case passes one. Prints a line per export; exit status 1 when one does not hold.
@@ -40,6 +43,9 @@ SPARE = 64          # bytes past the room lent, which no call may touch
 SMALL = 1 << 16     # input bytes: a case above this is passed over while a smaller one exists
 THREAD_SECONDS = 5
 THREAD_CALLS = 20   # calls during which the other thread wrote
+LARGE = 1 << 24     # input bytes, over eight times the bytes of STACK
+STACK = 1 << 21
+LARGE_SECONDS = 120
 C = {'i8': ctypes.c_int8, 'i16': ctypes.c_int16, 'i32': ctypes.c_int32, 'i64': ctypes.c_int64,
      'u8': ctypes.c_uint8, 'u16': ctypes.c_uint16, 'u32': ctypes.c_uint32, 'u64': ctypes.c_uint64,
      'f32': ctypes.c_float, 'f64': ctypes.c_double, 'ptr': ctypes.c_void_p, 'bool': ctypes.c_bool}
@@ -153,12 +159,53 @@ def edges(raw, values):
     return faults, calls
 
 
+def alone(case, check, place):
+    """The command that makes one call in a process of its own, which the call may end."""
+    return [sys.executable, '-I', __file__, *sys.argv[1:3], case, check, str(place)]
+
+
+def larges(raw, name, case):
+    """The faults of one export given a large input for each byte string in turn."""
+    faults, tried = [], 0
+    for i, arg in enumerate(raw.args):
+        if arg['kind'] != 'bytes':
+            continue
+        tried += 1
+        what = f'{name} with {arg["name"]} of {LARGE} bytes on a stack of {STACK}'
+        try:
+            r = subprocess.run(alone(case, 'large', i), capture_output=True, text=True, check=False, timeout=LARGE_SECONDS)
+        except subprocess.TimeoutExpired:
+            faults.append(f'{what}: no answer in {LARGE_SECONDS} s, so nothing was shown')
+            continue
+        if r.returncode or 'answered' not in r.stdout:
+            faults.append(f'{what}: the process ended, exit {r.returncode}: {r.stderr.strip()[:200]}')
+    return faults, tried
+
+
+def large(module, name, values, i):
+    """One call through the loader, on a thread with a small stack, argument `i` made large."""
+    unit = values[i] or b'\0'
+    values = [*values[:i], (unit * (LARGE // len(unit) + 1))[:LARGE], *values[i + 1:]]
+
+    def ask():
+        try:
+            got = getattr(module, name)(*values)
+        except module.CinchError as e:
+            got = f'refused {e.code}'
+        print('answered', told(got))
+
+    threading.stack_size(STACK)
+    caller = threading.Thread(target=ask)
+    caller.start()
+    caller.join()
+
+
 def nulls(raw, name, case):
     """The faults of one export given a null pointer in each place that takes one."""
     faults = []
     places = [(a['name'], a['params'][0]) for a in raw.args if a['kind'] == 'bytes'] + ([('out', raw.out[0])] if raw.out else [])
     for what, at in places:
-        r = subprocess.run([sys.executable, '-I', __file__, *sys.argv[1:3], case, str(at)], capture_output=True, text=True, check=False)
+        r = subprocess.run(alone(case, 'null', at), capture_output=True, text=True, check=False)
         if r.returncode == 0 or NULL_REFUSED not in r.stderr:
             faults.append(f'{name} with {what} null: exit {r.returncode}, and not by the runtime\'s refusal: {r.stderr.strip()[-200:]}')
     return faults, len(places)
@@ -229,14 +276,17 @@ def main():
         return [a if not isinstance(a, dict) else (cases / a['file']).read_bytes() if 'file' in a else bytes.fromhex(a['hex'])
                 for a in case['args']]
 
-    if len(sys.argv) > 3:   # nulls, in a process of its own: one call, a null pointer at one place
+    if len(sys.argv) > 3:   # one call in a process of its own (`alone`)
         case = next(c for c in listed if c['name'] == sys.argv[3])
+        if sys.argv[4] == 'large':
+            large(module, case['export'], given(case), int(sys.argv[5]))
+            return 0
         raw = Raw(library, manifest.get('runtime', {}), next(e for e in manifest['exports'] if e['name'] == case['export']))
         words, _held = raw.words(given(case))
         if raw.out:
             room = ctypes.create_string_buffer(1)
             words[raw.out[0]], words[raw.out[1]] = ctypes.addressof(room), 1
-        words[int(sys.argv[4])] = None
+        words[int(sys.argv[5])] = None
         raw.entry(*words)
         return 0
     faulthandler.enable()
@@ -258,6 +308,9 @@ def main():
             faults += [f'{case["name"]}: {f}' for f in found]
             calls += made
         found, made = nulls(raw, name, picked[0]['name'])
+        faults += found
+        calls += made
+        found, made = larges(raw, name, picked[0]['name'])
         faults += found
         calls += made
         found, during = threads(module, name, given(picked[0]))
