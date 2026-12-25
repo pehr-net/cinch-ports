@@ -2,13 +2,13 @@
 
 # Cinch Ports: results
 
-**Preliminary.** The figures of cinch-arrow, cinch-parquet, cinch-ml-dsa, cinch-slh-dsa are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
+**Preliminary.** The figures of cinch-arrow, cinch-parquet are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
 
 Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: below 1, Cinch is faster. It is the median over rounds of the two times measured in the same round of one process. The chart shows every round and each median's 95% interval; the line under the cases says which differences are significant. A figure holds for its machine and compiler, which every row names.
 
 Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with Cinch's own `cinch build` may be slower than these figures. Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it.
 
-![Cinch Ports: Cinch is 3.1x slower than the Rust crate and about as fast as the Python package, geometric mean over 6 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25 · Preliminary, not all reviewed](results.svg)
+![Cinch Ports: Cinch is 3.1x slower than the Rust crate and 1.2x faster than the Python package, geometric mean over 5 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25 · Preliminary, not all reviewed](results.svg)
 
 Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
 
@@ -31,8 +31,8 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-compression/zstd | Zstandard | conformant | 31380 of 31380 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25, small inputs only |  |  |  |
 | cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
 | cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25, small inputs only |  |  |  |
-| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25, small inputs only | 2026-12-25 on cincha, `dd48b4847` | 3.51 | 4.81 |
-| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25, small inputs only | 2026-12-25 on cincha, `dd48b4847` | 2.93 | 2.23 |
+| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25, small inputs only | 2026-12-25 on chatg, `dd48b4847` | 3.42 | 3.48 |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25, small inputs only |  |  |  |
 | cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 32 cases, 2026-12-25, stale |  |  |  |
 | cinch-unicode | Unicode normalization | started | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 340 cases, 2026-12-25 |  |  |  |
 | cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | unchecked |  |  |  |
@@ -43,7 +43,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-nats | NATS client protocol | started | - | 0 pending | 0 | 25 cases, 2026-12-25, stale |  |  |  |
 | cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25 |  |  |  |
 | cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 0 | - |  |  |  |
-| **all ports** |  | | | | | | chatg, cincha; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.05** | **1.04** |
+| **all ports** |  | | | | | | chatg; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.06** | **0.834** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
 
@@ -72,37 +72,19 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 | cinch-parquet | decompress every page of the gzip-compressed file, decoding nothing (pages:gzip) | chatg, 12 cores | `e5cec2255` + 13 patches | 34008 | 371 |  |
 | cinch-parquet | read the lz4-compressed file into Arrow (read:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 252 | 4.84 | 3.68 |
 | cinch-parquet | decompress every page of the lz4-compressed file, decoding nothing (pages:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 120 | 12.0 |  |
-| cinch-ml-dsa | make 25 ML-DSA-44 key pairs, each from a 32-byte seed (keygen/44) | cincha, 8 cores | `dd48b4847` | 7.41 | 3.54 | 8.09 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-44 (sign/44) | cincha, 8 cores | `dd48b4847` | 27.4 | 4.94 | 8.98 |
-| cinch-ml-dsa | verify one ML-DSA-44 signature of a 1 KiB message 25 times (verify/44) | cincha, 8 cores | `dd48b4847` | 5.21 | 5.42 | 6.48 |
-| cinch-ml-dsa | make 25 ML-DSA-65 key pairs, each from a 32-byte seed (keygen/65) | cincha, 8 cores | `dd48b4847` | 11.3 | 3.31 | 7.49 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-65 (sign/65) | cincha, 8 cores | `dd48b4847` | 16.7 | 5.04 | 3.29 |
-| cinch-ml-dsa | verify one ML-DSA-65 signature of a 1 KiB message 25 times (verify/65) | cincha, 8 cores | `dd48b4847` | 6.01 | 5.18 | 5.32 |
-| cinch-ml-dsa | make 25 ML-DSA-87 key pairs, each from a 32-byte seed (keygen/87) | cincha, 8 cores | `dd48b4847` | 15.7 | 2.96 | 7.63 |
-| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-87 (sign/87) | cincha, 8 cores | `dd48b4847` | 42.7 | 4.17 | 7.35 |
-| cinch-ml-dsa | verify one ML-DSA-87 signature of a 1 KiB message 25 times (verify/87) | cincha, 8 cores | `dd48b4847` | 8.56 | 4.94 | 4.89 |
-| cinch-ml-dsa | make 1 MiB of SHAKE128 output from 34 bytes, 4 times (shake128/squeeze) | cincha, 8 cores | `dd48b4847` | 7.35 | 1.16 | 1.13 |
-| cinch-ml-dsa | hash 1 MiB with SHAKE256, 4 times (shake256/absorb) | cincha, 8 cores | `dd48b4847` | 16.9 | 1.70 | 1.66 |
-| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, small signatures) (keygen/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 135 | 5.38 | 3.84 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, small signatures) (sign/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 1002 | 5.10 | 3.53 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, small signatures) (verify/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 10.6 | 5.14 | 3.60 |
-| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, fast signing) (keygen/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 1.72 | 3.98 | 2.95 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, fast signing) (sign/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 40.1 | 4.19 | 3.20 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, fast signing) (verify/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 20.9 | 4.14 | 3.13 |
-| cinch-slh-dsa | make one key pair (SHA-2, 256-bit, small signatures) (keygen/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 88.4 | 4.12 | 3.04 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 256-bit, small signatures) (sign/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 1509 | 4.39 | 2.97 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 256-bit, small signatures) (verify/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 19.4 | 4.41 | 2.80 |
-| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, small signatures) (keygen/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 215 | 1.92 | 1.61 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, small signatures) (sign/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 1577 | 1.95 | 1.51 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, small signatures) (verify/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 15.5 | 1.84 | 1.60 |
-| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, fast signing) (keygen/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 3.14 | 1.90 | 1.51 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, fast signing) (sign/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 71.5 | 2.09 | 1.58 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, fast signing) (verify/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 42.9 | 1.99 | 1.63 |
-| cinch-slh-dsa | make one key pair (SHAKE, 256-bit, small signatures) (keygen/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 164 | 1.74 | 1.47 |
-| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 256-bit, small signatures) (sign/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 2395 | 1.89 | 1.58 |
-| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 256-bit, small signatures) (verify/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 25.5 | 1.79 | 1.52 |
+| cinch-ml-dsa | make 25 ML-DSA-44 key pairs, each from a 32-byte seed (keygen/44) | chatg, 12 cores | `dd48b4847` | 5.45 | 3.72 | 6.28 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-44 (sign/44) | chatg, 12 cores | `dd48b4847` | 17.3 | 4.65 | 6.63 |
+| cinch-ml-dsa | verify one ML-DSA-44 signature of a 1 KiB message 25 times (verify/44) | chatg, 12 cores | `dd48b4847` | 3.64 | 5.65 | 4.71 |
+| cinch-ml-dsa | make 25 ML-DSA-65 key pairs, each from a 32-byte seed (keygen/65) | chatg, 12 cores | `dd48b4847` | 7.86 | 3.24 | 4.67 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-65 (sign/65) | chatg, 12 cores | `dd48b4847` | 10.7 | 4.75 | 2.53 |
+| cinch-ml-dsa | verify one ML-DSA-65 signature of a 1 KiB message 25 times (verify/65) | chatg, 12 cores | `dd48b4847` | 4.24 | 5.21 | 3.40 |
+| cinch-ml-dsa | make 25 ML-DSA-87 key pairs, each from a 32-byte seed (keygen/87) | chatg, 12 cores | `dd48b4847` | 11.5 | 3.09 | 4.89 |
+| cinch-ml-dsa | sign a 1 KiB message 25 times with ML-DSA-87 (sign/87) | chatg, 12 cores | `dd48b4847` | 27.6 | 3.95 | 5.31 |
+| cinch-ml-dsa | verify one ML-DSA-87 signature of a 1 KiB message 25 times (verify/87) | chatg, 12 cores | `dd48b4847` | 5.84 | 4.99 | 2.79 |
+| cinch-ml-dsa | make 1 MiB of SHAKE128 output from 34 bytes, 4 times (shake128/squeeze) | chatg, 12 cores | `dd48b4847` | 5.07 | ≈ 1.03 | 1.06 |
+| cinch-ml-dsa | hash 1 MiB with SHAKE256, 4 times (shake256/absorb) | chatg, 12 cores | `dd48b4847` | 11.0 | 1.51 | 1.50 |
 
-Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs).
+Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs) except those marked ≈.
 
 ## Proofs
 
@@ -493,8 +475,8 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-compression/zstd](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
 - [cinch-compression/brotli](https://github.com/pehr-net/cinch-compression): no checkout given
 - [cinch-compression/bzip2](https://github.com/pehr-net/cinch-compression): no record committed at `origin/main` yet
-- [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa) at `f1654f2ff` (origin/main): `bench/results/2026-12-25T0612-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
-- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa) at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
+- [cinch-ml-dsa](https://github.com/pehr-net/cinch-ml-dsa) at `aefb76a5a` (origin/main): `bench/results/2026-12-25T0725-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-slh-dsa](https://github.com/pehr-net/cinch-slh-dsa): no record committed at `origin/speed/no-cincha` yet
 - [cinch-semver](https://github.com/pehr-net/cinch-semver): no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
