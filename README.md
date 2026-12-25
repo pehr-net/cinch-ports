@@ -1060,7 +1060,7 @@ Roles in full: `ported-from`, `format-spec`, `reference`, `conformance-suite`, `
 `bench-data` (we time on its files).
 
 Fetch steps read their pins from this file rather than writing them again elsewhere, and each
-bench record copies `repo`, `tag`, `commit` and `roles`.
+bench record copies `repo`, `tag`, `commit` and `roles`, or an archive's `url`, `sha256` and `roles`.
 
 ## upstream-ledger.json
 

@@ -69,12 +69,13 @@ def git(tree, *args):
 def upstreams(path):
     """The port's upstream pins from its upstream.json (the kit's README, "upstream.json"):
     {name: {"repo", "tag", "commit", "roles"}}, so a record says which upstream it was measured
-    against. {} when the port has no upstream.json."""
+    against; one pinned as an archive has null for repo and commit, and its url and sha256. {} when
+    the port has no upstream.json."""
     try:
         doc = json.loads(Path(path).read_text())
     except FileNotFoundError:
         return {}
-    return {name: {k: u.get(k) for k in ("repo", "tag", "commit", "roles")}
+    return {name: {k: u.get(k) for k in ("repo", "tag", "commit", "roles")} | {k: u[k] for k in ("url", "sha256") if k in u}
             for name, u in doc["upstreams"].items()}
 
 

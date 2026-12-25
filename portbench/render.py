@@ -463,7 +463,11 @@ def upstreams_line(ctx):
     """The port's upstream pins, from the record (the kit's README, "upstream.json");
     nothing for a record written before records carried them."""
     ups = ctx.get("upstreams") or {}
-    pins = [f"{n} {u.get('tag') or ''} `{u['commit'][:9]}`".replace("  ", " ") for n, u in ups.items()]
+    def pin(u):
+        if u["commit"]:
+            return f"`{u['commit'][:9]}`"
+        return f"(an archive, sha256 `{u['sha256'][:9]}`)" if u.get("sha256") else "(an archive)"
+    pins = [f"{n} {u.get('tag') or ''} {pin(u)}".replace("  ", " ") for n, u in ups.items()]
     return f"- Upstream: {', '.join(pins)}\n" if pins else ""
 
 
