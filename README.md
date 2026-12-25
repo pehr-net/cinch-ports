@@ -996,7 +996,7 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   only one machine can take goes there and says so; one no machine can take is refused,
   naming what each lacks; a machine that does not answer is skipped. `--target` names one,
   and a build step is refused there too, before anything ships or waits, when it lacks the
-  compilers or does not answer (`--sh` always goes); a site's runner may set `absent` to add what
+  compilers or does not answer (a `--sh` line that names neither `$CINCH...` nor a `steps/` script always goes); a site's runner may set `absent` to add what
   the machine has and the command that makes the rest. `run.py --stop` with no target asks every
   machine. The runner sees only the compilers it is configured with, so a run whose own script
   reads another tree by path names its `--target`. A shared queue across hosts would replace this;
