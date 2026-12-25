@@ -309,8 +309,19 @@ def impl_label(name, impl):
     return f"{name} ({', '.join(bits)})"
 
 
+def both_checks(summary, case, other):
+    """What Cinch and `other` each check of the case's input, or None where the port has not stated it of both."""
+    said = record.checks_of(summary.context.get("checks") or {}, case.name)
+    ours, theirs = said.get(summary.cinch()), said.get(other)
+    return (ours["checks"], theirs["checks"]) if ours and theirs else None
+
+
 def input_note(summary, case, other):
-    """Where Cinch and `other` read the case's input differently, the sentence that says so."""
+    """Where Cinch and `other` check different things of the case's input, the sentence that says so."""
+    if both := both_checks(summary, case, other):
+        ours, theirs = ([c for c in a if c not in b] for a, b in (both, both[::-1]))
+        said = [f"{who} checks {' and '.join(what)}, which {whom} does not" for who, what, whom in ((other, theirs, "Cinch"), ("Cinch", ours, other)) if what]
+        return f"in {case.name}, {', and '.join(said)}" if said else ""
     a, b = case.inputs.get(summary.cinch()), case.inputs.get(other)
     if a and b and a != b:
         return f"in {case.name}, Cinch reads {a} input and {other} {b}"
@@ -413,7 +424,22 @@ def results_table(summary):
         out += "\n\n" + line
     if notes:
         out += "\n\nNot like for like: " + "; ".join(sorted(notes)) + "."
-    return out
+    unread = sorted({n for case in summary.cases for n in case.comparisons if not both_checks(summary, case, n)})
+    if unread:
+        out += ("\n\nWhether Cinch and " + " or ".join(map(quoted, unread)) + " check the same things of their input has not been read "
+                "in the source for every case, so part of a difference may be work one of them does not do.")
+    return out + checks_lines(summary)
+
+
+def checks_lines(summary):
+    """What each implementation checks of its input, by case, and where in its source that was read."""
+    table = summary.context.get("checks") or {}
+    if not table:
+        return ""
+    return "\n\nWhat each checks of its input:\n\n" + "\n".join(
+        f"- {'every other case' if case == '*' and len(table) > 1 else 'every case' if case == '*' else f'`{case}`'}, {impl}: "
+        f"{', '.join(said['checks']) or 'nothing'} (read in the source, {said['read']})"
+        for case, impls in table.items() for impl, said in impls.items())
 
 
 def chart(summary, path):
@@ -536,9 +562,10 @@ def check_copy(port_dir):
 def records(port_dir):
     pj = port_dir / "port.json"
     doc = json.loads(pj.read_text()) if pj.is_file() else None
+    said = port_dir / "bench" / "checks.json"
     out = []
     for path in sorted((port_dir / "bench" / "results").glob("*.json")):
-        out.append((path.name, an.words(an.summarise(an.load(path.read_text(), str(path))), doc)))
+        out.append((path.name, an.checks(an.words(an.summarise(an.load(path.read_text(), str(path))), doc), said.read_text() if said.is_file() else None)))
     out.sort(key=lambda r: r[1].context["date"], reverse=True)
     return out
 

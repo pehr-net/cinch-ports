@@ -270,9 +270,21 @@ route in the record, never the competitor itself, and the README says what it st
 Every case prints one line per call (case, implementation, nanoseconds, answer), and the rounds
 interleave the implementations, so a disturbance on the machine reaches all of them. Run 21
 rounds and drop the first as warm-up: with 20 measured, the median's 95% interval is narrower
-than the range. Say for each case whether each implementation reads its input verified (checked
-first, or proved in bounds, as Cinch's readers are) or trusted (read as known good); where they
-differ the comparison is not like for like, and the report says so.
+than the range.
+
+**Both sides check the same things of their input, or the report says what differs.** One word, such as
+"validates", hides the difference: two readers can both check offsets while only one counts the nulls.
+
+- e7. Read in each library's source, at the version you measure, what the calls you time check: lengths and
+  offsets, text encoding, checksums, null counts, required fields, limits. Its documentation is not enough, and
+  nor is a default you assume; look for the option that turns a check off.
+- e8. Write it in `bench/checks.json`, for each case and each implementation, with where you read it and at
+  which version. The record takes a copy, and the reports name the differences from it, in either direction
+  (portbench's README, "What each side checks").
+- e9. Make them equal where you can: call the checked form of both, or the unchecked form of both. Where neither
+  library can be made to match, the difference stays in the report.
+- e10. A difference found after a record was made goes in `bench/checks.json` and the README the same day; the next
+  record is made equal.
 
 Python competitors come as wheels: a fetch step downloads them (`pip download --only-binary=:all:
 --no-deps -d "$PORT_SRC/wheels" NAME==VERSION`), a build step makes a venv in `$PORT_CACHE` from
@@ -508,7 +520,8 @@ a function a more exact type, the other wraps it.
   that both are right; where no independent judge is known, the README says that;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
   and the README's speed section is rendered from it, labelled Preliminary until
-  the record is reviewed (m7);
+  the record is reviewed (m7); `bench/checks.json` says what each side checks of its input, and the record is
+  made with both sides checking the same things, or the README says why they can't (e7 to e10);
 - g4. friction items are filed with numbers, and the README cites them;
 - g5. README, NOTICE and LICENSE are as m9 says;
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both

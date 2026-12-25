@@ -136,6 +136,10 @@ def find_record(entry):
             best = (name, s, cases)
     if best:
         name, entry.summary, entry.cases = best
+        try:
+            an.checks(entry.summary, at(repo, ref)[0]("bench/checks.json"))
+        except ValueError as e:
+            entry.problems.append(str(e))
         entry.record = Path(name).name
         entry.commit = git(repo, "log", "-1", "--format=%h", "--abbrev=9", ref, "--", name).strip()
 
@@ -351,6 +355,7 @@ class Speed:
     comparisons: list = field(default_factory=list)
     means: dict = field(default_factory=dict)    # entry name -> {role: geometric mean}
     notes: dict = field(default_factory=dict)    # entry name -> [not like for like]
+    checks: dict = field(default_factory=dict)   # entry name -> {role: what a mean's reader must know of the two sides' checks}
 
 
 def speed(entries):
@@ -358,17 +363,19 @@ def speed(entries):
     for e in entries:
         s, ctx = e.summary, e.summary.context
         ratios = {role: [] for role in ROLES}
-        notes = set()
+        notes, unread = {}, set()
         for case in e.cases:
             heads = {role: headline(s, case, role) for role in ROLES}
             comps = {role: case.comparisons.get(heads[role]) if heads[role] else None for role in ROLES}
             for role, c in comps.items():
                 if c:
                     ratios[role].append(c.ratio.median)
-            trusting = [heads[r] for r in ROLES if heads[r] and render.input_note(s, case, heads[r])]
-            if trusting:
-                notes.add(f"{case.name}: Cinch reads {case.inputs[s.cinch()]} input, "
-                          f"{' and '.join(trusting)} {case.inputs[trusting[0]]}")
+            for role in ROLES:
+                if heads[role] and (said := render.input_note(s, case, heads[role])):
+                    # One sentence for the cases it holds of.
+                    notes.setdefault((role, said.partition(", ")[2]), []).append(case.name)
+                if comps[role] and not render.both_checks(s, case, heads[role]):
+                    unread.add(role)
             out.case_rows.append(
                 f"| {e.name} | {render.case_label(s, case)} | {ctx['machine']}, {ctx['num_cpus']} cores | {short_compiler(ctx, brief=True)} | "
                 f"{an.fmt(case.times[s.cinch()].median)} | {render.ratio_cell(comps['rust'])} | {render.ratio_cell(comps['python'])} |")
@@ -379,7 +386,8 @@ def speed(entries):
             if points:  # a case no competitor ran against Cinch has no ratio to draw
                 out.chart_rows.append((f"{e.name}: {tally_label(s, case)}", points))
         out.means[e.name] = {role: gmean(v) for role, v in ratios.items()}
-        out.notes[e.name] = sorted(notes)
+        out.notes[e.name] = [what + (f" (in {', '.join(names)})" if len(names) < len(e.cases) else "") for (_, what), names in notes.items()]
+        out.checks[e.name] = {role: "not like for like" if any(r == role for r, _ in notes) else "checks not compared" if role in unread else "" for role in ROLES}
     return out
 
 
@@ -619,11 +627,17 @@ def write(out, entries, public):
     chart(sp, timed, out / "results.svg", edit)
     unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
     patched = render.patched_note([e.summary.context for e in timed], [e.name for e in timed])
-    note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + "."
+    note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + ". What of a ratio is due to that has not been measured."
             if any(sp.notes.values()) else "")
+    if any("checks not compared" in c.values() for c in sp.checks.values()):
+        note += " Checks not compared: what the two sides check of their input has not been read in both sources, so part of the ratio may be work one of them does not do."
+
+    def mean(name, role):
+        said = sp.checks.get(name, {}).get(role)
+        return g(sp.means[name][role]) + (f" ({said})" if said and sp.means[name][role] else "") if name in sp.means else ""
     if public:
         rows = [f"| {e.name} | {e.summary.context['machine']} | {short_compiler(e.summary.context)} | "
-                f"{g(sp.means[e.name]['rust'])} | {g(sp.means[e.name]['python'])} |" for e in timed]
+                f"{mean(e.name, 'rust')} | {mean(e.name, 'python')} |" for e in timed]
         ports = (f"**Each port against its Rust crate and its Python package, `{reference(timed)}`: Cinch's time over "
                  f"theirs, the geometric mean over the port's cases, as a time ratio.**\n\n"
                  "| port | machine | compiler | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n|---|---|---|---|---|\n"
@@ -633,11 +647,11 @@ def write(out, entries, public):
     else:
         rows = []
         for e in entries:
-            m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
+            ctx = e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
             keys = each_line(e, lambda x: f"{x.proofs['proved']}" + (held(x.proofs) if x.proofs["proved"] else "") if x.proofs else NONE)
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {each_line(e, conformance_cell)} | {upstream_cell(e)} | "
-                        f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
+                        f"{keys} | {callable_cell(e)} | {run} | {mean(e.name, 'rust')} | {mean(e.name, 'python')} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "

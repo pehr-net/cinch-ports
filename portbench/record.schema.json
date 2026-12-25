@@ -104,7 +104,10 @@
     "clock": {"type": "string"},
     "notes": {"type": "string"},
     "subject": {"type": ["string", "null"]},
-    "cases": {"type": "object", "additionalProperties": {"type": "string"}}
+    "cases": {"type": "object", "additionalProperties": {"type": "string"}},
+    "checks": {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": {
+     "type": "object", "required": ["checks", "read"], "additionalProperties": false,
+     "properties": {"checks": {"type": "array", "items": {"type": "string", "minLength": 1}}, "read": {"type": "string", "minLength": 1}}}}}
    }
   },
   "benchmarks": {

@@ -103,6 +103,7 @@ Ours:
 | `notes` | the cases' workload, in a sentence or two |
 | `subject` | optional: what the bench measures, its key operation and input, where this run's words differ from port.json's `benches` |
 | `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's |
+| `checks` | what each implementation checks of the input it is given, and where in its source that was read: a copy of the port's `bench/checks.json` ("What each side checks"); `{}` from a port without the file |
 
 **`benchmarks`**, Google Benchmark's keys: `name` and `run_name` (`CASE/IMPLEMENTATION`),
 `run_type` (always `iteration`), `repetitions`, `repetition_index` (the round, from 0, counted
@@ -118,7 +119,25 @@ means it), `time_unit` (`ns`, as the clock reads). Ours:
 | `process_cpu_time` | the whole process's CPU time over the call, every thread of it: above `real_time` when a library worked on several threads |
 | `cpus` | the CPU the call started and ended on, as the guest numbers them |
 | `launch`, `round` | which launch of the program the sample came from, and its round within it |
-| `input` | where the case reads input: `verified` if the implementation checks it before trusting it (or, as Cinch's readers do, proves every read in bounds), `trusted` if it reads it as known good (unchecked reads, as generated code does once a buffer is trusted). Absent where the case reads none |
+| `input` | where the case reads input: `verified` if the implementation checks it before trusting it (or, as Cinch's readers do, proves every read in bounds), `trusted` if it reads it as known good (unchecked reads, as generated code does once a buffer is trusted). Absent where the case reads none. It is one word for each side, so two sides that say `verified` may still check different things; a report goes by `checks` where it has them |
+
+### What each side checks
+
+`bench/checks.json` in the port, which `record.context` copies into the record:
+
+```json
+{"*": {"cinch-arrow": {"checks": ["lengths", "offsets"], "read": "arrow/ipc.cinch at 469dc13"},
+       "arrow-rs": {"checks": ["lengths", "offsets", "null counts"], "read": "arrow-data 60.2.0, ArrayDataBuilder::build"}}}
+```
+
+- A key is a case's name, a prefix of names ending in `/`, or `*` for every other case; the longest that fits
+  holds, for all the implementations of the case.
+- `checks` lists what the timed calls check, `[]` where they check nothing. The same check has the same words on
+  every side: the reports compare the lists, and name what one side has and another lacks.
+- `read` says where in the source it was read, and at which version. The reports show it as "read in the source,
+  arrow-data 60.2.0". Leave out an implementation whose source nobody has read: the reports then say that the
+  checks were not compared, which is true, where a guess might not be.
+- For a record made before it held `checks`, the reports take the port's file as it is now.
 
 The three times come from `clocks.rs` ("Clocks"). A record written before it has `real_time`
 alone, and Google Benchmark's `tools/compare.py`, which needs `cpu_time`, reads only the newer.
@@ -158,9 +177,8 @@ Computed by scipy, never by our own code:
 - **the tally**: per port, the geometric mean of its cases' ratios (`scipy.stats.gmean`).
   Overall, the geometric mean of the ports' means, so a port with many cases counts once.
 
-A ratio is Cinch's time over the competitor's: below 1, Cinch is faster. Where Cinch reads
-verified input and the competitor trusted, the report and the tally say so in a line under the
-table.
+A ratio is Cinch's time over the competitor's: below 1, Cinch is faster. Where the two check different things of their
+input, or nobody has read what they check, the report says so under the table, and the results page beside the ratio.
 Proved code that is slower is not a win, and a comparison has to say which kind of read it
 measured.
 
@@ -350,9 +368,9 @@ Check: the answers, the reads, and how each side is compiled.
 Result:
 
 - Every implementation of a case gives the same answer, or record.py writes nothing.
-- All three read checked input on this workload: cinch-arrow proves every read in bounds,
-  arrow-rs's FileDecoder validates each batch (its `skip_validation` stays off) and pyarrow's
-  reader validates, so every implementation records `input` as `verified`.
+- What each side checks of its input is not alike on this workload: arrow-rs's FileDecoder counts each
+  column's nulls (its `skip_validation` stays off) and cinch-arrow's `ipc-read-buf` does not; pyarrow's reader
+  was not asked for its full validation. The time that accounts for has not been measured ("What each side checks").
 - Cinch builds at opt 2 with ThinLTO and an inline threshold of 2000; the Rust competitors were
   at cargo's release default, opt 3 with thin-local LTO in 16 codegen units. Neither side
   targets a CPU (no `-march` or `target-cpu`). Built with fat LTO in one codegen unit, the
