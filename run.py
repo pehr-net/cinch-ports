@@ -143,17 +143,23 @@ def main():
     if args.stop is not None:
         r = runners.load(args.runner)
         # A run may be on any machine placement chose, so with no target every machine is asked.
-        code = 0
-        for target in [r.pick(args.target)] if args.target else r.targets():
+        code = lost = 0
+        targets = [r.pick(args.target)] if args.target else list(r.targets())
+        for target in targets:
             try:
                 got, out = r.stop(target, port.name, port.lane(), args.stop or None)
             except NotImplementedError:
                 sys.exit(f'{r.machine(target)}: this runner cannot stop a run (README, "Runners", h3)')
             if args.stop and out.strip() and got == 0 and r.holds(target, 'build'):
                 r.clean(target, port.name, port.lane(), args.stop)   # its client may have left it there
+            if got == runners.SSH_LOST:
+                print(f'{r.machine(target)}: does not answer, so whether a run of this checkout is there is unknown', file=sys.stderr)
+                lost += 1
+                continue
             print(out.strip() or f'{r.machine(target)}: nothing of this checkout was running', file=sys.stderr)
-            code = code or (got if got != runners.SSH_LOST else 0)
-        return code
+            code = code or got
+        # A machine named must answer; with none named, one that does not is passed over.
+        return code or (runners.SSH_LOST if lost and (args.target or lost == len(targets)) else 0)
     if args.names is not None:
         return old_names(args, port)
     if args.list:
