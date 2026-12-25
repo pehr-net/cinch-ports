@@ -86,7 +86,7 @@
    "proof_kinds": ["crypto", "effects"]},
   {"name": "cinch-encoding", "repo": "cinch-encoding", "part": null, "cases": null,
    "library": "Character encodings", "competitors": {"rust": "encoding_rs", "python": "codecs"},
-   "url": null, "status": "started",
+   "url": null, "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-nats", "repo": "cinch-nats", "part": null, "cases": null,
    "library": "NATS client protocol", "competitors": {"rust": "async-nats", "python": "nats-py"},
