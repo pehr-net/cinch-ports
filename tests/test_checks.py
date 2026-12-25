@@ -95,11 +95,16 @@ class Reports(unittest.TestCase):
                                json.dumps(table) if table else None)[0]
 
     def test_a_difference_is_named_in_either_direction(self):
-        for ours, theirs, said in ((OURS, THEIRS, 'in read, x-rs checks null counts, which Cinch does not'),
-                                   (THEIRS, OURS, 'in read, Cinch checks null counts, which x-rs does not'), (OURS, OURS, '')):
+        for ours, theirs, said in ((OURS, THEIRS, 'x-rs checks null counts, which Cinch does not'),
+                                   (THEIRS, OURS, 'Cinch checks null counts, which x-rs does not'), (OURS, OURS, '')):
             s = self.summary({'*': {'cinch-x': ours, 'x-rs': theirs}})
             self.assertEqual(render.input_note(s, s.cases[0], 'x-rs'), said)
             self.assertIn('x-rs: ' + ', '.join(theirs['checks']) + ' (read in the source, x 1.0)', render.results_table(s))
+
+    def test_a_whole_group_of_cases_is_named_once(self):
+        every = ['sign/a', 'sign/b', 'verify/a', 'verify/b', 'keygen']
+        self.assertEqual(render.where(every, every), '')
+        self.assertEqual(render.where(['sign/a', 'sign/b', 'verify/b', 'keygen'], every), ' (in sign/, verify/b, keygen)')
 
     def test_two_sides_said_to_verify_are_not_taken_for_alike(self):
         for table in (None, {'*': {'cinch-x': OURS}}):

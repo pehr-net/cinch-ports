@@ -376,7 +376,7 @@ def speed(entries):
             for role in ROLES:
                 if heads[role] and (said := render.input_note(s, case, heads[role])):
                     # One sentence for the cases it holds of.
-                    notes.setdefault((role, said.partition(", ")[2]), []).append(case.name)
+                    notes.setdefault((role, said), []).append(case.name)
                 if comps[role] and not render.both_checks(s, case, heads[role]):
                     unread.add(role)
             out.case_rows.append(
@@ -389,7 +389,7 @@ def speed(entries):
             if points:  # a case no competitor ran against Cinch has no ratio to draw
                 out.chart_rows.append((f"{e.name}: {tally_label(s, case)}", points))
         out.means[e.name] = {role: gmean(v) for role, v in ratios.items()}
-        out.notes[e.name] = [what + (f" (in {', '.join(names)})" if len(names) < len(e.cases) else "") for (_, what), names in notes.items()]
+        out.notes[e.name] = [what + render.where(names, [c.name for c in e.cases]) for (_, what), names in notes.items()]
         out.checks[e.name] = {role: "not like for like" if any(r == role for r, _ in notes) else "checks not compared" if role in unread else "" for role in ROLES}
     return out
 

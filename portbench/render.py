@@ -323,11 +323,21 @@ def input_note(summary, case, other):
     if both := both_checks(summary, case, other):
         ours, theirs = ([c for c in a if c not in b] for a, b in (both, both[::-1]))
         said = [f"{who} checks {' and '.join(what)}, which {whom} does not" for who, what, whom in ((other, theirs, "Cinch"), ("Cinch", ours, other)) if what]
-        return f"in {case.name}, {', and '.join(said)}" if said else ""
+        return ", and ".join(said)
     a, b = case.inputs.get(summary.cinch()), case.inputs.get(other)
     if a and b and a != b:
-        return f"in {case.name}, Cinch reads {a} input and {other} {b}"
+        return f"Cinch reads {a} input and {other} {b}"
     return ""
+
+
+def where(names, every):
+    """Which of the cases `every` the cases `names` are, for the end of a sentence: nothing when they are all of them, a
+    group by the start its names share ("verify/") when the whole group is there, any other by its name."""
+    if len(names) == len(every):
+        return ""
+    start = lambda name: name[:name.rfind("/") + 1]
+    whole = {p for p in map(start, names) if p and sum(start(n) == p for n in every) == sum(start(n) == p for n in names)}
+    return f" (in {', '.join(dict.fromkeys(start(n) if start(n) in whole else n for n in names))})"
 
 
 
@@ -403,7 +413,7 @@ def results_table(summary):
             heads.append(f"{quoted(main)} / {quoted(n)}, time ratio, below 1 = {quoted(main)} faster")
             cols.append(("ratio", n))
     lines = ["| case: what it times | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
-    notes, comps = set(), []
+    notes, comps = {}, []
     for case in summary.cases:
         cells = []
         for kind, n in cols:
@@ -415,7 +425,7 @@ def results_table(summary):
                 comps.append(c)
                 cells.append(ratio_cell(c))
                 if c and (note := input_note(summary, case, n)):
-                    notes.add(note)
+                    notes.setdefault(note, []).append(case.name)
         lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
     title_line = (f"**{summary.context.get('subject') or NO_DESCRIPTION}, `{reference(summary)}`: time per call "
                   f"in milliseconds, and {quoted(main)}'s time over each other's.** {tally_line(summary)}. A time is "
@@ -425,7 +435,7 @@ def results_table(summary):
     if line := significance_line(comps):
         out += "\n\n" + line
     if notes:
-        out += "\n\nNot like for like: " + "; ".join(sorted(notes)) + "."
+        out += "\n\nNot like for like: " + "; ".join(note + where(names, [c.name for c in summary.cases]) for note, names in notes.items()) + "."
     unread = sorted({n for case in summary.cases for n in case.comparisons if not both_checks(summary, case, n)})
     if unread:
         out += ("\n\nThis record does not say, for every case, whether Cinch and " + " or ".join(map(quoted, unread)) + " check the same "
