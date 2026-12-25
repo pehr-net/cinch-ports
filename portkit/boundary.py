@@ -94,9 +94,9 @@ class Raw:
         n = self.lend(words, ctypes.addressof(room), 0)
         if n <= 0:
             return n or b''
-        room = ctypes.create_string_buffer(n)
+        room = ctypes.create_string_buffer(n + SPARE)   # an export that writes past it is found by `edges`, not by a crash here
         again = self.lend(words, ctypes.addressof(room), n)
-        return room.raw if again == n else ('asked for', n, 'then returned', again)
+        return room.raw[:n] if again == n else ('asked for', n, 'then returned', again)
 
 
 def told(value):
@@ -116,7 +116,7 @@ def room_and_overlap(raw, values, words, right, strings, expect):
     expect(f'the buffer after room for exactly {need}', room.raw, right + clean[need:])
     for i, name, (at, _) in strings:
         for shift in (0, 1):
-            over = ctypes.create_string_buffer(values[i], max(len(values[i]), need + shift) + 1)
+            over = ctypes.create_string_buffer(values[i], max(len(values[i]), need + shift) + SPARE)
             changed = list(words)
             changed[at] = ctypes.addressof(over)
             expect(f'the result over {name}, {shift} on', raw.lend(changed, ctypes.addressof(over) + shift, need), need)
