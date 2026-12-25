@@ -6,7 +6,11 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
+from portbench import tally  # noqa: E402
 from portkit import registry, strictjson  # noqa: E402
+
+# The list's crate name where ports.json names the project.
+CRATES = {'arrow-ipc': 'arrow-rs'}
 
 GOOD = {'suite': 'zstd', 'passed': 2, 'total': 3, 'date': '2026-12-25'}
 
@@ -33,7 +37,6 @@ class Registry(unittest.TestCase):
         # A port by its repository and Rust crate.
         ports = {(p['repo'], p['competitors']['rust']): p['status']
                  for p in strictjson.load(KIT / 'ports.json')['ports']}
-        crates = {'arrow-ipc': 'arrow-rs'}
         marks = {'started': ('yes', 'no', 'no'), 'conformant': ('yes', 'yes', 'no'), 'complete': ('yes', 'yes', 'yes')}
         listed = set()
         for r in rows:
@@ -44,7 +47,7 @@ class Registry(unittest.TestCase):
             if not r['port']:
                 self.assertEqual((*mark, r['callable']), ('no',) * 4, r['library'])
                 continue
-            key = (r['port'], crates.get(r['rust_crate'], r['rust_crate']))
+            key = (r['port'], CRATES.get(r['rust_crate'], r['rust_crate']))
             self.assertEqual(mark, marks[ports[key]], r['library'])
             if r['completed'] == 'yes':
                 self.assertEqual(r['callable'], 'yes', f"{r['library']} is complete, which g6 asks a callable port of")
@@ -53,6 +56,23 @@ class Registry(unittest.TestCase):
         count = [sum(r[k] == 'yes' for r in rows) for k in ('in_stdlib', 'started', 'callable', 'completed')]
         self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
                       f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
+
+    def test_the_callable_marks_agree_with_the_committed_results(self):
+        """For each port whose checkout is beside the kit: yes only with a committed exports result,
+        and yes wherever that result is current."""
+        with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
+            marked = {(r['port'], CRATES.get(r['rust_crate'], r['rust_crate'])): r['callable'] for r in csv.DictReader(f, strict=True)}
+        for port in strictjson.load(KIT / 'ports.json')['ports']:
+            repo = KIT.parent / port['repo']
+            entry = tally.Entry(port, 'origin/main')
+            entry.repo = repo
+            if not (repo / '.git').exists() or not tally.at(repo, entry.ref)[0]('port.json'):
+                continue
+            tally.find_callable(entry)
+            state = (entry.callable or {}).get('state')
+            mark = marked[port['repo'], port['competitors']['rust']]
+            with self.subTest(port=port['name'], state=state):
+                self.assertIn(mark, {'passed': ('yes',), 'stale': ('yes', 'no')}.get(state, ('no',)))
 
 
 if __name__ == '__main__':

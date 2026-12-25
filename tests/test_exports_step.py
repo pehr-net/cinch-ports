@@ -7,6 +7,7 @@ ship, and gives the tally the standing of the committed result. What the steps d
 """
 import io
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -51,6 +52,18 @@ class ExportsStep(unittest.TestCase):
             self.assertLessEqual({'.portkit/exports.sh', '.portkit/exports.py', '.portkit/proofs.py', '.portkit/record.py'},
                                  set(tar.getnames()))
 
+    def test_lint_faults_refuse_the_run(self):
+        cases = self.root.parent / 'bindings' / 'project' / 'cases'
+        cases.mkdir(parents=True)
+        port = self.port(exports={'module': 'demo.cinch', 'cases': 'cases'}, sources={'bindings': {'ship': ['project']}})
+        port.lint_exports()   # a checkout without the check: said, and the run goes on
+        (cases / 'lint.py').write_text('import sys\nprint(*sys.argv[1:])\n')
+        port.lint_exports()
+        (cases / 'lint.py').write_text('import sys\nsys.exit(1)\n')
+        with self.assertRaises(SystemExit) as e:
+            port.lint_exports()
+        self.assertIn('refused before queueing', str(e.exception))
+
     def test_packs_the_credits_of_a_source(self):
         dep = self.root.parent / 'dep'
         (dep / 'lib').mkdir(parents=True)
@@ -86,31 +99,30 @@ class ExportsStep(unittest.TestCase):
 
 
 class Check(unittest.TestCase):
-    """`exports-check` with a stand-in for lint.py and for the driver: it runs both, whatever the
-    first says, and passes only when both do."""
+    """`exports-check` with a stand-in for the driver."""
 
-    def step(self, lint, build):
+    def step(self, script):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            (root / 'project/cases').mkdir(parents=True)
-            (root / 'project/cases/lint.py').write_text(f'import sys; print("lint", *sys.argv[1:]); sys.exit({lint})\n')
             driver = root / 'driver'
-            driver.write_text(f'#!/bin/sh\necho "driver $*"; exit {build}\n')
+            driver.write_text(f'#!/bin/sh\necho "driver $*"\n{script}\n')
             driver.chmod(0o755)
             (root / 'port.json').write_text(json.dumps({'exports': {'module': 'demo.cinch', 'cases': 'cases'}}))
             return subprocess.run([sys.executable, '-I', str(Path(exports.__file__).resolve()), 'check'], cwd=root, capture_output=True, text=True, check=False,
-                                  env={'PORT_CACHE': tmp, 'CINCH_PROJECT': str(driver), 'CINCH_STAGE3': 's3', 'CINCH_STAGE3_CACHE': 'c'})
+                                  timeout=30, env={'PATH': os.environ['PATH'], 'PORT_CACHE': tmp, 'CINCH_PROJECT': str(driver), 'CINCH_STAGE3': 's3', 'CINCH_STAGE3_CACHE': 'c'})
 
-    def test_both_run_and_both_must_pass(self):
-        for lint, build, said in ((0, 0, None), (1, 0, 'lint.py found faults'), (0, 1, 'the module does not compile'),
-                                  (1, 1, 'lint.py found faults and the module does not compile')):
-            with self.subTest(lint=lint, build=build):
-                done = self.step(lint, build)
-                self.assertIn('lint demo.cinch cases', done.stdout)
-                self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared demo.cinch')
-                self.assertEqual(done.returncode, 1 if said else 0)
-                if said:
-                    self.assertEqual(done.stderr.strip(), f'exports: {said}')
+    def test_it_ends_where_the_objects_are_made(self):
+        done = self.step('echo "entry: built (link skipped) in 3.5 s" >&2; sleep 60; echo linked')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared demo.cinch')
+        self.assertNotIn('\nlinked', done.stdout)
+
+    def test_a_driver_that_ends_before_that_has_not_compiled_it(self):
+        for script in ('echo "unknown name x" >&2; exit 1', 'exit 0', 'kill -9 $$'):
+            with self.subTest(script=script):
+                done = self.step(script)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn('demo.cinch does not compile', done.stderr)
 
 
 class Standing(unittest.TestCase):

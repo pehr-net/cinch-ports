@@ -425,7 +425,7 @@ Every port can be called as a library from Rust and from Python: a crate and a w
 crates.io and PyPI take them. Three commands, the same in every port:
 
 ```bash
-python3 ../cinch-ports/run.py exports-check   # looks for the known mistakes, then compiles the module alone, in minutes: run it first
+python3 ../cinch-ports/run.py exports-check   # compiles the exports module and its imports, no more, in minutes: run it first
 python3 ../cinch-ports/run.py package    # builds both, into scratch/packages/; publishes nothing
 python3 ../cinch-ports/run.py exports    # builds both, installs each offline, runs the cases from both languages
 ```
@@ -451,6 +451,10 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
 - x5. **What to export.** What a user of the Rust or Python library the port is measured against
   would reach for first, under a name that user would know. The README lists the exports and names
   what that library offers and this one does not: a user finds the gap there, not at a call.
+
+Before either step queues a job, cinch-bindings' `project/cases/lint.py` looks for the mistakes
+others have made (its `docs/callable-lessons.md`): a fault refuses the run, a warning is printed.
+Its `docs/callable.md` shows each kind of export with an example.
 
 Both packages also carry the licence and NOTICE files of every other repository compiled in: the
 kit takes them from each source port.json names and each git package at its rev, so a port lists

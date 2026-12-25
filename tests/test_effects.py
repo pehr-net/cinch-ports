@@ -1,6 +1,7 @@
 """portkit/effects.py: the scheme reader and the four effects keys, on interface documents in
 the shape Stage 3's `cinch-bootstrap inspect-package` prints (README, "Proofs", "Effects")."""
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -250,6 +251,16 @@ class FromSource(unittest.TestCase):
             self.assertEqual(effects.from_source(key, claim, harmless, STD)[0], 'failing', key)
             self.assertEqual(effects.from_source(key, claim, harmless, STD, exact=False), ('proved', []), key)
             self.assertEqual(effects.evaluate(key, claim, docs, harmless, exact=False), ('proved', []), key)
+
+    def test_a_dependency_s_false_programs_are_not_the_port_s(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            port, dep = Path(tmp) / 'port', Path(tmp) / 'dep'
+            for f in (port / 'proofs/false/x/clock/mine.cinch', dep / 'proofs/false/x/clock/theirs.cinch', dep / 'dep/buf.cinch'):
+                f.parent.mkdir(parents=True)
+                f.write_text('export f\n')
+            (port / 'port.json').write_text('{"sources": {"dep": {}}}')
+            _, sources = effects.port_sources(port)
+        self.assertEqual(sorted(sources), ['dep/buf.cinch', 'proofs/false/x/clock/mine.cinch'])
 
     def test_an_import_nobody_knows_is_unanswered(self):
         self.assertEqual(self.of('effects/pure-core', 'import who/knows as k\n')[0], 'unanswered')

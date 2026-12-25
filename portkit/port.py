@@ -56,8 +56,8 @@ GUARDS = {'help': "one claim's guards removed one at a time, each edit and each 
 GUARDS_FILES = {'.portkit/guards.sh': KIT / 'portkit' / 'steps' / 'guards.sh',
                 '.portkit/guards.py': KIT / 'portkit' / 'guards.py'}
 # The steps a port with `exports` is offered unless it names its own (README, m11).
-EXPORTS_CHECK = {'help': "cinch-bindings' lint.py over port.json's exports module and its cases, then the module compiled and "
-                         'nothing more, in one short job: run it before exports. Reads only',
+EXPORTS_CHECK = {'help': "port.json's exports module and all it imports compiled to objects and nothing more, in one short job: "
+                         'run it before exports. Reads only',
                  'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['check']}
 PACKAGE = {'help': "port.json's exports module as a wheel and a crate, laid out for PyPI and crates.io, "
                    'into scratch/packages/; publishes nothing',
@@ -230,6 +230,20 @@ class Port:
         """The workstation checkout of the git package at `url`: as given by --source REPO=PATH,
         else beside the port, REPO being the url's last part (`.../cinch-flatbuffers.git`)."""
         return self.source(url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git'))
+
+    def lint_exports(self):
+        """cinch-bindings' check for the known mistakes in an exports module and its cases, here on
+        the workstation, before a job is queued. It reads text only. A fault ends the run; a
+        warning is printed."""
+        lint, entry = self.overlay().get(PurePosixPath('project/cases/lint.py')), self.doc['exports']
+        if lint is None:
+            print("exports: cinch-bindings' checkout has no project/cases/lint.py: known mistakes not looked for", file=sys.stderr)
+            return
+        r = subprocess.run([sys.executable, '-I', str(lint.resolve()), entry['module'], entry['cases']], cwd=self.root,
+                           stdout=subprocess.PIPE, text=True, check=False)
+        sys.stderr.write(r.stdout)
+        if r.returncode != 0:
+            sys.exit("exports: refused before queueing (cinch-bindings' docs/callable-lessons.md has each mistake and its fix)")
 
     def credits(self, tree=None):
         """{path under the tree: bytes}: the licence and NOTICE files of every other repository

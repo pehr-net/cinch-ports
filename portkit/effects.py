@@ -353,14 +353,16 @@ def from_source(key, claim, sources, stdlib=(), exact=True):
 
 def port_sources(root, extra=()):
     """{path: text} of the .cinch files of a port's checkout and of the checkouts beside it that
-    its port.json `sources` names (or that `extra` gives instead)."""
+    its port.json `sources` names (or that `extra` gives instead). A dependency's false programs
+    are left out: they would be read as this port's own."""
     doc = json.loads((root / 'port.json').read_text())
     tops = [root, *(extra or [root.parent / name for name in doc.get('sources') or {}])]
     out = {}
     for top in reversed(tops):
         for p in sorted(top.rglob('*.cinch')):
             rel = p.relative_to(top)
-            if not {'scratch', '.git', 'target'} & set(rel.parts):
+            theirs = top != root and rel.parts[:2] == ('proofs', 'false')
+            if not theirs and not {'scratch', '.git', 'target'} & set(rel.parts):
                 out[rel.as_posix()] = p.read_text(errors='replace')
     return doc, out
 

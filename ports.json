@@ -49,6 +49,14 @@
    "library": "SLH-DSA (FIPS 205)", "competitors": {"rust": "slh-dsa", "python": "pqcrypto"},
    "note": "pre-hash signatures are compared with Python only: no route reaches the crate's",
    "url": null, "status": "conformant",
-   "proof_kinds": ["crypto", "effects"]}
+   "proof_kinds": ["crypto", "effects"]},
+  {"name": "cinch-semver", "repo": "cinch-semver", "part": null, "cases": null,
+   "library": "SemVer", "competitors": {"rust": "semver", "python": "semver"},
+   "url": null, "status": "started",
+   "proof_kinds": ["parser", "effects"]},
+  {"name": "cinch-unicode", "repo": "cinch-unicode", "part": null, "cases": null,
+   "library": "Unicode normalization", "competitors": {"rust": "unicode-normalization", "python": "unicodedata"},
+   "url": null, "status": "started",
+   "proof_kinds": ["parser", "effects"]}
  ]
 }

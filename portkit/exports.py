@@ -2,9 +2,9 @@
 `exports` steps, the same for every port whose port.json has an `exports` entry, and what the
 tally reads of them. Shipped as .portkit/exports.py and run in the build sandbox:
 
-    exports.py check      cinch-bindings' lint.py over the exports module and its cases, then the
-                          module and all it imports compiled, unoptimised: every module's first
-                          error. Nothing is packed or run, and nothing comes back.
+    exports.py check      the exports module and all it imports compiled to objects, unoptimised:
+                          every module's first error. Nothing is linked, packed or run, and
+                          nothing comes back.
     exports.py package    the exports module as a wheel and a crate, laid out for PyPI and
                           crates.io by cinch-bindings' driver from the port's package.toml;
                           they come back into scratch/packages/. Publishes nothing.
@@ -24,6 +24,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -103,22 +104,30 @@ def fresh(path):
     return path
 
 
+# The driver's line once every module is an object, before it makes a library of them.
+COMPILED = 'entry: built (link skipped)'
+
+
 def check(entry, out):
-    """The mistakes found without a build, then the compile alone: a quick answer before a place in
-    the queue for `exports`."""
+    """Every module of the exports compiled to an object, and no more: the driver is stopped where
+    it would go on to the library, whose first build in a lane compiles the whole standard library
+    again, position-independent, in over 2 GB."""
     env = os.environ
-    lint = Path('project/cases/lint.py')
-    if not lint.is_file():
-        fail(f"no {lint} in the tree: ship cinch-bindings' project (port.json, sources)")
-    print("== the known mistakes, read in the source and the cases", flush=True)
-    clean = subprocess.run([sys.executable, '-I', str(lint), entry['module'], entry['cases']], check=False).returncode == 0
-    print(f'== {entry["module"]}: compiled, not packed', flush=True)
-    built = subprocess.run([env['CINCH_PROJECT'], '--stage', env['CINCH_STAGE3'], '--root', '.', '--out', str(out / 'check'),
-                            '--opt', '0', '--lib', 'shared', entry['module']],
-                           env={**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}, check=False).returncode == 0
-    if not (clean and built):
-        fail(' and '.join([*(['lint.py found faults'] if not clean else []), *(['the module does not compile'] if not built else [])]))
-    print(f'exports: {entry["module"]} compiles, with none of the known mistakes; no case was run')
+    print(f'== {entry["module"]}: compiled, not linked', flush=True)
+    built = False
+    with subprocess.Popen([env['CINCH_PROJECT'], '--stage', env['CINCH_STAGE3'], '--root', '.', '--out', str(out / 'check'),
+                           '--opt', '0', '--lib', 'shared', entry['module']], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, errors='replace', start_new_session=True,
+                          env={**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}) as driver:
+        for line in driver.stdout:
+            print(line, end='', flush=True)
+            if line.startswith(COMPILED):
+                built = True
+                os.killpg(driver.pid, signal.SIGKILL)
+                break
+    if not built:
+        fail(f'{entry["module"]} does not compile, or the run was stopped before it had')
+    print(f'exports: {entry["module"]} compiles; nothing was linked, and no case was run')
 
 
 def package(entry, out):

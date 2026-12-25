@@ -5,14 +5,14 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 4,Shell word splitting,shlex,2.0.1,MIT OR Apache-2.0,165.3,shlex (standard library),Python,,"Python's shlex, and a POSIX shell itself",yes,,no,no,no,no
 5,Regular expressions,regex,1.13.2,MIT OR Apache-2.0,141,regex,C,453,Python's regex,yes,,no,no,no,no
 6,TOML,toml,1.2.3+spec-1.1.0,MIT OR Apache-2.0,136,tomli,Python,263,toml-test,yes,,no,no,no,no
-7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,,no,no,no,no
+7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,cinch-semver,yes,no,no,no
 8,X.509 certificate paths,rustls-webpki,0.103.17,ISC,120.0,cryptography,"its path checks are Rust, another code base",1506,"x509-limbo, a suite of certificate chains; OpenSSL",yes,,no,no,no,no
 9,IDNA (international host names),idna,1.1.0,MIT OR Apache-2.0,119.6,idna,Python,1870,Unicode's IdnaTestV2.txt,no,,no,no,no,no
 10,URL,url,2.5.9,MIT OR Apache-2.0,119,ada-url,C++,1.5,the web platform tests for the URL standard,yes,,no,no,no,no
 11,UUID,uuid,1.30.0,Apache-2.0 OR MIT,113,uuid (standard library),Python,,RFC 9562; Python,yes,,no,no,no,no
 12,HTTP/1.1 parsing,httparse,1.10.1,MIT OR Apache-2.0,109,h11,Python,1090,h11,yes,,no,no,no,no
 13,HMAC,hmac,0.13.0,MIT OR Apache-2.0,107.5,hmac (standard library),C,,NIST's ACVP vectors; Wycheproof,yes,,no,no,no,no
-14,"DEFLATE, zlib, gzip",flate2,1.1.11,MIT OR Apache-2.0,106,zlib (standard library),C,,zlib,yes,cinch-compression,yes,yes,no,no
+14,"DEFLATE, zlib, gzip",flate2,1.1.11,MIT OR Apache-2.0,106,zlib (standard library),C,,zlib,yes,cinch-compression,yes,yes,yes,no
 15,SHA-1,sha1,0.11.0,MIT OR Apache-2.0,103.5,hashlib (standard library),C,,NIST's ACVP vectors,yes,,no,no,no,no
 16,ChaCha20 and ChaCha20-Poly1305,chacha20,0.10.2,MIT OR Apache-2.0,103.4,cryptography,C,1506,RFC 8439; Wycheproof,yes,,no,no,no,no
 17,"Dates, times and time zones",chrono,0.4.46,MIT OR Apache-2.0,102.9,datetime and zoneinfo (standard library),C,,"Python's two modules, and zdump over the IANA time zone files",yes,,no,no,no,no
@@ -25,7 +25,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no
 25,ASN.1 DER,der,0.8.3,Apache-2.0 OR MIT,77.3,asn1crypto,Python,141,OpenSSL; Wycheproof's malformed signatures,yes,,no,no,no,no
 26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,no,no
-27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,,no,no,no,no
+27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,no,no,no
 28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,,no,no,no,no
 29,MD5,md-5,0.11.0,MIT OR Apache-2.0,69.1,hashlib (standard library),C,,RFC 1321; OpenSSL,yes,,no,no,no,no
 30,"Object files (ELF, Mach-O, PE)",object,0.41.1,Apache-2.0 OR MIT,64.4,pyelftools,"Python, ELF only",15,GNU binutils and LLVM reading the same files,yes,,no,no,no,no
@@ -62,20 +62,20 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 61,WebP,image-webp,0.2.5,MIT OR Apache-2.0,23.8,Pillow,"libwebp, C",748,libwebp,no,,no,no,no,no
 62,TIFF,tiff,0.11.3,MIT,23.3,Pillow,"libtiff, C",748,libtiff,no,,no,no,no,no
 63,CSS syntax,cssparser,0.38.0,MPL-2.0,21.2,tinycss2,Python,129,css-parsing-tests,no,,no,no,no,no
-64,LZ4,lz4_flex,0.14.2,MIT,21.1,lz4,C,85,the C library,yes,cinch-compression,yes,yes,no,no
+64,LZ4,lz4_flex,0.14.2,MIT,21.1,lz4,C,85,the C library,yes,cinch-compression,yes,yes,yes,no
 65,"Fonts (TrueType, OpenType)",ttf-parser,0.25.1,MIT OR Apache-2.0,21.1,fontTools,Python,322,fontTools; FreeType,no,,no,no,no,no
 66,JSON Schema,jsonschema,0.67.0,MIT,21,jsonschema,Python,774,JSON-Schema-Test-Suite,no,,no,no,no,no
 67,D-Bus messages,zbus,6.8.0,MIT,20.3,dbus-next,Python,0.5,libdbus and GLib,no,,no,no,no,no
 68,Property lists,plist,1.11.0,MIT,19.6,plistlib (standard library),Python,,Python's plistlib,no,,no,no,no,no
 69,X25519,x25519-dalek,3.0.0,BSD-3-Clause,17.9,cryptography,C,1506,RFC 7748; Wycheproof,yes,,no,no,no,no
-70,bzip2,bzip2,0.6.1,MIT OR Apache-2.0,17,bz2 (standard library),C,,the C library,yes,cinch-compression,yes,yes,no,no
+70,bzip2,bzip2,0.6.1,MIT OR Apache-2.0,17,bz2 (standard library),C,,the C library,yes,cinch-compression,yes,yes,yes,no
 71,rapidhash,rapidhash,4.5.1,MIT OR Apache-2.0,15.7,none found,none,,the author's C code,no,,no,no,no,no
 72,Unicode line breaking,unicode-linebreak,0.1.5,Apache-2.0,15.3,uniseg,Python,0.1,Unicode's LineBreakTest.txt,no,,no,no,no,no
 73,Argon2,argon2,0.6.0,MIT OR Apache-2.0,14.8,argon2-cffi,C,87,the authors' C code and vectors,no,,no,no,no,no
 74,DNS messages,hickory-proto,0.26.4,MIT OR Apache-2.0,14.6,dnspython,Python,360,dnspython,no,,no,no,no,no
 75,FlatBuffers,flatbuffers,26.12.11,Apache-2.0,13.8,flatbuffers,Python,194,Google's C++ library,no,cinch-flatbuffers,yes,no,no,no
 76,MessagePack,rmp-serde,1.3.1,MIT,13,msgpack,C,243,"msgpack, in C",no,,no,no,no,no
-77,Snappy,snap,1.1.2,BSD-3-Clause,13.0,python-snappy,"cramjam, Rust",11,Google's C++ library,yes,cinch-compression,yes,yes,no,no
+77,Snappy,snap,1.1.2,BSD-3-Clause,13.0,python-snappy,"cramjam, Rust",11,Google's C++ library,yes,cinch-compression,yes,yes,yes,no
 78,scrypt,scrypt,0.12.0,MIT OR Apache-2.0,12.8,hashlib (standard library),C,,RFC 7914; OpenSSL,no,,no,no,no,no
 79,Arrow IPC,arrow-ipc,60.2.0,Apache-2.0,12.5,pyarrow,C++,407,Arrow's integration files,no,cinch-arrow,yes,yes,no,no
 80,Parquet,parquet,60.2.0,Apache-2.0,11,pyarrow,C++,407,parquet-testing; Arrow C++,no,cinch-parquet,yes,yes,no,no
@@ -83,7 +83,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 82,JSONPath,jsonpath-rust,1.0.13,MIT,10.4,jsonpath-ng,Python,78,"the JSONPath compliance test suite, for RFC 9535",no,,no,no,no,no
 83,OpenEXR images,exr,1.74.3,BSD-3-Clause,10.4,OpenEXR,C++,1.2,the format's C++ library and its openexr-images,no,,no,no,no,no
 84,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
-85,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,no,no
+85,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,yes,no
 86,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
 87,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,no,no
 88,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,no,no
