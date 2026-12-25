@@ -456,6 +456,8 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
   as callable; where no input it accepts can be long, `bounded` in port.json says why. The step's own 16 MiB inputs don't stand in for it, since most
   formats refuse them after the first copy, and a loop that keeps stack for every item shows only
   here: Stage 3 can keep a frame for a call that is last in the source, where nothing in the text says so.
+  So do the standard library's `list/map`, `filter`, `append`, `length`, `take` and `zip`, a frame for each element
+  (`list/foldl` and `list/reverse` don't), and `data/map`, an unbalanced tree, when its keys arrive in order.
   In a repository of several ports a case's name starts with `PART/`.
 - x3. **`package.toml`**, with a `[publish]` table: the version, licence and description both
   packages carry, and the page a user reads on PyPI and crates.io (`readme`).
