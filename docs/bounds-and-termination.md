@@ -197,6 +197,22 @@ pass the field as a parameter.
 - d5. Arrow: a size read from a file is multiplied with `checked-mul-i64`, overflow counting as too
   long. A wrapping product can come out small and pass the bounds test.
 
+## Give an inner variable a name of its own
+
+Stage 3 at `dd48b4847` reads two forms wrongly, with no error, and proves what it read rather than what is
+written. Until 0086 and 0087 of cinch-patch-series land, do not reuse an outer name in an inner `let` or in
+the pattern of a `case` on that name:
+
+```
+f m n = let v = (let n = wrapping-sub-i64 m 1 in cap n) in n   -- cap's result type names its argument:
+                                                               -- the last n is the inner one (friction 118)
+rest xs = case xs of x : xs -> xs; [] -> []                    -- the whole list, not the tail (friction 120)
+```
+
+`python3 shadow_search.py REPO [REF...]` lists both forms in a repository's `.cinch` files. It reads text,
+not types, so it reports too much, and it does not see names a macro makes, Cinch text held in other files,
+or edits not committed.
+
 ## What did not work
 
 - e1. A fact about a buffer's contents ("every entry of this table is at least 1") has no form
