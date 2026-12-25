@@ -17,12 +17,13 @@ CC = shutil.which('cc')
 # `twice` gives its input twice over, refusing (code 7) one that starts with '!'. Each macro plants a fault.
 SOURCE = r"""
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
-#ifdef TRUSTS_NULL
-  if (!in && len > 0) return -9;
+#ifndef TAKES_NULL
+  if (!in || !out) { fputs("cinchruntime: a foreign boundary contract was violated: null pointer\n", stderr); _exit(71); }
 #endif
 #ifdef TRUSTS_LENGTH
   if (len < 0) return -8;
@@ -47,7 +48,7 @@ int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
   if (n <= (out ? cap : 0)) { memcpy(out, own, len); memcpy(out + len, own, len); }
 #endif
 #ifdef WRITES_INPUT
-  if (len) ((uint8_t *)in)[len - 1] ^= 1;
+  if (len) ((uint8_t *)in)[len - 1] = 0xEE;
 #endif
   free(own);
   return n;
@@ -74,8 +75,11 @@ LENDS = '(ctypes.c_char * len(value)).from_buffer(value if isinstance(value, byt
 class Boundary(unittest.TestCase):
     def tried(self, *plant, own=COPIES):
         with tempfile.TemporaryDirectory() as tmp:
-            home = Path(tmp) / 'site' / 'demo'
-            home.mkdir(parents=True)
+            # The module is installed, as the step installs a wheel: each null is tried by a new process.
+            subprocess.run([sys.executable, '-m', 'venv', '--without-pip', Path(tmp) / 'venv'], check=True)
+            python = Path(tmp) / 'venv' / 'bin' / 'python'
+            home = next((Path(tmp) / 'venv' / 'lib').glob('python*/site-packages')) / 'demo'
+            home.mkdir()
             (home / 'lib.c').write_text(SOURCE)
             subprocess.run([CC, '-shared', '-fPIC', '-o', home / 'lib.so', home / 'lib.c', *(f'-D{p}' for p in plant)], check=True)
             (home / '__init__.py').write_text(MODULE.replace('COPY', own))
@@ -86,10 +90,7 @@ class Boundary(unittest.TestCase):
             (Path(tmp) / 'cases.json').write_text(json.dumps({'cases': [
                 {'name': 'text', 'export': 'twice', 'args': [{'hex': bytes(range(1, 65)).hex()}]},
                 {'name': 'refused', 'export': 'twice', 'args': [{'hex': '2101'}], 'error': 7}]}))
-            r = subprocess.run([sys.executable, '-I', '-c',
-                                ('import runpy, sys; sys.path.insert(0, sys.argv[1]); script = sys.argv[2]; sys.argv = sys.argv[2:]; '
-                                 'runpy.run_path(script, run_name="__main__")'),
-                                Path(tmp) / 'site', BOUNDARY, 'demo', tmp], capture_output=True, text=True, check=False)
+            r = subprocess.run([python, '-I', BOUNDARY, 'demo', tmp], capture_output=True, text=True, check=False)
             return r.returncode, r.stdout + r.stderr
 
     def test_a_library_that_keeps_the_rules_passes(self):
@@ -98,7 +99,7 @@ class Boundary(unittest.TestCase):
         self.assertIn('0 faults', said)
 
     def test_each_planted_fault_is_found(self):
-        for plant, words in (('TRUSTS_NULL', 'null with length 1'), ('TRUSTS_LENGTH', 'with length -1'),
+        for plant, words in (('TAKES_NULL', 'with input null: exit'), ('TRUSTS_LENGTH', 'with length -1'),
                              ('WRITES_ANYWAY', 'the buffer after room for'), ('PAST_THE_END', 'after room for exactly'),
                              ('NO_COPY', 'written over input'), ('WRITES_INPUT', 'input after the calls')):
             with self.subTest(plant):

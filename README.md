@@ -474,7 +474,8 @@ that depends on the packed `.crate` files, built with nothing of Cinch in its en
 fails when an answer is wrong, the two languages disagree, or either leaks. After the cases it calls
 each export as a C program could, with null pointers, false lengths, too little room, buffers that
 overlap and memory another thread rewrites (portkit/boundary.py, which needs nothing from the
-port). The one thing it can't show is a length longer than the memory lent: no library can see
+port). A null pointer must stop the process with the message of Cinch's runtime, before the
+library touches memory: that is how an export refuses one. The one thing it can't show is a length longer than the memory lent: no library can see
 that, so it stays the caller's promise. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 

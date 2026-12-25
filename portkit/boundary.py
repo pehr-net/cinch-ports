@@ -7,10 +7,12 @@ own virtual environment, after the route cases, for every port alike:
 For each export that takes byte strings, with the arguments of its first route case that answers
 and its first that is refused:
 
-    empty     a length of 0, of -1 and of the least I64 each read as empty input; a null pointer
-              reads the same whatever length comes with it
-    room      with too little room, none, a negative amount or a null buffer, the export asks for
-              what it needs and writes nothing; with exactly enough it writes that and no more
+    null      a null pointer, for an input or for the result, stops the process with the message of
+              Cinch's runtime, before the library reads or writes anything: an export's `RawPtr` is
+              never null. Each is tried in a process of its own
+    empty     a length of 0, of -1 and of the least I64 each read as empty input
+    room      with too little room, none or a negative amount, the export asks for what it needs
+              and writes nothing; with exactly enough it writes that and no more
     overlap   the result's buffer lying over an input gives the same answer
     kept      the memory lent as input is as it was after every call
     threads   a bytearray that another thread rewrites during the calls gives the answer for the
@@ -25,12 +27,14 @@ import ctypes
 import faulthandler
 import importlib
 import json
+import subprocess
 import sys
 import threading
 import time
 from pathlib import Path
 
 LEAST = -(1 << 63)
+NULL_REFUSED = 'a foreign boundary contract was violated: null pointer'   # Cinch's runtime, which then exits
 MARK = 0xA5
 SPARE = 64          # bytes past the room lent, which no call may touch
 SMALL = 1 << 16     # input bytes: a case above this is passed over while a smaller one exists
@@ -86,7 +90,8 @@ class Raw:
                 return bytes((ctypes.c_char * n).from_address(self.data(got))) if n else b''
             finally:
                 self.drop(got)
-        n = self.lend(words, None, 0)
+        room = ctypes.create_string_buffer(1)
+        n = self.lend(words, ctypes.addressof(room), 0)
         if n <= 0:
             return n or b''
         room = ctypes.create_string_buffer(n)
@@ -106,7 +111,6 @@ def room_and_overlap(raw, values, words, right, strings, expect):
         room = ctypes.create_string_buffer(clean, len(clean))
         expect(f'room for {cap} of {need}', raw.lend(words, ctypes.addressof(room), cap), need)
         expect(f'the buffer after room for {cap} of {need}', room.raw, clean)
-    expect(f'a null buffer said to hold {need}', raw.lend(words, None, need), need)
     room = ctypes.create_string_buffer(clean, len(clean))
     expect(f'room for exactly {need}', raw.lend(words, ctypes.addressof(room), need), need)
     expect(f'the buffer after room for exactly {need}', room.raw, right + clean[need:])
@@ -141,15 +145,23 @@ def edges(raw, values):
         empty = put(ctypes.addressof(held[i]), 0)
         for n in (-1, LEAST):
             expect(f'{name} with length {n}', put(ctypes.addressof(held[i]), n), empty)
-        null = put(None, 0)   # an export may tell null from empty (route/lent, lent-null)
-        for n in (1, 1 << 20, -1, LEAST):
-            expect(f'{name} null with length {n}', put(None, n), null)
 
     if raw.out and isinstance(right, bytes):
         room_and_overlap(raw, values, words, right, strings, expect)
     for i, name, _ in strings:
         expect(f'{name} after the calls', held[i].raw[:len(values[i])], values[i])
     return faults, calls
+
+
+def nulls(raw, name, case):
+    """The faults of one export given a null pointer in each place that takes one."""
+    faults = []
+    places = [(a['name'], a['params'][0]) for a in raw.args if a['kind'] == 'bytes'] + ([('out', raw.out[0])] if raw.out else [])
+    for what, at in places:
+        r = subprocess.run([sys.executable, '-I', __file__, *sys.argv[1:3], case, str(at)], capture_output=True, text=True, check=False)
+        if r.returncode == 0 or NULL_REFUSED not in r.stderr:
+            faults.append(f'{name} with {what} null: exit {r.returncode}, and not by the runtime\'s refusal: {r.stderr.strip()[-200:]}')
+    return faults, len(places)
 
 
 def threads(module, name, values):
@@ -207,7 +219,6 @@ def chosen(cases, given):
 
 
 def main():
-    faulthandler.enable()
     module, cases = importlib.import_module(sys.argv[1]), Path(sys.argv[2])
     home = Path(module.__file__).resolve().parent
     manifest = json.loads((home / 'exports.json').read_text())
@@ -218,6 +229,17 @@ def main():
         return [a if not isinstance(a, dict) else (cases / a['file']).read_bytes() if 'file' in a else bytes.fromhex(a['hex'])
                 for a in case['args']]
 
+    if len(sys.argv) > 3:   # nulls, in a process of its own: one call, a null pointer at one place
+        case = next(c for c in listed if c['name'] == sys.argv[3])
+        raw = Raw(library, manifest.get('runtime', {}), next(e for e in manifest['exports'] if e['name'] == case['export']))
+        words, _held = raw.words(given(case))
+        if raw.out:
+            room = ctypes.create_string_buffer(1)
+            words[raw.out[0]], words[raw.out[1]] = ctypes.addressof(room), 1
+        words[int(sys.argv[4])] = None
+        raw.entry(*words)
+        return 0
+    faulthandler.enable()
     wrong = tried = 0
     for export in manifest['exports']:
         name = export['name']
@@ -235,6 +257,9 @@ def main():
             found, made = edges(raw, given(case))
             faults += [f'{case["name"]}: {f}' for f in found]
             calls += made
+        found, made = nulls(raw, name, picked[0]['name'])
+        faults += found
+        calls += made
         found, during = threads(module, name, given(picked[0]))
         faults += found
         tried += 1
