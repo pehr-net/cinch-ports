@@ -89,5 +89,5 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,yes,yes,no
 89,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
 90,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,no,no
-91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,cinch-zenoh,yes,no,yes,no
+91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,cinch-zenoh,yes,yes,yes,no
 92,SLH-DSA,slh-dsa,0.2.0,Apache-2.0 OR MIT,0.5,pqcrypto,C,0.2,NIST's ACVP vectors,no,cinch-slh-dsa,yes,yes,no,no

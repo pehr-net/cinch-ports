@@ -95,7 +95,7 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-zenoh", "repo": "cinch-zenoh", "part": null, "cases": null,
    "library": "Zenoh wire protocol", "competitors": {"rust": "zenoh", "python": "eclipse-zenoh"},
-   "url": "https://github.com/pehr-net/cinch-zenoh", "status": "started",
+   "url": "https://github.com/pehr-net/cinch-zenoh", "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-safetensors", "repo": "cinch-safetensors", "part": null, "cases": null,
    "library": "Safetensors", "competitors": {"rust": "safetensors", "python": "safetensors"},
