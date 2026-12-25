@@ -86,6 +86,10 @@
   {"name": "cinch-nats", "repo": "cinch-nats", "part": null, "cases": null,
    "library": "NATS client protocol", "competitors": {"rust": "async-nats", "python": "nats-py"},
    "url": null, "status": "started",
+   "proof_kinds": ["parser", "effects"]},
+  {"name": "cinch-zenoh", "repo": "cinch-zenoh", "part": null, "cases": null,
+   "library": "Zenoh wire protocol", "competitors": {"rust": "zenoh", "python": "eclipse-zenoh"},
+   "url": null, "status": "started",
    "proof_kinds": ["parser", "effects"]}
  ]
 }
