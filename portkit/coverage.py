@@ -76,7 +76,9 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
         if t == 'conformance':
             return ('name the section, conformance/SECTION' if sections else None) if conformance else 'no conformance result is committed'
         if kind == 'conformance':
-            return None if name in sections else f'the conformance result has no section {name!r}'
+            if name not in sections:
+                return f'the conformance result has no section {name!r}'
+            return None if counted(sections[name]) else f'section {name!r} of the conformance result lacks passed and total, as whole numbers'
         if kind == 'cases':
             return None if name in exports else f'no passing route case calls {name!r}'
         return f'{t!r} is neither conformance/SECTION nor cases/EXPORT'
@@ -114,14 +116,19 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
             out['partly'][fn] = row.get('partly', '')
             continue
         out['code'] += 1
-        passed = [t for t in row.get('tests', []) if not t.startswith('conformance/')
-                  or all_pass(sections[t.partition('/')[2]])]
+        passed = [t for t in row.get('tests', []) if t.startswith('cases/')
+                  or all_pass(sections[t.partition('/')[2]] if '/' in t else conformance)]
         out['tests'] += bool(passed)
         proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
         proved &= {k for k in proved if any(computes(show(f), n) for f, _, n in (x.partition(':') for x in row['ours']))}
         for column in ('safe', 'right'):
             out[column] += bool(proved & set(sets[column]))
     return out
+
+
+def counted(section):
+    """Whether a section says how many of its cases passed, or that it was skipped."""
+    return isinstance(section, dict) and (bool(section.get('skipped')) or all(type(section.get(k)) is int for k in ('passed', 'total')))
 
 
 def all_pass(section):

@@ -78,6 +78,13 @@ class Refusals(unittest.TestCase):
         for claim in ('parser/round-trip', 'parser/gone', 'parser/terminates', 'effects/pure-core'):
             self.assertEqual(len(row('parse', {'ours': ours, 'claims': [claim]})), 1, claim)
 
+    def test_a_section_without_its_counts_is_refused_and_a_result_that_fails_ticks_nothing(self):
+        doc = {'reference': 'r', 'counted_by': 'function', 'functions': {'f': {'ours': ['lib/read.cinch:parse'], 'tests': ['conformance/a']}}}
+        for section, faults in (({'cases': 3, 'failed': 0}, 1), ({'passed': 3, 'total': 3}, 0), ({'skipped': 3}, 0)):
+            self.assertEqual(len(standing(doc, conformance={'sections': {'a': section}})['faults']), faults, section)
+        doc['functions']['f']['tests'] = ['conformance']
+        self.assertEqual([standing(doc, conformance={'passed': p, 'total': 3})['tests'] for p in (2, 3)], [0, 1])
+
     def test_a_claim_about_another_file_is_refused(self):
         self.assertIn('covers none of', row('other', {'ours': ['lib/other.cinch:other'], 'claims': ['parser/bounds']})[0])
 

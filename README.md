@@ -1131,11 +1131,12 @@ one types a percentage. A repository that holds several ports has `coverage/PART
 - c2. **A row says one thing.** `{}`: not written yet. `left_out`: decided against, with the reason; it
   stays in the total. `ours`: the functions that do it, `FILE.cinch:NAME`. `partly`, beside `ours`:
   what is missing of it; the row then counts as not written. A reason says why a user is no worse
-  off, or why it cannot be had: "not planned" is none, and such a row is `{}`.
+  off, or why it cannot be had: "not planned" and "outside this port" are none, and such a row is `{}`.
 - c3. **`tests` names what compares its answers with the reference or an official test set**:
   `conformance/SECTION`, or `conformance` where the result has no sections, and `cases/EXPORT`, its
   route cases, where the reference gave their answers. A test that only calls it, or that we wrote the
-  answers for, is not named. A section counts while all of it passes.
+  answers for, is not named. A section counts while all of it passes; one that gives neither
+  `passed` and `total` nor `skipped` is refused, so that a 0 always means what it says.
 - c4. **`claims` are keys of port.json's `proofs`.** The file's own hold for every row whose module
   they name in `proved`; a row that lists its own uses those alone. Read what the claim says before it
   ticks a function. Two figures are kept apart: *proved safe* (in bounds, no trap, ends) and *proved right*
