@@ -32,6 +32,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portkit/systemd_ssh.py` | A runner for Linux machines over ssh, each step a sandboxed systemd unit, configured by your own runner file |
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
 | `portkit/exports.py` | The `package` and `exports` steps: a port as a wheel and a crate, tested from Python and Rust (m11) |
+| `portkit/coverage.py` | `coverage.json`: how much of the reference library a port has, tests and proves ("Feature coverage") |
 | `portkit/ledger.py` | `upstream-ledger.json`: its check, the tally's figures, and its one byte form |
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
@@ -1092,6 +1093,48 @@ hand, as pending, and moves the pin (`url` and `sha256`) as k5 says. Watch never
 `{pending, untriaged, oldest_pending_days}` over `commits` and `at_pin`. For a repository with
 parts, `prefix` is the part's `cases` (`deflate/`): an entry counts toward a part when its
 `ours` names a file under that prefix, or names no file at all.
+
+## Feature coverage
+
+`coverage.json` lists the public functions of the library a port is measured against, and says of
+each what the port has. The results page and the port's README take their percentages from it. No
+one types a percentage. A repository that holds several ports has `coverage/PART.json` for each.
+
+```json
+{"reference": "the Rust crate semver 1.0.28, and python-semver 3.2.2 where it has more",
+ "counted_by": "function",
+ "claims": ["parser/bounds"],
+ "functions": {
+  "Version::parse": {"ours": ["semver/version.cinch:parse"], "tests": ["conformance/Rust crate, versions", "cases/check_version"]},
+  "Version: Hash": {},
+  "python-semver: bump_major": {"left_out": "raises a version, which the Rust crate doesn't do"}}}
+```
+
+- c1. **The list comes from the reference, not from the port.** Read the crate's public interface at
+  the pinned version from top to bottom, then the Python package's for what it has beyond the crate.
+  One row for each function; what a type derives or implements (writing as text, hashing, ordering) is a
+  row too. The same function on two like types may share a row.
+- c2. **A row says one thing.** `{}`: not written yet. `left_out`: decided against, with the reason; it
+  stays in the total. `ours`: the functions that do it, `FILE.cinch:NAME`. `partly`, beside `ours`:
+  what is missing of it; the row then counts as not written.
+- c3. **`tests` names what compares its answers with the reference or an official test set**:
+  `conformance/SECTION`, or `conformance` where the result has no sections, and `cases/EXPORT`, its
+  route cases. A test that only calls it, or that we wrote the answers for, is not named. A section
+  counts while all of it passes.
+- c4. **`claims` are keys of port.json's `proofs`.** The file's own hold for every row whose module
+  they name in `proved`; a row that lists its own uses those alone. Read what the claim says before it
+  ticks a function. Two figures are kept apart: *proved safe* (in bounds, no trap, ends) and *proved right*
+  (gives the right answer); `coverage` in portbench/proof-sets.json says which key is which. Only a claim
+  proved now counts, not one partial or stale.
+- c5. **Count by feature where the library is too large**: `"counted_by": "feature"`, with a row for each
+  data type, verb or encoding. The page then says "roughly".
+- c6. **A name that doesn't exist is refused**: a function the module doesn't export, a claim, a section
+  or a case. Until it is mended the port shows as "not counted", as one with no list does.
+
+```bash
+python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list
+python3 portkit/coverage.py ../cinch-semver --write  # writes them into its README, with what is missing by name
+```
 
 ## Runners
 

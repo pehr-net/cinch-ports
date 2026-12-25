@@ -46,6 +46,9 @@ languages exchange messages or data by. Each stands where its downloads put it.
 | `callable` | the port installs as a wheel and a crate and answers its route cases alike from Python and Rust, a long input for each export among them, with its result committed: point g6 of the same list |
 | `completed` | the port meets every point of "A port is complete when" in the [README](README.md#a-port-is-complete-when) |
 
+How much of its library each port has, in code, tests and proofs, is in the results page's
+[Feature coverage](results.md#feature-coverage).
+
 Notes:
 - **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and
   `serde_urlencoded` (83), Base64 covers `data-encoding` (70), dates cover `time` (106) and `jiff`

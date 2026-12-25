@@ -1,0 +1,91 @@
+"""portkit/coverage.py: a port's list of its reference library's functions, the names it refuses, and
+the figures (README, "Feature coverage")."""
+import copy
+import sys
+import unittest
+from pathlib import Path
+
+KIT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(KIT))
+from portkit import coverage, strictjson  # noqa: E402
+
+SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
+FILES = {'lib/read.cinch': 'export parse, Version (..)\n  , to-text -- not: hidden\n\nparse: Bytes -> I64\n',
+         'lib/other.cinch': 'export other\n'}
+CLAIMS = {'parser/bounds': {'claim': 'x', 'proved': ['lib/read.cinch']},
+          'parser/validator-matches-spec': {'claim': 'x', 'proved': ['lib/read.cinch']},
+          'parser/round-trip': {'excluded': 'tested, not proved'}}
+STATES = {'parser/bounds': 'proved', 'parser/validator-matches-spec': 'proved', 'parser/round-trip': 'excluded'}
+RESULT = {'suite': 's', 'passed': 5, 'total': 6, 'date': 'd', 'sections': {
+    'reading': {'passed': 3, 'total': 3}, 'writing': {'passed': 2, 'total': 3}}}
+DOC = {'reference': 'the crate', 'counted_by': 'function', 'claims': ['parser/bounds'], 'functions': {
+    'parse': {'ours': ['lib/read.cinch:parse'], 'tests': ['conformance/reading', 'cases/check'],
+              'claims': ['parser/bounds', 'parser/validator-matches-spec']},
+    'to_text': {'ours': ['lib/read.cinch:to-text'], 'tests': ['conformance/writing']},
+    'other': {'ours': ['lib/other.cinch:other']},
+    'half': {'ours': ['lib/read.cinch:Version'], 'partly': 'no builds'},
+    'later': {},
+    'never': {'left_out': 'the format has none'}}}
+
+
+def standing(doc=DOC, states=STATES, conformance=RESULT, claims=CLAIMS, part=None):
+    return coverage.standing(doc, FILES.get, claims, states, SETS['coverage'], part, conformance, {'check'})
+
+
+def row(name, value):
+    doc = copy.deepcopy(DOC)
+    doc['functions'][name] = value
+    return standing(doc)['faults']
+
+
+class Figures(unittest.TestCase):
+    def test_each_column_counts_its_own_kind_and_a_failing_section_or_half_a_function_counts_nothing(self):
+        s = standing()
+        self.assertEqual(s['faults'], [])
+        self.assertEqual({k: s[k] for k in ('total', 'planned', *coverage.COLUMNS)},
+                         {'total': 6, 'planned': 5, 'code': 3, 'tests': 1, 'safe': 2, 'right': 1})
+        self.assertEqual((s['missing'], list(s['partly']), list(s['left_out'])), (['later'], ['half'], ['never']))
+
+    def test_a_claim_not_proved_now_ticks_nothing(self):
+        s = standing(states={**STATES, 'parser/bounds': 'stale', 'parser/validator-matches-spec': 'partial'})
+        self.assertEqual((s['safe'], s['right']), (0, 0))
+
+    def test_a_part_names_its_own_claims(self):
+        self.assertTrue(any('no claim lz4:parser/bounds' in f for f in standing(part='lz4')['faults']))
+        self.assertEqual(standing(part='lz4', claims={f'lz4:{k}': v for k, v in CLAIMS.items()})['safe'], 2)
+
+    def test_a_percentage_is_rounded_down(self):
+        self.assertEqual(coverage.cell(199, 200), '99% (199 of 200)')
+
+
+class Refusals(unittest.TestCase):
+    def test_a_name_that_does_not_exist_is_refused(self):
+        ours = ['lib/read.cinch:parse']
+        for value, said in ((['lib/read.cinch:hidden'], 'exports no'), (['lib/gone.cinch:x'], 'does not exist')):
+            self.assertIn(said, row('parse', {'ours': value})[0])
+        for test in ('conformance/gone', 'conformance', 'cases/gone', 'reading'):
+            self.assertEqual(len(row('parse', {'ours': ours, 'tests': [test]})), 1, test)
+        for claim in ('parser/round-trip', 'parser/gone', 'parser/terminates', 'effects/pure-core'):
+            self.assertEqual(len(row('parse', {'ours': ours, 'claims': [claim]})), 1, claim)
+
+    def test_a_claim_about_another_file_is_refused(self):
+        self.assertIn('covers none of', row('other', {'ours': ['lib/other.cinch:other'], 'claims': ['parser/bounds']})[0])
+
+    def test_a_row_says_one_thing(self):
+        for value in ({'left_out': 'x', 'ours': ['lib/read.cinch:parse']}, {'tests': ['cases/check']}, {'partly': 'x'}, {'percent': 90}):
+            self.assertIn('a row is empty', row('parse', value)[0])
+
+
+class Page(unittest.TestCase):
+    def test_the_block_names_what_is_missing_and_is_replaced_in_place(self):
+        text = coverage.block(standing())
+        for said in ('50% (3 of 6)', '60% (3 of 5)', '`later`', '`half`: no builds', '`never`: the format has none'):
+            self.assertIn(said, text)
+        once = coverage.put('# Port\n', text)
+        self.assertEqual(coverage.put(once, text), once)
+        self.assertEqual(coverage.put(once + 'after\n', 'new').count(coverage.BEGIN), 1)
+        self.assertTrue(coverage.put(once + 'after\n', 'new').endswith('after\n'))
+
+
+if __name__ == '__main__':
+    unittest.main()

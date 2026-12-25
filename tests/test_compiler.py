@@ -132,6 +132,13 @@ class Said(unittest.TestCase):
         self.assertEqual(note(f'{held}-a.patch', '9998-b.patch'), f' with patches now held ({held})')
         self.assertEqual((note('9998-b.patch'), note(), tally.held({'compiler': None})), ('', '', ''))
 
+    def test_a_port_with_no_list_of_functions_is_not_counted_rather_than_none(self):
+        listed = tally.Entry({'name': 'a'}, 'main', coverage={'counted_by': 'feature', 'total': 4, 'planned': 3, 'left_out': {'x': 'y'},
+                                                              'code': 3, 'tests': 2, 'safe': 1, 'right': 0})
+        rows = [x for x in tally.coverage_section([listed, tally.Entry({'name': 'b'}, 'main')]).splitlines() if x.startswith(('| a', '| b'))]
+        self.assertEqual(rows, ['| a | 4 features, roughly | 75% (3 of 4) | 50% (2 of 4) | 25% (1 of 4) | 0% (0 of 4) | 100% (3 of 3) | 1 |',
+                                '| b | not counted | | | | | | |'])
+
 
 class Shipped(unittest.TestCase):
     def test_the_step_finds_the_record_module_beside_it_under_python_I(self):

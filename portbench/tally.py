@@ -27,6 +27,8 @@ through `git show`, never from a working tree:
   entry with many cases counts once;
 - conformance/result.json (a part's: conformance/PART/result.json), `{suite, passed, total,
   date}` and optionally `sections`, written by the port's conformance step;
+- coverage.json (a part's: coverage/PART.json), the reference library's public functions and which of
+  them the port has, tests and proves (portkit/coverage.py). A port without one is not counted;
 - upstream-ledger.json, checked against upstream.json by `portkit.ledger.faults`, and its
   figures from `portkit.ledger.figures`: entries pending, the untriaged among them and the age
   of the oldest (a part's: the entries naming its files, or none). A faulty ledger gives no
@@ -58,7 +60,7 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(KIT))
-from portkit import environment, exports, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
+from portkit import coverage, environment, exports, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
@@ -88,6 +90,7 @@ class Entry:
     proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
     environment: dict | None = None  # portkit.environment.standing; None where the port states none
     callable: dict | None = None     # portkit.exports.standing; None where the port exports nothing
+    coverage: dict | None = None     # portkit.coverage.standing; None where the port commits no list, or a faulty one
     others: tuple = ()               # the `cases` prefixes of the repository's other entries
     problems: list = field(default_factory=list)
 
@@ -224,6 +227,17 @@ def find_callable(entry):
                                       lambda name: int(git(entry.repo, "cat-file", "-s", f"{entry.ref}:{asked['cases'].rstrip('/')}/{name}")))
 
 
+def find_coverage(entry):
+    """How much of its reference library the port has, by its committed list; after find_proofs, whose
+    claim states it counts by. A list with a fault counts nothing."""
+    show, _ = at(entry.repo, entry.ref)
+    found = coverage.of_port(show, PROOF_SETS["coverage"], entry.proofs["claims"], entry.port["part"])
+    if found and found["faults"]:
+        entry.problems += [f"{coverage.path_of(entry.port['part'])}, so nothing is counted: {f}" for f in found["faults"]]
+    elif found:
+        entry.coverage = found
+
+
 def find_upstream(entry):
     def show(path):
         try:
@@ -261,6 +275,7 @@ def read(port, local, refs, checkouts=None, ports=()):
     find_upstream(entry)
     find_proofs(entry, checkouts or {}, ports)
     find_callable(entry)
+    find_coverage(entry)
     return entry
 
 
@@ -511,6 +526,24 @@ def environment_section(entries):
             + "\n".join(f"- {line}" for e in seen for line in environment.sentences(e.name, e.environment)) + "\n\n")
 
 
+def coverage_section(entries):
+    """The Feature coverage section: how much of each entry's reference library it has, and what is missing."""
+    def row(e):
+        c = e.coverage
+        if not c:
+            return f"| {e.name} | not counted |" + " |" * 6
+        planned = NONE if c["planned"] == c["total"] else f"{coverage.cell(c['code'], c['planned'])}"
+        return (f"| {e.name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
+                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.COLUMNS) + f" | {planned} | {len(c['left_out'])} |")
+    return ("## Feature coverage\n\n**How much of the library each entry is measured against it has.** The percentages are "
+            "computed from a list each port commits of that library's public functions, and from the port's results. "
+            "A library too large for that is counted by feature, which is rougher. "
+            + coverage.MEANS.replace("; what Rust and Python can call is said elsewhere on this page", "")
+            + " Each port's README names what is not written yet, and what is left out and why.\n\n"
+            f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.COLUMNS)} | code, of what is planned | left out on purpose |\n"
+            "|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
+
+
 def sources_lines(entries, public):
     lines = []
     for e in entries:
@@ -584,6 +617,7 @@ def write(out, entries, public):
         + (f"{patched}\n\n" if patched else "") +
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
         f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
+        + ("" if public else coverage_section(entries)) +
         f"## Per case\n\n"
         f"**Each case's newest run, `{reference(timed)}`: Cinch's median time per call in milliseconds, and its time "
         f"over the Rust crate's and the Python package's, as a time ratio.**\n\n"

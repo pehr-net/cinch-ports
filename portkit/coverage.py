@@ -1,0 +1,219 @@
+"""How much of the reference library a port has: `coverage.json` at the port's root, or
+`coverage/PART.json` for one part of a repository that holds several (README, "Feature coverage").
+
+    {"reference": "the Rust crate semver 1.0.28; python-semver 3.2.2 where it has more",
+     "counted_by": "function",
+     "claims": ["parser/bounds"],
+     "functions": {
+      "Version::parse": {"ours": ["semver/version.cinch:parse"], "tests": ["conformance/Rust crate, versions"]},
+      "Version::hash":  {},
+      "bump_major (python-semver)": {"left_out": "the crate has none"}}}
+
+A row is a public function of the reference (or a feature, where `counted_by` says so): `{}` is not
+written yet; `left_out` gives the reason it will not be; `ours` names what we have, each
+FILE.cinch:NAME as that module exports it; `partly` says what is missing of it, and then it counts
+as not written. `tests` names what compares its answers with the reference or an official test set:
+conformance/SECTION, a section of the committed conformance result, or `conformance` where that has
+no sections, and cases/EXPORT, the route cases of one export. `claims` names the claims in port.json
+that cover it, by key, in place of the file's own `claims`, which hold for every row they reach.
+
+    python3 portkit/coverage.py PORT [--part PART] [--write]
+
+prints the port's figures and what is not sound; --write puts the block in the README between
+`<!-- coverage:begin -->` and `<!-- coverage:end -->`, the first time at its end."""
+import json
+import re
+
+TOP = {'reference', 'counted_by', 'functions'}
+ROW = {'ours', 'tests', 'claims', 'left_out', 'partly'}
+COUNTED = {'function': 'functions', 'feature': 'features'}
+COLUMNS = ('code', 'tests', 'safe', 'right')
+HEADS = {'code': 'code', 'tests': 'tests', 'safe': 'proved safe', 'right': 'proved right'}
+MEANS = ('Code: we have it, for a program in Cinch; what Rust and Python can call is said elsewhere on this page. Tests: its answers were compared with the reference or an official test set. Proved safe: at least one of '
+         'staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. '
+         'Computed from the committed list and results, never typed in.')
+BEGIN, END = '<!-- coverage:begin -->', '<!-- coverage:end -->'
+
+
+def path_of(part):
+    return f'coverage/{part}.json' if part else 'coverage.json'
+
+
+def exported(text):
+    """The names a module's export lines give."""
+    lines = re.findall(r'^export\b[^\n]*(?:\n[ \t]+[^\n]*)*', re.sub(r'--.*', '', text), re.M)
+    return set(re.findall(r"[A-Za-z_][\w'-]*", ' '.join(x.removeprefix('export') for x in lines)))
+
+
+def standing(doc, show, claims, states, sets, part=None, conformance=None, exports=()):
+    """The figures of coverage file `doc`: total, planned, and for each column the rows done; the rows
+    missing, partly written and left out; and `faults`, with which nothing is counted. `show` reads a file of
+    the port, `claims` is port.json's proofs, `states` each claim's state by its key, `conformance` the committed
+    result, `exports` the exports whose committed route cases passed."""
+    out = {'faults': [], 'total': 0, 'planned': 0, 'missing': [], 'partly': {}, 'left_out': {}, **{c: 0 for c in COLUMNS}}
+    if not isinstance(doc, dict) or set(doc) - {'claims'} != TOP or doc['counted_by'] not in COUNTED or not isinstance(doc['functions'], dict) or not doc['functions']:
+        out['faults'].append(f'is not {{reference, counted_by ({" or ".join(COUNTED)}), functions}}, with or without claims')
+        return out
+    out.update(reference=doc['reference'], counted_by=doc['counted_by'], total=len(doc['functions']))
+    named = {k: f'{part}:{k}' if part else k for k in [*sets['safe'], *sets['right']]}
+    sections = (conformance or {}).get('sections') or {}
+    modules = {}
+
+    def claim_fault(k):
+        if k not in named:
+            return f'claim {k} says nothing of a function: name one of {", ".join(named)}'
+        return None if 'claim' in claims.get(named[k], {}) else f'port.json has no claim {named[k]}'
+
+    def test_fault(t):
+        kind, _, name = t.partition('/')
+        if t == 'conformance':
+            return ('name the section, conformance/SECTION' if sections else None) if conformance else 'no conformance result is committed'
+        if kind == 'conformance':
+            return None if name in sections else f'the conformance result has no section {name!r}'
+        if kind == 'cases':
+            return None if name in exports else f'no passing route case calls {name!r}'
+        return f'{t!r} is neither conformance/SECTION nor cases/EXPORT'
+
+    def ours_fault(x):
+        file, _, name = x.partition(':')
+        if file not in modules:
+            text = show(file)
+            modules[file] = None if text is None else exported(text)
+        if modules[file] is None:
+            return f'{file} does not exist'
+        return None if name in modules[file] else f'{file} exports no {name!r}'
+
+    out['faults'] += [f'claims: {f}' for k in doc.get('claims', []) if (f := claim_fault(k))]
+    for fn, row in doc['functions'].items():
+        if not isinstance(row, dict) or set(row) - ROW or ('left_out' in row and len(row) > 1) or (set(row) - {'left_out'} and not row.get('ours')):
+            out['faults'].append(f'{fn}: a row is empty, or left_out with its reason, or ours with any of tests, claims and partly')
+            continue
+        if 'left_out' in row:
+            out['left_out'][fn] = row['left_out']
+            continue
+        out['planned'] += 1
+        if not row:
+            out['missing'].append(fn)
+            continue
+        files = {x.partition(':')[0] for x in row['ours']}
+
+        def reaches(k):
+            c = claims.get(named[k], {})
+            return 'proved' not in c or files & set(c['proved'])
+        bad = [f for x in row['ours'] if (f := ours_fault(x))] + [f for t in row.get('tests', []) if (f := test_fault(t))]
+        bad += [f for k in row.get('claims', []) if (f := claim_fault(k) or (None if reaches(k) else f'claim {k} covers none of {", ".join(sorted(files))}'))]
+        out['faults'] += [f'{fn}: {f}' for f in bad]
+        if bad or 'partly' in row:
+            out['partly'][fn] = row.get('partly', '')
+            continue
+        out['code'] += 1
+        passed = [t for t in row.get('tests', []) if not t.startswith('conformance/')
+                  or sections[t.partition('/')[2]]['passed'] == sections[t.partition('/')[2]]['total']]
+        out['tests'] += bool(passed)
+        proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
+        for column in ('safe', 'right'):
+            out[column] += bool(proved & set(sets[column]))
+    return out
+
+
+def percent(done, total):
+    """Whole percent, rounded down, so that 100% means all of them."""
+    return 100 * done // total if total else 0
+
+
+def cell(done, total):
+    return f'{percent(done, total)}% ({done} of {total})'
+
+
+def block(s):
+    """The port's own page of it: the figures, and by name what is missing, partly written or left out."""
+    rows = COUNTED[s['counted_by']]
+    both = s['planned'] != s['total']
+    out = [f'Counted by {s["counted_by"]}' + (', so roughly' if s['counted_by'] == 'feature' else '') + f', against {s["reference"]}: {s["total"]} public {rows}'
+           + (f', of which {s["planned"]} are planned here' if both else '') + '.', '',
+           f'| | of all {rows} |' + (' of the planned ones |' if both else ''), '|---|---|' + ('---|' if both else '')]
+    out += [f'| {HEADS[c].capitalize()} | {cell(s[c], s["total"])} |' + (f' {cell(s[c], s["planned"])} |' if both else '') for c in COLUMNS]
+    out += ['', MEANS]
+    if s['missing']:
+        out += ['', f'**Not written yet:** {", ".join(f"`{x}`" for x in s["missing"])}.']
+    if s['partly']:
+        out += ['', '**Partly written, and counted as not written:**', '', *(f'- `{k}`: {v}' for k, v in s['partly'].items())]
+    if s['left_out']:
+        reasons = {}
+        for k, v in s['left_out'].items():
+            reasons.setdefault(v, []).append(f'`{k}`')
+        out += ['', '**Left out on purpose:**', '', *(f'- {", ".join(v)}: {k}' for k, v in reasons.items())]
+    return '\n'.join(out)
+
+
+def put(readme, text):
+    """`readme` with the block between its markers, or at its end where it has none."""
+    new = f'{BEGIN}\n{text}\n{END}'
+    if BEGIN in readme and END in readme:
+        return readme[:readme.index(BEGIN)] + new + readme[readme.index(END) + len(END):]
+    return readme.rstrip('\n') + f'\n\n## Feature coverage\n\n{new}\n'
+
+
+def passed_exports(asked, show):
+    """The exports whose committed route cases passed: the kit commits a result only when every case passed."""
+    if not asked:
+        return set()
+    where = asked['cases'].rstrip('/')
+    result, cases = (json.loads(show(f'{where}/{n}.json') or '{}') for n in ('result', 'cases'))
+    return {c['export'] for c in cases.get('cases', [])} if result else set()
+
+
+def of_port(show, sets, states, part=None):
+    """standing() of the port `show` reads, or None where it commits no list."""
+    from portkit import strictjson
+    text = show(path_of(part))
+    if text is None:
+        return None
+    port = strictjson.loads(show('port.json') or '{}', 'port.json')
+    result = show('conformance/' + (f'{part}/' if part else '') + 'result.json')
+    try:
+        doc = strictjson.loads(text, path_of(part))
+    except ValueError as e:
+        return {'faults': [str(e)]}
+    return standing(doc, show, port.get('proofs') or {}, states, sets, part, strictjson.loads(result) if result else None,
+                    passed_exports(port.get('exports'), show))
+
+
+def main():
+    import argparse
+    from pathlib import Path
+
+    here = Path(__file__).resolve().parent.parent
+    from portkit import proofs
+    ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    ap.add_argument('port', type=Path)
+    ap.add_argument('--part')
+    ap.add_argument('--write', action='store_true', help='writes: the block in the port\'s README')
+    a = ap.parse_args()
+
+    def show(path):
+        p = a.port / path
+        return p.read_text() if p.is_file() else None
+
+    sets = json.loads((here / 'portbench' / 'proof-sets.json').read_text())
+    result = show('proofs/result.json')
+    states = proofs.standing(json.loads(show('port.json')).get('proofs'), json.loads(result) if result else None,
+                             lambda x: proofs.blob((a.port / x).read_bytes()) if (a.port / x).is_file() else None,
+                             sets, tuple(sets['kinds']), a.part)['claims']
+    s = of_port(show, sets['coverage'], states, a.part)
+    if s is None:
+        raise SystemExit(f'{a.port}: not counted: no {path_of(a.part)}')
+    if s['faults']:
+        raise SystemExit('\n'.join(f'{path_of(a.part)}: {f}' for f in s['faults']))
+    text = block(s)
+    print(text)
+    if a.write:
+        readme = a.port / 'README.md'
+        readme.write_text(put(readme.read_text(), text))
+
+
+if __name__ == '__main__':
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    main()
