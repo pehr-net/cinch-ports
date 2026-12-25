@@ -35,10 +35,10 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 34,PEM,pem,4.0.1,MIT,54.6,cryptography,uses the same Rust crate,1506,RFC 7468; OpenSSL,yes,,no,no,no,no
 35,PNG,png,0.18.1,MIT OR Apache-2.0,54.1,Pillow,"libpng, C",748,PngSuite; libpng,yes,,no,no,no,no
 36,Unicode bidirectional text,unicode-bidi,0.3.18,MIT OR Apache-2.0,50.5,python-bidi,wraps the Rust crate,10.9,Unicode's BidiTest.txt,no,,no,no,no,no
-37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,yes,no,no
+37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,yes,yes,no
 38,ZIP,zip,9.10.1,MIT,45.6,zipfile (standard library),Python,,"Python, and Info-ZIP",yes,,no,no,no,no
 39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,yes,no,no
-40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,no,no,no
+40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,cinch-compression,yes,yes,yes,no
 41,Ed25519,ed25519-dalek,3.0.0,BSD-3-Clause,39.8,cryptography,C,1506,RFC 8032; Wycheproof,yes,,no,no,no,no
 42,CRC catalogue,crc,3.4.0,MIT OR Apache-2.0,39.1,crcmod,C and Python,13.6,the CRC RevEng catalogue's check values,yes,,no,no,no,no
 43,CBOR,ciborium,0.2.2,Apache-2.0,36,cbor2,C,75,RFC 8949's examples; cbor2,no,cinch-cbor,yes,no,no,no
@@ -86,7 +86,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 85,YAML,yaml-rust2,0.13.2,MIT OR Apache-2.0,9.8,PyYAML,"Python, libyaml in C",1509,yaml-test-suite,yes,,no,no,no,no
 86,Zstandard,ruzstd,0.9.1,MIT,9.7,zstandard,"libzstd, C",202,the C library,yes,cinch-compression,yes,yes,no,no
 87,Safetensors,safetensors,0.8.0,Apache-2.0,6.2,safetensors,the same Rust,94,"MLX's reader, in C++; tinygrad's, in Python",no,cinch-safetensors,yes,no,no,no
-88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,no,no,no
+88,NATS client protocol,async-nats,0.53.0,Apache-2.0,3.1,nats-py,Python,8.0,"nats-server (Go) for what clients send, nats.c for what servers send",no,cinch-nats,yes,yes,yes,no
 89,Avro,apache-avro,0.23.0,Apache-2.0,3,fastavro,Cython,33,Avro's Java library,no,,no,no,no,no
 90,ML-DSA,ml-dsa,0.1.3,Apache-2.0 OR MIT,2.8,cryptography,its ML-DSA is C,1506,NIST's ACVP vectors,yes,cinch-ml-dsa,yes,yes,no,no
 91,Zenoh wire protocol,zenoh,1.10.2,EPL-2.0 OR Apache-2.0,0.55,eclipse-zenoh,the same Rust,0.9,"zenoh-pico, in C",no,cinch-zenoh,yes,no,no,no
