@@ -688,7 +688,8 @@ Rust and Python from port.json's `exports` and the committed `result.json` besid
 a part counts the cases under its prefix). Where each port is
 checked out is the tally user's own, in a local file given to the tally, `{name: {"checkout",
 "ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
-and its speed is the cases under its prefix in the newest record holding any.
+and its speed is the cases under its prefix in the newest record holding any. An entry with no part, in a
+repository that has parts too, counts only what no part owns, so neither row gains by the other.
 
 ```bash
 uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here

@@ -2,13 +2,13 @@
 
 # Cinch Ports: results
 
-**Preliminary.** The figures of cinch-arrow, cinch-parquet are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
+**Preliminary.** The figures of cinch-arrow, cinch-parquet, cinch-slh-dsa are the wall-clock time of one call on a shared VM, each port's machine and load in its report, and have not been reviewed for integrity.
 
 Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: below 1, Cinch is faster. It is the median over rounds of the two times measured in the same round of one process. The chart shows every round and each median's 95% interval; the line under the cases says which differences are significant. A figure holds for its machine and compiler, which every row names.
 
 Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with Cinch's own `cinch build` may be slower than these figures. Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it.
 
-![Cinch Ports: Cinch is 3.0x slower than the Rust crate and 1.7x faster than the Python package, geometric mean over 4 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-23 · Preliminary, not all reviewed](results.svg)
+![Cinch Ports: Cinch is 3.0x slower than the Rust crate and 1.3x faster than the Python package, geometric mean over 5 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25 · Preliminary, not all reviewed](results.svg)
 
 Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
 
@@ -16,38 +16,40 @@ Each round is a faint dot and each median a large one with its 95% interval; the
 
 Each entry of the registry, ports.json, with what its committed files say: conformance from its conformance step's result, upstream tracking from its ledger (pending: upstream commits no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and from Python through the port's packages (stale: a file they were made from has changed since), and the geometric mean over its cases of its newest run.
 
-**Each entry of the registry, its status and its speed, `ports/tally/2026-12-23`: Cinch's time over its Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**
+**Each entry of the registry, its status and its speed, `ports/tally/2026-12-25`: Cinch's time over its Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**
 
 | entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | 91 of 91 (arrow-testing's gold integration files, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
+| cinch-arrow/compute | Arrow compute kernels | started | - | 0 pending | 0 | - |  |  |  |
 | cinch-flatbuffers | FlatBuffers | conformant | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 12 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
 | cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
 | cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
-| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 18929 of 18929 (deflate, 2026-12-24) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25 |  |  |  |
+| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 19938 of 19938 (deflate, 2026-12-25) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25 |  |  |  |
 | cinch-compression/lz4 | LZ4 | conformant | 32924 of 32924 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25 |  |  |  |
 | cinch-compression/snappy | Snappy | conformant | 22762 of 22762 (snappy, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25 |  |  |  |
 | cinch-compression/zstd | Zstandard | conformant | 29442 of 29442 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25 |  |  |  |
 | cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
 | cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25 |  |  |  |
 | cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25 |  |  |  |
-| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | - | 0 pending | 5 | 69 cases, 2026-12-25 |  |  |  |
-| cinch-semver | SemVer | started | - | 0 pending | 0 | unchecked |  |  |  |
-| cinch-unicode | Unicode normalization | started | - | - | 0 | unchecked |  |  |  |
-| cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | - |  |  |  |
-| cinch-dwarf | DWARF debugging data | started | - | 0 pending | 0 | unchecked |  |  |  |
-| cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 0 | unchecked |  |  |  |
-| cinch-siphash | SipHash | started | - | 0 pending | 0 | 58 cases, 2026-12-25 |  |  |  |
-| cinch-encoding | Character encodings | started | - | - | - | - |  |  |  |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25 | 2026-12-25 on cincha, `dd48b4847` | 2.93 | 2.23 |
+| cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 32 cases, 2026-12-25 |  |  |  |
+| cinch-unicode | Unicode normalization | started | - | - | 6 | unchecked |  |  |  |
+| cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | unchecked |  |  |  |
+| cinch-dwarf | DWARF debugging data | conformant | 9031 of 9031 (the DWARF sections of a C sample built every way the compilers here can, of a Rust program, and of damaged copies, read whole and held against gimli 0.34.1, which this port follows; the undamaged samples also against GNU readelf and llvm-dwarfdump, 2026-12-25) | 0 pending | 6 | 41 cases, 2026-12-25 |  |  |  |
+| cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 4 | unchecked |  |  |  |
+| cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25 |  |  |  |
+| cinch-encoding | Character encodings | conformant | 184596 of 184596 (the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders, 2026-12-25) | 0 pending | 6 | unchecked |  |  |  |
 | cinch-nats | NATS client protocol | started | - | 0 pending | 0 | unchecked |  |  |  |
 | cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 0 | unchecked |  |  |  |
-| **all ports** |  | | | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.98** | **0.583** |
+| cinch-safetensors | Safetensors | started | - | - | 0 | - |  |  |  |
+| **all ports** |  | | | | | | chatg, cincha; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.97** | **0.763** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
 
 ## Per case
 
-**Each case's newest run, `ports/tally/2026-12-23`: Cinch's median time per call in milliseconds, and its time over the Rust crate's and the Python package's, as a time ratio.**
+**Each case's newest run, `ports/tally/2026-12-25`: Cinch's median time per call in milliseconds, and its time over the Rust crate's and the Python package's, as a time ratio.**
 
 | port | case: what it times | machine | compiler | Cinch, median ms per call | Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |
 |---|---|---|---|---|---|---|
@@ -70,54 +72,78 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 | cinch-parquet | decompress every page of the gzip-compressed file, decoding nothing (pages:gzip) | chatg, 12 cores | `e5cec2255` + 13 patches | 34008 | 371 |  |
 | cinch-parquet | read the lz4-compressed file into Arrow (read:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 252 | 4.84 | 3.68 |
 | cinch-parquet | decompress every page of the lz4-compressed file, decoding nothing (pages:lz4) | chatg, 12 cores | `e5cec2255` + 13 patches | 120 | 12.0 |  |
+| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, small signatures) (keygen/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 135 | 5.38 | 3.84 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, small signatures) (sign/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 1002 | 5.10 | 3.53 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, small signatures) (verify/SHA2-128s) | cincha, 8 cores | `dd48b4847` | 10.6 | 5.14 | 3.60 |
+| cinch-slh-dsa | make one key pair (SHA-2, 128-bit, fast signing) (keygen/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 1.72 | 3.98 | 2.95 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 128-bit, fast signing) (sign/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 40.1 | 4.19 | 3.20 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 128-bit, fast signing) (verify/SHA2-128f) | cincha, 8 cores | `dd48b4847` | 20.9 | 4.14 | 3.13 |
+| cinch-slh-dsa | make one key pair (SHA-2, 256-bit, small signatures) (keygen/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 88.4 | 4.12 | 3.04 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHA-2, 256-bit, small signatures) (sign/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 1509 | 4.39 | 2.97 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHA-2, 256-bit, small signatures) (verify/SHA2-256s) | cincha, 8 cores | `dd48b4847` | 19.4 | 4.41 | 2.80 |
+| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, small signatures) (keygen/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 215 | 1.92 | 1.61 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, small signatures) (sign/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 1577 | 1.95 | 1.51 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, small signatures) (verify/SHAKE-128s) | cincha, 8 cores | `dd48b4847` | 15.5 | 1.84 | 1.60 |
+| cinch-slh-dsa | make one key pair (SHAKE, 128-bit, fast signing) (keygen/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 3.14 | 1.90 | 1.51 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 128-bit, fast signing) (sign/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 71.5 | 2.09 | 1.58 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 128-bit, fast signing) (verify/SHAKE-128f) | cincha, 8 cores | `dd48b4847` | 42.9 | 1.99 | 1.63 |
+| cinch-slh-dsa | make one key pair (SHAKE, 256-bit, small signatures) (keygen/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 164 | 1.74 | 1.47 |
+| cinch-slh-dsa | sign a 1 KiB message once (SHAKE, 256-bit, small signatures) (sign/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 2395 | 1.89 | 1.58 |
+| cinch-slh-dsa | verify one signature of a 1 KiB message 10 times (SHAKE, 256-bit, small signatures) (verify/SHAKE-256s) | cincha, 8 cores | `dd48b4847` | 25.5 | 1.79 | 1.52 |
 
 Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the paired ratios, and the 95% interval lies beyond 1 by more than 5%, the spread between separate runs).
 
 ## Proofs
 
-**Each entry's proofs against the proof-set template of its kinds, `ports/tally/2026-12-23`: counts of template keys, of claims by state, and of false programs.** A key is proved when its claim's check builds with Stage 3's prover and no file it read has changed since; a false program, a deliberately wrong version of a claim, counts as refused only when the prover refuses it; a claim that cites a dependency's claim counts only under keys proved via dependencies, and only when the cited claim is proved at the commit the port's lock pins; an effects key is checked from the port's built interface, and is unanswered where the interface cannot say (portbench/proof-sets.json lists the keys).
+**Each entry's proofs against the proof-set template of its kinds, `ports/tally/2026-12-25`: counts of template keys, of claims by state, and of false programs.** A key is proved when its claim's check builds with Stage 3's prover and no file it read has changed since; a false program, a deliberately wrong version of a claim, counts as refused only when the prover refuses it; a claim that cites a dependency's claim counts only under keys proved via dependencies, and only when the cited claim is proved at the commit the port's lock pins; an effects key is checked from the port's built interface, and is unanswered where the interface cannot say (portbench/proof-sets.json lists the keys).
 
 | entry | kinds | keys in template | keys proved | keys proved via dependencies | keys partial | keys excluded | claims failing | claims stale | claims unchecked | claims unanswered | false programs | false programs refused |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | cinch-arrow | parser, kernel, effects | 19 | 0 | 0 | 1 | 0 | 0 | 5 | 0 | 0 | 22 | 22 |
+| cinch-arrow/compute | kernel, effects | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cinch-flatbuffers | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 | cinch-protobuf | parser, effects | 14 | 6 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 26 | 26 |
 | cinch-parquet | parser, kernel, effects | 19 | 6 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 27 | 27 |
-| cinch-compression/deflate | parser, kernel, effects | 19 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 26 | 26 |
+| cinch-compression/deflate | parser, kernel, effects | 19 | 6 | 0 | 3 | 6 | 0 | 0 | 0 | 0 | 39 | 39 |
 | cinch-compression/lz4 | parser, kernel, effects | 19 | 7 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 25 | 25 |
 | cinch-compression/snappy | parser, kernel, effects | 19 | 8 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 20 | 20 |
 | cinch-compression/zstd | parser, kernel, effects | 19 | 7 | 0 | 0 | 11 | 0 | 0 | 0 | 0 | 15 | 15 |
 | cinch-compression/bzip2 | parser, kernel, effects | 19 | 8 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 33 | 33 |
 | cinch-ml-dsa | crypto, effects | 11 | 0 | 0 | 4 | 2 | 0 | 0 | 0 | 0 | 17 | 17 |
 | cinch-slh-dsa | crypto, effects | 11 | 5 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 32 | 32 |
-| cinch-semver | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
-| cinch-unicode | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
-| cinch-cbor | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cinch-dwarf | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
-| cinch-wasm | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cinch-siphash | crypto, effects | 11 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-semver | parser, effects | 14 | 6 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 10 | 10 |
+| cinch-unicode | parser, effects | 14 | 6 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 9 | 9 |
+| cinch-cbor | parser, effects | 14 | 0 | 0 | 0 | 4 | 0 | 0 | 5 | 0 | 0 | 0 |
+| cinch-dwarf | parser, effects | 14 | 6 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 11 | 11 |
+| cinch-wasm | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
+| cinch-siphash | crypto, effects | 11 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 | 14 |
+| cinch-encoding | parser, effects | 14 | 6 | 0 | 2 | 6 | 0 | 0 | 0 | 0 | 22 | 22 |
 | cinch-nats | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 | cinch-zenoh | parser, effects | 14 | 0 | 0 | 0 | 7 | 0 | 0 | 7 | 0 | 0 | 0 |
+| cinch-safetensors | parser, effects | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
 - cinch-arrow (parser, kernel, effects): 0 of 19 keys proved, 1 partial, 0 excluded, 0 failing, 5 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-arrow/compute (kernel, effects): 0 of 10 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
 - cinch-flatbuffers (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-protobuf (parser, effects): 6 of 14 keys proved, 2 partial, 5 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-parquet (parser, kernel, effects): 6 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 27 of 27 false programs refused; checked with upstream `078988572` and patches 0001 to 0004, 0006 to 0009, 0011, 0013, 0015, 0036 to 0043, 0048 to 0049, 0052, 0052, 0056 to 0057, 0062 to 0064, 0068, 0071, not with plain upstream
-- cinch-compression/deflate (parser, kernel, effects): 6 of 19 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-compression/deflate (parser, kernel, effects): 6 of 19 keys proved, 3 partial, 6 excluded, 0 failing, 0 stale, 0 unchecked; 39 of 39 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/lz4 (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 25 of 25 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/snappy (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 20 of 20 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/zstd (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 11 excluded, 0 failing, 0 stale, 0 unchecked; 15 of 15 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/bzip2 (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 10 excluded, 0 failing, 0 stale, 0 unchecked; 33 of 33 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-ml-dsa (crypto, effects): 0 of 11 keys proved, 4 partial, 2 excluded, 0 failing, 0 stale, 0 unchecked; 17 of 17 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-slh-dsa (crypto, effects): 5 of 11 keys proved, 3 partial, 1 excluded, 0 failing, 0 stale, 0 unchecked; 32 of 32 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-semver (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
-- cinch-unicode (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
-- cinch-cbor (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
-- cinch-dwarf (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
-- cinch-wasm (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
-- cinch-siphash (crypto, effects): 0 of 11 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-semver (parser, effects): 6 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 10 of 10 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-unicode (parser, effects): 6 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 9 of 9 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-cbor (parser, effects): 0 of 14 keys proved, 0 partial, 4 excluded, 0 failing, 0 stale, 5 unchecked; 0 of 0 false programs refused
+- cinch-dwarf (parser, effects): 6 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-wasm (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-siphash (crypto, effects): 5 of 11 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 14 of 14 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-encoding (parser, effects): 6 of 14 keys proved, 2 partial, 6 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-nats (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 - cinch-zenoh (parser, effects): 0 of 14 keys proved, 0 partial, 7 excluded, 0 failing, 0 stale, 7 unchecked; 0 of 0 false programs refused
+- cinch-safetensors (parser, effects): 0 of 14 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
@@ -163,12 +189,13 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/no-fault`: proved
   - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
-  - `parser/validator-matches-spec`: excluded
+  - `parser/validator-matches-spec`: partial (tested: building the Huffman tables, the loop that decodes with them, block headers and the zlib and gzip framings rest on conformance against zlib, 19,938 of 19,938 (conformance/deflate/result.json). By reading: e-plus-extra adds the value and the extra bits, and match-len adds the 3 that a length's value is stored less)
   - `parser/round-trip`: excluded
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
-  - `kernel/matches-reference`: partial (tested: that the tables hold step8's values and that the loops apply the steps in order: every zlib and gzip conformance case checks its checksum against zlib (18,929 of 18,929), and the check program checks both of "123456789" against the standard check values)
+  - `kernel/matches-reference`: partial (tested: that the tables hold step8's values and that the loops apply the steps in order: every zlib and gzip conformance case checks its checksum against zlib (19,938 of 19,938), and the check program checks both of "123456789" against the standard check values)
+  - `kernel/bounded-output`: partial (tested: the forms that take no limit are bounded only by DEFLATE's 1032 to 1 expansion, which is not proved; every conformance case that sets a limit agrees with zlib (12 of 12))
   - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
@@ -262,14 +289,14 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `crypto/spec-passes-kat`: partial (tested: the known answers: the specification's own verifier (proofs/spec/verify, Algorithms 4, 5, 8, 11, 13, 17, 20 and 24) judges ACVP's internal and pure sigVer vectors as ACVP does, 672 of 672, 96 of them valid signatures (step spec-kat). Key generation, signing and the pre-hash interface are not specified)
   - `crypto/secret-independence`: excluded
 - cinch-semver:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
   - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `parser/bounds`: unchecked
-  - `parser/no-fault`: unchecked
-  - `parser/terminates`: unchecked
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
@@ -277,32 +304,69 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
 - cinch-unicode:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
   - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `parser/bounds`: unchecked
-  - `parser/no-fault`: unchecked
-  - `parser/terminates`: unchecked
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
-- cinch-dwarf:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+- cinch-cbor:
   - `parser/bounds`: unchecked
   - `parser/no-fault`: unchecked
   - `parser/terminates`: unchecked
+  - `parser/bounded-resources`: unchecked (tested: the depth limit at its edge (tests/cbor.cinch); that memory grows no faster than the input is neither proved nor tested)
+  - `parser/round-trip`: unchecked (tested: that a byte stored is the byte loaded, and whole items: tests/cbor.cinch and conformance/judge.py)
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+- cinch-dwarf:
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
   - `parser/verify-implies-safe-read`: excluded
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
+- cinch-wasm:
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: partial (tested: that a load outside the file never decides an answer: tests/ and the conformance steps, modules cut short among them)
+  - `parser/terminates`: proved
+- cinch-siphash:
+  - `crypto/bounds-no-fault`: proved
+  - `crypto/terminates`: proved
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+- cinch-encoding:
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: partial (tested: how many bytes one error covers, against the standard's own steps and the web platform tests; that valid-from goes on from each accepted sequence to the next; and its test of eight ASCII bytes at a time (conformance))
+  - `parser/round-trip`: partial (tested: that the loops take these steps in order over a whole text, that put-scalar and scalar-at pick the function for the length the character has, and that a byte stored is the byte loaded (conformance). The single-byte tables are strings, which no lemma can read: the check, when run, goes through all 27 of them, 128 entries each: a character's byte must be the byte that character is written as, and as many bytes must have no character as in the standard's files. That each of those is refused is tested (conformance). For each of the seven East Asian encodings the check, when run, also writes every character of Unicode alone and reads it back, by the calls a user makes: all come back but the ones the standard writes as another character's bytes, 18 in GBK and gb18030, 3 in EUC-JP and Shift_JIS and 64 in ISO-2022-JP, and the count of characters written is the standard's)
   - `parser/non-malleable`: excluded
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
@@ -347,13 +411,15 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-flatbuffers | 10 | 7 | 3 | 9 | 1 | 4 | no | no |
 | cinch-protobuf | 14 | 12 | 2 | 9 | 0 | 5 | yes | no |
 | cinch-parquet | 18 | 13 | 5 | 8 | 0 | 6 | no | no |
-| cinch-compression/deflate | 16 | 14 | 2 | 9 | 0 | 5 | no | no |
+| cinch-compression/deflate | 13 | 11 | 2 | 9 | 0 | 5 | yes | no |
 | cinch-compression/snappy | 10 | 8 | 2 | 8 | 2 | 4 | no | no |
 | cinch-ml-dsa | 16 | 13 | 3 | 0 | 1 | 13 | no | no |
 | cinch-slh-dsa | 15 | 12 | 3 | 9 | 0 | 5 | no | no |
-| cinch-semver | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
-| cinch-unicode | 10 | 8 | 2 | 0 | 0 | 5 | no | no |
-| cinch-dwarf | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
+| cinch-semver | 12 | 10 | 2 | 9 | 0 | 5 | yes | no |
+| cinch-unicode | 10 | 8 | 2 | 9 | 0 | 5 | no | no |
+| cinch-dwarf | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
+| cinch-wasm | 12 | 9 | 3 | 9 | 0 | 5 | yes | no |
+| cinch-encoding | 11 | 9 | 2 | 9 | 0 | 5 | no | no |
 | cinch-nats | 10 | 7 | 3 | 0 | 0 | 5 | no | no |
 | cinch-zenoh | 14 | 11 | 3 | 0 | 0 | 5 | no | no |
 
@@ -369,9 +435,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-parquet, Trusted base: 18 rows stated, 13 tested, 5 with nothing testing them (declared-preconditions, foreign-code, library-crc64, limit-at-most-default, memory-and-stack), 1 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-parquet, Isolation: 8 routes excluded by a check, 0 used, 6 that cannot be excluded today (raw-memory, caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-parquet, environment: not answered (Trusted base not complete), so not closed
-- cinch-compression/deflate, Trusted base: 16 rows stated, 14 tested, 2 with nothing testing them (memory, declared-preconditions), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-compression/deflate, Trusted base: 13 rows stated, 11 tested, 2 with nothing testing them (memory, declared-preconditions), 3 not relied on
 - cinch-compression/deflate, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, memory-exhaustion, input-changed-by-another-process)
-- cinch-compression/deflate, environment: not answered (Trusted base not complete), so not closed
+- cinch-compression/deflate, environment: answered, not closed: 11 of 13 rows tested, 9 of 14 routes excluded
 - cinch-compression/snappy, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-compression/snappy, Isolation: 8 routes excluded by a check, 2 used, 4 that cannot be excluded today (input-changed-by-task, input-changed-by-foreign-code, memory-exhaustion, input-changed-by-another-process)
 - cinch-compression/snappy, environment: not answered (Trusted base not complete), so not closed
@@ -381,15 +447,21 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-slh-dsa, Trusted base: 15 rows stated, 12 tested, 3 with nothing testing them (declared-preconditions, foreign-code, memory), 1 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-slh-dsa, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-slh-dsa, environment: not answered (Trusted base not complete), so not closed
-- cinch-semver, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
-- cinch-semver, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
-- cinch-semver, environment: not answered (Trusted base and Isolation not complete), so not closed
-- cinch-unicode, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
-- cinch-unicode, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
-- cinch-unicode, environment: not answered (Trusted base and Isolation not complete), so not closed
-- cinch-dwarf, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
-- cinch-dwarf, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
-- cinch-dwarf, environment: not answered (Trusted base and Isolation not complete), so not closed
+- cinch-semver, Trusted base: 12 rows stated, 10 tested, 2 with nothing testing them (declared-preconditions, memory), 4 not relied on
+- cinch-semver, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-semver, environment: answered, not closed: 10 of 12 rows tested, 9 of 14 routes excluded
+- cinch-unicode, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-unicode, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-unicode, environment: not answered (Trusted base not complete), so not closed
+- cinch-dwarf, Trusted base: 12 rows stated, 9 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 4 not relied on
+- cinch-dwarf, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-dwarf, environment: answered, not closed: 9 of 12 rows tested, 9 of 14 routes excluded
+- cinch-wasm, Trusted base: 12 rows stated, 9 tested, 3 with nothing testing them (declared-preconditions, buffer-length, memory), 4 not relied on
+- cinch-wasm, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-wasm, environment: answered, not closed: 9 of 12 rows tested, 9 of 14 routes excluded
+- cinch-encoding, Trusted base: 11 rows stated, 9 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-encoding, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-encoding, environment: not answered (Trusted base not complete), so not closed
 - cinch-nats, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, memory, stack), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero; the committed prove result does not record what each claim's build assumed
 - cinch-nats, Isolation: 0 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion); files: rests on effects/pure-core, which is unchecked; standard-streams: rests on effects/pure-core, which is unchecked; network: rests on effects/pure-core, which is unchecked; environment-variables: rests on effects/pure-core, which is unchecked; processes: rests on effects/pure-core, which is unchecked; clock: rests on effects/pure-core, which is unchecked; randomness: rests on effects/pure-core, which is unchecked; raw-memory: rests on effects/pure-core, which is unchecked; foreign-calls: rests on effects/foreign-listed, which is unchecked
 - cinch-nats, environment: not answered (Trusted base and Isolation not complete), so not closed
@@ -400,6 +472,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 ## Sources
 
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-arrow/compute](https://github.com/pehr-net/cinch-arrow): no record committed at `origin/main` yet
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
@@ -410,15 +483,16 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-compression/brotli: no checkout given
 - cinch-compression/bzip2: no record committed at `origin/main` yet
 - cinch-ml-dsa: no record committed at `origin/main` yet
-- cinch-slh-dsa: no record committed at `origin/main` yet
+- cinch-slh-dsa at `7b252e604` (origin/main): `bench/results/2026-12-25T0519-cincha.json`, 2026-12-25 on cincha; its full report is the repository's bench/report/README.md
 - cinch-semver: no record committed at `main` yet
 - cinch-unicode: no record committed at `main` yet
 - cinch-cbor: no record committed at `main` yet
 - cinch-dwarf: no record committed at `main` yet
 - cinch-wasm: no record committed at `main` yet
 - cinch-siphash: no record committed at `main` yet
-- cinch-encoding: no checkout given
+- cinch-encoding: no record committed at `main` yet
 - cinch-nats: no record committed at `main` yet
 - cinch-zenoh: no record committed at `main` yet
+- cinch-safetensors: no record committed at `main` yet
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").

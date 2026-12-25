@@ -3,10 +3,11 @@ import csv
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
-from portkit import registry, strictjson  # noqa: E402
+from portkit import exports, ledger, registry, strictjson  # noqa: E402
 
 try:
     import scipy  # noqa: F401 -- the tally's own dependency
@@ -39,6 +40,22 @@ class Registry(unittest.TestCase):
         for bad in ([], {**GOOD, 'more': 1}, {'suite': 'zstd'}, {**GOOD, 'passed': 4}, {**GOOD, 'passed': '2'},
                     {**GOOD, 'passed': 0, 'total': 0}, {**GOOD, 'passed': True}):
             self.assertIsNotNone(registry.conformance_fault(bad), bad)
+
+    def test_a_whole_repository_does_not_count_its_parts(self):
+        self.assertTrue(registry.owns('compute/filter', 'compute/'))
+        self.assertFalse(registry.owns('read/ints', 'compute/'))
+        self.assertTrue(registry.owns('read/ints', None, ('compute/',)))
+        self.assertFalse(registry.owns('compute/filter', None, ('compute/',)))
+        self.assertTrue(registry.owns('compute/filter', None))
+        entry = {'module': 'm', 'cases': 'conformance/routes'}
+        result = {'module': 'm', 'files': {}, 'cases': {'read/ints': {}, 'compute/filter': {}, 'compute/sum': {}}, 'date': '2026-12-25'}
+        self.assertEqual(exports.standing(entry, result, None, None, ('compute/',))['cases'], 1)
+        self.assertEqual(exports.standing(entry, result, None, 'compute/')['cases'], 2)
+        doc = {'entries': {str(n): {'recorded': '2026-12-25', 'ours': [o]} for n, o in enumerate(('arrow/buf.cinch', 'compute/sum.cinch'))}}
+        with mock.patch.object(ledger, 'pending', lambda d: d['entries'].items()):
+            self.assertEqual(ledger.figures(doc, others=('compute/',))['pending'], 1)
+            self.assertEqual(ledger.figures(doc, prefix='compute/')['pending'], 1)
+            self.assertEqual(ledger.figures(doc)['pending'], 2)
 
     def test_the_priority_list_marks_what_the_registry_says(self):
         with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
@@ -75,10 +92,12 @@ class Registry(unittest.TestCase):
         and yes wherever that result is current."""
         with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
             marked = {(r['port'], CRATES.get(r['rust_crate'], r['rust_crate'])): r['callable'] for r in csv.DictReader(f, strict=True)}
-        for port in strictjson.load(KIT / 'ports.json')['ports']:
+        ports = strictjson.load(KIT / 'ports.json')['ports']
+        for port in ports:
             repo = KIT.parent / port['repo']
             # A port with no remote yet is read at its own main.
-            entry = tally.Entry(port, next((r for r in ('origin/main', 'main') if tally.at(repo, r)[0]('port.json')), 'main'))
+            entry = tally.Entry(port, next((r for r in ('origin/main', 'main') if tally.at(repo, r)[0]('port.json')), 'main'),
+                                others=tally.others(port, ports))
             entry.repo = repo
             if not (repo / '.git').exists() or not tally.at(repo, entry.ref)[0]('port.json'):
                 continue

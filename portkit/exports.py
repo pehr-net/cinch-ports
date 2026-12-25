@@ -67,16 +67,18 @@ def blob(data):
     return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
 
 
-def standing(entry, result, blob_at, prefix=None):
+def standing(entry, result, blob_at, prefix=None, others=()):
     """{'state', 'cases', 'date'} of the port's exports at a ref, for the tally: port.json's
     `exports`, the committed result (or None) and `blob_at(path)`; for a registry part, the
-    cases whose names start with `prefix`. None where the port, or the part, exports nothing.
+    cases whose names start with `prefix`, and for a whole repository those under none of `others`,
+    its parts' prefixes. None where the port, or the part, exports nothing.
     `unchecked` without a result, `stale` when a file it was made from has changed since."""
+    from portkit import registry    # the tally's side only: the step's own runs stand alone
     if not entry:
         return None
     if not result:
         return {'state': 'unchecked', 'cases': 0, 'date': None} if prefix is None else None
-    mine = [c for c in result['cases'] if prefix is None or c.startswith(prefix)]
+    mine = [c for c in result['cases'] if registry.owns(c, prefix, others)]
     if not mine:
         return None
     stale = result['module'] != entry['module'] or any(blob_at(p) != h for p, h in result['files'].items())
