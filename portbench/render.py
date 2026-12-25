@@ -456,6 +456,55 @@ def checks_lines(summary):
         for case, impls in table.items() for impl, said in impls.items())
 
 
+LTO = {"thin": "ThinLTO", "fat": "fat LTO", "off": "no LTO", "thin-local": "LTO within a crate"}
+
+
+def rust_settings(impl):
+    """How a Rust side was compiled, {setting: its words, or None where the record doesn't say}."""
+    b = impl.get("build") or {}
+    units = b.get("codegen_units")
+    return {"opt-level": f"opt-level {b['opt_level']}" if "opt_level" in b else None,
+            "LTO": LTO.get(b.get("lto")),
+            "codegen units": f"{units} codegen unit{'s' if units != 1 else ''}" if units else None,
+            "CPU target": cpu_words(b), "panic setting": f"panic {b['panic']}" if b.get("panic") else None}
+
+
+def cinch_settings(ctx, impl):
+    """The same for a Cinch side, with the changes of ours its compiler had."""
+    b, c = ctx.get("build") or {}, impl.get("compiler") or ctx.get("compiler") or {}
+    patches = c.get("patches")
+    n = len(patches or [])
+    return {"--opt": f"--opt {b['opt']}" if "opt" in b else None,
+            "LTO": LTO.get(b.get("lto")) or LTO.get((impl.get("build") or {}).get("lto")),
+            "scalar imports": {True: "scalar imports on", False: "library calls not inlined"}.get(b.get("scalar_imports")),
+            "CPU target": cpu_words(b),
+            "patches": None if patches is None else f"{n} patch{'es' if n != 1 else ''} of ours" if n
+            else "a compiler changed by us" if c.get("tree_diff_sha256") else "no patches"}
+
+
+def cpu_words(build):
+    cpu = build.get("target_cpu")
+    return {None: None, "x86-64": "generic x86-64"}.get(cpu, f"for the CPU {cpu}")
+
+
+def settings_words(settings):
+    missing = [k for k, v in settings.items() if not v]
+    return ", ".join([*filter(None, settings.values()), *([an.listed(missing) + " not recorded"] if missing else [])])
+
+
+def build_lines(summary):
+    """How each side of a chart was compiled, a line each; two of a side that differ have a line each, by name."""
+    out = []
+    for role, words in (("rust", rust_settings), ("cinch", lambda i: cinch_settings(summary.context, i))):
+        said = {}
+        for name, impl in summary.implementations.items():
+            if impl["role"] == role and summary.built(name):
+                said.setdefault(settings_words(words(impl)), []).append(name)
+        side = role.capitalize()
+        out += [f"{side}{'' if len(said) == 1 else f' ({an.listed(names)})'}: {text}" for text, names in said.items()]
+    return out
+
+
 def chart(summary, path):
     an.setup()
     impls = summary.implementations
@@ -472,7 +521,7 @@ def chart(summary, path):
     fig, ax = an.plt.subplots(figsize=(7.5, 0.5 + len(rows) * (0.25 + 0.17 * per_row)))
     an.dot_rows(ax, rows)
     ax.set_xlabel(f"time, {UNIT} (log scale; lower is faster)")
-    ax.set_title(f"{finding(summary)}\n{subtitle(summary)}", loc="left", color=an.INK)
+    an.titled(ax, f"{finding(summary)}\n{subtitle(summary)}", build_lines(summary))
     ax.legend(loc="upper left", bbox_to_anchor=(1.0, 1.0))
     an.save(fig, path)
     stamp_svg(path, "the records in bench/results/ (by a bench run)")

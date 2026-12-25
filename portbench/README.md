@@ -97,7 +97,7 @@ Ours:
 | `timing` | true when the runner ran the step as timing, on a machine the user gave the timing role, inside a timing window (`$PORT_TIMING`); the method reviews nothing else. Records written before it lack the key |
 | `cpu_model`, `kernel`, `python` | from /proc/cpuinfo, uname and the interpreter |
 | `compiler` | `name`, `upstream_rev` (full hash), `upstream_date`, `patches` (each patch file of ours applied, with its SHA-256), `tree_diff_sha256` (of the tree's whole diff from its revision, so two runs claiming one series can be checked to have built one compiler). The compiler is named by these hashes, never by where its tree sits on a machine; records written before carry that path as `tree`, which nothing reads |
-| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver`, `driver_key` (the key of the driver's sources, from the path the runner gives) and `driver_sha256` (of the program itself), `scalar_imports` (whether the driver inlined the standard library's arithmetic, read from the note it leaves beside the program; null where it left none). Figures with it and without it never share a table: the port's README and the results page show the newest record without it, and the port's report shows both |
+| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver`, `driver_key` (the key of the driver's sources, from the path the runner gives) and `driver_sha256` (of the program itself), `target_cpu` (the CPU clang compiled for, `x86-64` where no flag named another; absent where the driver's note doesn't list its flags), `scalar_imports` (whether the driver inlined the standard library's arithmetic, read from the note it leaves beside the program; null where it left none). Figures with it and without it never share a table: the port's README and the results page show the newest record without it, and the port's report shows both |
 | `implementations` | per name: `role` (`cinch`, `rust` or `python`), `package`, `version` (from the Cargo.lock or the installed distribution), `via` (how the bench reaches it), `variant` for a second way to the same library (a hand-written C-ABI shim beside a route, or the same Cinch code built by another compiler), which the tally leaves out, and `build`: how it was compiled, `opt_level`, `lto` (`off`, `thin-local`, `thin` or `fat`) and `codegen_units`, each optional and left out where unknown (a PyPI wheel); `record.cargo_profile(manifest)` reads a Rust crate's; where the implementations were built by different compilers, each Cinch one carries its own `compiler`, shaped as the context's, which the report lists per implementation; one that did not build has `built: false` and `reason`, its build's error, and no samples: the times table shows it as "does not build" |
 | `warmup_rounds` | rounds run and dropped before the measured ones |
 | `clock` | what was timed, and with which clock |
@@ -199,6 +199,11 @@ reads nothing else. So those carry the chart alone, and everything else goes bel
   "verify and read one 1.2 KB Arrow footer"), the chart's reference
   (`PORT/BENCH/DATETIME-MACHINE`, by which it is cited and found again), and "Preliminary" where
   the record is unreviewed.
+- c2b. **How each side was built, in small type under the subtitle**: a line for Rust and one for Cinch, from the
+  record's `build` and `compiler`, such as "Rust: opt-level 3, fat LTO, 1 codegen unit, generic x86-64, panic abort". Two
+  Rust crates built differently have a line each. A setting the record doesn't hold is named as "not recorded". The
+  results page's chart gives the settings most ports share, then the ports that differ. A chart can't be drawn without
+  these lines.
 - c3. **Each row label reads alone**: the case's description first (the record's `cases`), its
   short name after in brackets.
 - c4. **Below the chart, never needed to read it**: how to read the marks, the machine and its
