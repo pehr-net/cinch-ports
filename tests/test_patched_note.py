@@ -4,7 +4,10 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'portbench'))
-import render
+try:
+    import render
+except ImportError:     # it draws with matplotlib
+    render = None
 
 
 def ctx(*files, own=()):
@@ -12,6 +15,7 @@ def ctx(*files, own=()):
             'implementations': {'cinch': {'compiler': {'patches': [{'file': f} for f in own]}}, 'rust': {}}}
 
 
+@unittest.skipUnless(render, 'needs matplotlib, as the renderer does')
 class PatchedNote(unittest.TestCase):
     def test_plain_says_nothing(self):
         self.assertEqual(render.patched_note([ctx()]), '')
