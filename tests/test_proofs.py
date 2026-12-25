@@ -30,6 +30,9 @@ TYPE_ERROR = 'bootstrap.check:480:47: type mismatch: expected Int, found I64\n'
 OTHER_REFUSALS = (
     'bootstrap.check:5:1: could not prove `#[decreases(n)]` decreases on every recursive call in `spin` '
     '(in decreases.cinch:5:1)\n',
+    # Plain Stage 3 at dd48b4847, on cinchb, on DEFLATE's reverse-bits with its guard removed, 2026-12-24.
+    'bootstrap.check:173:1: `reverse-bits` is not proved terminating: supply structural/size-change descent, '
+    '`#[decreases(...)]`, or mark `#[diverges]` (in deflate/inflate.cinch:173:1)\n',
     'bootstrap.check:6:18: refinement predicate is not established for this value (undischarged refinement '
     'obligation) because the obligation `k < 5` needs `Dec` evidence or a branch fact at this use '
     '(in refine.cinch:6:18)\n',

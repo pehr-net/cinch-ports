@@ -1,8 +1,17 @@
 # How to get a loop's bounds and termination proved
 
-For whoever writes a port's proofs. Everything under "works" was built on plain upstream Cinch
-dd48b4847, with no patch. The examples are from cinch-compression's DEFLATE, whose seven claims
-need none; friction numbers are cinch-patch-series' friction.md.
+For whoever writes a port's proofs. The examples are from cinch-compression's DEFLATE, whose claims
+need no patch; friction numbers are cinch-patch-series' friction.md.
+
+**An entry given as working names a build that passed.** Code that was only read goes under
+"Reported by other ports", whoever wrote it. The records, all on plain upstream Cinch dd48b4847:
+
+| Entries | Record |
+| --- | --- |
+| all but those below | cinch-compression, proofs/result.json |
+| c4's twin programs, d3, d7, g1 to g5 | single test programs run on their own, 2026-12-24; no result file yet |
+| c5, d8 | cinch-slh-dsa 035ad5c, proofs/result.json |
+| the nested measure, c6, g6 | cinch-protobuf 1093bc8, proofs/result.json |
 
 ## Bounds: a load or store the checker accepts
 
@@ -37,6 +46,7 @@ pass the field as a parameter.
 | Consumes input, amount unknown | `left`, passed as a parameter | test `0 <= left2 && left2 < left` before the call (`blocks`) |
 | Writes output, always at least one byte | `len-i64 out - op` | the amount written is positive by type, see c1 (`codes`, the hot loop) |
 | Grows a buffer and retries | `9223372036854775807 - on` | pass the length, refuse when the new one is not larger (`run-codes`) |
+| Nests: messages, groups | `(depth, k)`, a pair | levels left first, then what is left at this level; a call one level down passes `depth - 1` and may start `k` afresh (Protocol Buffers) |
 | Chases offsets | `fuel` | a budget from the size limit, each visit costs its bytes (FlatBuffers' verify) |
 
 - c1. **When progress depends on data the checker can't read, state the range by a test on the
@@ -62,6 +72,9 @@ pass the field as a parameter.
   chapter 09). Built on plain dd48b4847: a wrapper of the library's `find-byte-from` is refused
   with the line and builds without it. Nothing checks that a proved module keeps the line, so the
   claim's text says which modules carry it.
+- c6. **Cap recursion depth with a precondition**, `(depth <= 100) => ...`: every call discharges it,
+  and the first starts from a constant of type `{ d: Nat | d <= 100 }`. Its false programs take the
+  depth from the input, and allow one level more (cinch-protobuf's protobuf/view.cinch).
 - c5. **Counting a Nat down** needs no other fact: `#[decreases(left)]`, `if left == 0 then ... else
   ... (left - 1)`, with the rising index as a second parameter. SLH-DSA's 15 such
   loops, and its two recursions on a tree's height, build this way.
@@ -107,7 +120,9 @@ pass the field as a parameter.
   (friction 66 and 84). Use c1.
 - e2. A fact a tail loop establishes can't leave it except through the result's type (friction 84).
 - e3. `ring` and `grind` alone do not prove rearranged wrapping sums (friction 89).
-- e4. A lemma's name cannot have a part that is only digits: the parser refuses `leaf-below-8`.
+- e4. A name cannot have a digit right after a hyphen: `varint-5` fails with "the parser cannot model
+  this declaration" (friction 37), and `varint5-back` works. In a false program that failure looks
+  like a refusal and shows nothing.
 
 ## bv_decide's budget, and how to split under it
 
@@ -128,6 +143,10 @@ piece below passed on plain dd48b4847; the two assembled Adler-32 proofs are not
   directly, `lemma x (y + z)`, is refused inside a proof (friction 110); with plain variables it
   works. To combine two or three facts, write a lemma that takes them as hypotheses and ends
   `by grind`, then apply it to the proved ones.
+- g6. **A loop's bytes, there and back.** Export the loop's per-byte steps as functions, unroll them,
+  and state one lemma per length, under the loop's own stop test. Protocol Buffers' varints, up to
+  ten bytes over every I64, pass in the budget: they use shifts, masks and ORs, no 64-bit sums. This
+  does not show that the loop takes the steps in order; that is left to tests.
 
 ## Show the proof is about something
 
