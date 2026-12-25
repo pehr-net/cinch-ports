@@ -59,7 +59,9 @@ pass the field as a parameter.
   ```
 
   The test is always true, runs once per match, and gives the loop its progress. No
-  refined table type was needed. The decoder runs at most 0.9% more instructions for it.
+  refined table type was needed. The decoder runs at most 0.9% more instructions for all its
+  termination work together (callgrind, three files); that figure says nothing about the cost of the
+  bounds guards, which both versions had.
 - c2. **Choose the measure that needs the fewest facts.** The first one tried for `codes`
   counted both input and output and needed facts about every code length. "Every pass writes
   output" needs one fact. Moving the refill inside the pass made that true.
