@@ -178,6 +178,29 @@ def check_port(port, ups):
     return bad
 
 
+# Terms that ask for no text of theirs beside ours: the port's own licence, and no copyright.
+NO_TEXT = re.compile(r'(^|\bOR )Apache-2\.0($| OR\b)|public domain|not subject to copyright', re.I)
+
+
+def uncredited(port, ups):
+    """What the port owes an upstream whose content its files follow (`modules`, `copies`) and does not
+    show (README, m9): OWNER/NAME in NOTICE, and LICENSE.KEY, in any directory, where we read its code and
+    its licence asks for its text. Whether NOTICE gives the right copyright line is for a person."""
+    notice = (port / 'NOTICE').read_text().lower() if (port / 'NOTICE').is_file() else ''
+    bad = []
+    for name, u in ups.items():
+        if is_archive(u) or not (u.get('modules') or u.get('copies')):
+            continue
+        host, _, path = u['repo'].removeprefix('https://').removesuffix('.git').partition('/')
+        known_as = path if host == 'github.com' else name
+        if not re.search(rf'(?<![\w.-]){re.escape(known_as.lower())}(?![\w-])', notice):
+            bad.append(f'NOTICE: does not name {known_as}, whose content our files follow')
+        if set(u['roles']) & {'ported-from', 'reference'} and not NO_TEXT.search(u['licence']) \
+                and not any(f.is_file() for f in port.rglob(f'LICENSE.{name}')):
+            bad.append(f'LICENSE.{name}: missing; our files follow its code, under {u["licence"]}')
+    return bad
+
+
 def clone_dir(watch, repo):
     """The bare clone's path on the machine: PORT_SRC/HOST/OWNER/NAME.git, keyed by `watch`."""
     m = re.fullmatch(r'https://([\w.-]+)/([\w.-]+)/([\w.-]+?)(?:\.git)?', repo)
@@ -242,8 +265,9 @@ def run(r, target, script):
 
 
 def version(pattern, tag):
+    """`tag`'s numbers, to order it by, or None where `pattern` does not match it; an optional group it lacks is 0."""
     m = re.fullmatch(pattern, tag)
-    return tuple(int(g) for g in m.groups()) if m else None
+    return tuple(int(g or 0) for g in m.groups()) if m else None
 
 
 def blocks(text):
@@ -501,7 +525,8 @@ def main():
                     help='compare every upstream with this revision of its clone instead of the newest stable '
                          'release; HEAD is the default branch (reads)')
     ap.add_argument('--check', action='store_true',
-                    help='check upstream.json and that each mapped file names its source; runs nothing (reads)')
+                    help='check upstream.json, that each mapped file names its source, and that NOTICE and LICENSE.* '
+                         'credit it; runs nothing (reads)')
     ap.add_argument('--prune', action='store_true',
                     help="remove the clones from the target's machine, where watch.py no longer runs "
                          "(writes watch's PORT_SRC)")
@@ -515,7 +540,8 @@ def main():
     ups = validate(strict_load(port / 'upstream.json'), port / 'upstream.json')
     bad = check_port(port, ups) + [f'{ledger.NAME}: {f}' for f in ledger.check(port)]
     if args.check:
-        print('\n'.join(bad) or f'{port.name}: upstream.json and every mapped file agree')
+        bad += uncredited(port, ups)
+        print('\n'.join(bad) or f'{port.name}: upstream.json and every mapped file agree, and each upstream they follow is credited')
         sys.exit(1 if bad else 0)
 
     archives = {n: u for n, u in ups.items() if is_archive(u)}
