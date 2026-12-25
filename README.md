@@ -54,7 +54,8 @@ lettered so a step can be cited (m4, c2).
 
 ### m1. Choose what to port
 
-Take the first library in [candidates.md](candidates.md) with no port. The list holds the
+Take the first library in [candidates.md](candidates.md) with no port that Cinch's own library
+does not cover. The list holds the
 libraries that qualify, by popularity. A good candidate:
 
 - a1. has a native Rust crate and a Python version in any language but Rust, two code bases that

@@ -1,7 +1,8 @@
 # Libraries to port, by popularity
 
 The list the Cinch Ports work from: every library we know of that qualifies, the most popular
-first. The next port is the first row marked "not started". How far each started port has got
+first. The next port is the first row marked "not started"
+that Cinch's own library does not cover; the rows it covers come after those. How far each started port has got
 is in [ports.json](ports.json) and [results.md](results.md), not here.
 
 ## What qualifies
