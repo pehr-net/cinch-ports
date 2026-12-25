@@ -1129,7 +1129,9 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   One row for each function; what a type derives or implements (writing as text, hashing, ordering) is a
   row too. The same function on two like types may share a row.
 - c2. **A row says one thing.** `{}`: not written yet. `left_out`: decided against, with the reason; it
-  stays in the total. `ours`: the functions that do it, `FILE.cinch:NAME`. `partly`, beside `ours`:
+  stays in the total. `ours`: the functions that do it, `FILE.cinch:NAME`; for a library
+  that lives upstream, as Cinch's own does, the upstream's path (`packages/stdlib/...`), and a name some
+  program of the port uses. `partly`, beside `ours`:
   what is missing of it; the row then counts as not written. A reason says why a user is no worse
   off, or why it cannot be had: "not planned" is none, and such a row is `{}`.
 - c3. **`tests` names what compares its answers with the reference or an official test set**:

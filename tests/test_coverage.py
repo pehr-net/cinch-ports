@@ -68,6 +68,28 @@ class Figures(unittest.TestCase):
         self.assertEqual(coverage.cell(199, 200), '99% (199 of 200)')
 
 
+class Library(unittest.TestCase):
+    """A port of a library that lives upstream names the upstream's file."""
+    FILES = {'t.cinch': 'import crypto/sig (\n  sign, -- not: hidden\n  Set\n)\nimport crypto/sig as sig\nimport data/bytes as bytes\n\nf: sig/Key -> Bytes\nf k = other-sig/no bytes/new\n',
+             'x.sh': 'import crypto/sig (shell)'}
+    USED = {'u': {'modules': {'t.cinch': ['lib/crypto/sig.cinch'], 'x.sh': ['lib/crypto/sig.cinch'], 'gone.cinch': ['lib/crypto/sig.cinch']}}, 'v': {}}
+
+    def test_the_names_are_those_the_programs_use(self):
+        self.assertEqual(coverage.used(self.FILES.get, self.USED), {'lib/crypto/sig.cinch': {'sign', 'Set', 'Key'}})
+
+    def test_such_a_row_counts_as_code_and_a_name_nothing_uses_is_refused(self):
+        doc = {'reference': 'r', 'counted_by': 'function', 'functions': {'f': {'ours': ['lib/crypto/sig.cinch:sign']}}}
+        library = coverage.used(self.FILES.get, self.USED)
+
+        def of(claims=None):
+            return coverage.standing(doc, self.FILES.get, claims or {}, {k: 'proved' for k in claims or {}}, SETS['coverage'], library=library)
+        self.assertEqual((of()['faults'], of()['code']), ([], 1))
+        doc['claims'] = ['parser/bounds']
+        self.assertEqual((of({'parser/bounds': {'claim': 'x'}})['faults'], of({'parser/bounds': {'claim': 'x'}})['safe']), ([], 0))
+        doc['functions']['f']['ours'] = ['lib/crypto/sig.cinch:gone']
+        self.assertIn('no program here uses', of()['faults'][-1])
+
+
 class Refusals(unittest.TestCase):
     def test_a_name_that_does_not_exist_is_refused(self):
         ours = ['lib/read.cinch:parse']
