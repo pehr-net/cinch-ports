@@ -50,15 +50,21 @@ class Edits(unittest.TestCase):
         self.assertEqual(sorted(left('if lt-i64 i n && machine/ge-u64 a b then x else y')),
                          [('if conjunct', 'lt-i64 i n'), ('if conjunct', 'machine/ge-u64 a b')])
 
+    def test_a_condition_may_be_a_name_or_a_call(self):
+        self.assertEqual(sorted(left('f x = if ok then a else b').values()), ['f x = if False then a else b', 'f x = if True then a else b'])
+        self.assertEqual(set(left('if low && x < 3 then a else b')), {('if conjunct', 'low'), ('if conjunct', 'x < 3')})
+        self.assertIn('if low || False then a else b', left('if low || not (build x) then a else b').values())
+
     def test_what_it_cannot_see_is_said(self):
         text = 'f x =\n  if ok && x < 3 then a else b\ng: (Eq a) => a -> a\n'
-        self.assertEqual(guards.unseen(text), [(2, 'ok'), (3, 'Eq a')])
+        self.assertEqual(guards.unseen(text), [(3, 'Eq a')])
+        self.assertEqual(guards.unseen('case x of\n  Some n | Some m <- f n -> a\n  None -> b'), [(2, 'Some m <- f n')])
         self.assertEqual(guards.unseen('if a < b then c else d'), [])
         self.assertEqual(guards.scan('data T\n  | A: I64 -> T\n  | B: T\n'), ([], []))
 
     def test_what_is_not_a_guard(self):
         for text in ('-- if a < b then c else d\n', '{- if a < b then {- x -} c -}', 'x = "if a < b then c"',
-                     'data T = | A: T | B: T', 'r = r { a = b }', 'x = a < b', 'if ok then a else b', 'f: (Eq a) => a -> Bool'):
+                     'data T = | A: T | B: T', 'r = r { a = b }', 'x = a < b', 'f: (Eq a) => a -> Bool'):
             self.assertEqual(guards.edits(text), [], text)
 
     def test_every_edit_differs_and_says_its_line(self):

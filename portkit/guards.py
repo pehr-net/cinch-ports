@@ -2,7 +2,7 @@
 proved file, and both compilers must refuse what is left (README, "Proofs").
 
     python3 -I .portkit/guards.py list FILE.cinch...            # the edits, nothing built
-    python3 -I .portkit/guards.py run --claim NAME [--limit N]  # in the port's tree, on the runner's machine
+    python3 -I .portkit/guards.py run --claim NAME [--limit N] [--match REGEX]  # in the port's tree, on the runner's machine
 
 A proved claim is only as good as the list of proofs the compiler asked for: a proof it never
 asked for is missing in silence. The two compilers work that list out with code of their own, the
@@ -14,9 +14,11 @@ Rust seed (CINCH) and Stage 3, so `run` puts the same programs to both:
 
 A guard is a comparison the checker can rely on: a conjunct of an `if` or of a case alternative's
 guard, a disjunct (relied on in the `else`), a precondition before `=>`, a conjunct of a refinement
-`{ x: T | p }`. A comparison is an operator (`i < n`) or a call (`lt-i64 i n`); a condition of any
-other form is counted as not seen, and the result lists it. Not every one is needed by a proof (`if n == 0 then` may only be a shortcut), so an
-edit both accept is a question for a reader, never a pass and never by itself a fault.
+`{ x: T | p }`. The condition of an `if` or of a case guard may have any form, a name or a call that
+returns Bool included. A precondition or a refinement is removed when it holds a comparison, an
+operator (`i < n`) or a call (`lt-i64 i n`); one of any other form (a class constraint) is counted as
+not seen, and the result lists it. Not every guard is needed by a proof (`if n == 0 then` may only be
+a shortcut), so an edit both accept is a question for a reader, never a pass and never by itself a fault.
 
 What a pair of answers means (`verdict`):
 
@@ -121,9 +123,9 @@ def edits(text):
 
 
 def unseen(text):
-    """[(line, condition)] of what `edits` leaves alone: a condition of an `if` or a case guard, a
-    precondition or a refinement with no comparison it knows (a call that returns Bool, a name, a
-    class constraint). A result says how many, since a proof may rely on one."""
+    """[(line, condition)] of what `edits` leaves alone: a precondition or a refinement with no
+    comparison it knows (a class constraint, a named predicate), and a case guard that binds a name.
+    A result says how many, since a proof may rely on one."""
     return scan(text)[1]
 
 
@@ -131,10 +133,17 @@ def scan(text):  # noqa: C901 -- one pass over the tokens, a case per form of gu
     """(edits, unseen) of `text`."""
     toks, out, missed = tokens(text), [], []
 
-    def seen(a, b):
-        if a < b and not compares(toks, a, b):
+    def miss(a, b):
+        if a < b:
             missed.append((text.count('\n', 0, toks[a][1]) + 1, ' '.join(text[toks[a][1]:toks[b - 1][2]].split())))
-        return compares(toks, a, b)
+        return False
+
+    def seen(a, b):
+        return compares(toks, a, b) or miss(a, b)
+
+    def boolean(a, b):
+        """Whether toks[a:b] is an expression of type Bool; `pat <- e` binds a name instead."""
+        return a < b and (all(t[0] != '<-' for t in toks[a:b]) or miss(a, b))
 
     def add(kind, a, b, put, whole=None):
         start, end = whole or (toks[a][1], toks[b - 1][2])
@@ -145,14 +154,14 @@ def scan(text):  # noqa: C901 -- one pass over the tokens, a case per form of gu
         ors = split(toks, a, b, '||')
         if len(ors) > 1:
             for x, y in ors:
-                if seen(x, y):
+                if boolean(x, y):
                     add(f'{kind} disjunct', x, y, 'False')
             return
         ands = split(toks, a, b, '&&')
         for x, y in ands:
-            if seen(x, y):
+            if boolean(x, y):
                 add(f'{kind} conjunct' if len(ands) > 1 else kind, x, y, 'True')
-        if len(ands) == 1 and kind == 'if' and compares(toks, a, b):
+        if len(ands) == 1 and kind == 'if' and boolean(a, b):
             add('if, else side', a, b, 'False')
 
     def before(k):
@@ -275,13 +284,13 @@ def ask(entry, out, limit, seed_too=True):
                            dict(os.environ, CINCH_SHARED_CACHE=os.environ['CINCH_STAGE3_CACHE']), proofs.classify)}
 
 
-def run(name, limit, wait):
+def run(name, limit, wait, match=None):
     root = Path.cwd()
     claim = json.loads((root / 'port.json').read_text())['proofs'][name]
     if 'check' not in claim:
         sys.exit(f'{name}: only a claim with a check program has guards to remove')
     out = Path(os.environ['PORT_CACHE']) / 'guards'
-    result = {'claim': name, 'check': claim['check'], 'files': {}, 'unseen': [], 'programs': []}
+    result = {'claim': name, 'check': claim['check'], 'match': match, 'files': {}, 'unseen': [], 'programs': []}
     original = ask(claim['check'], out, wait)
     result['original'] = original
     if original['stage3']['answer'] != 'accepted':
@@ -305,6 +314,7 @@ def run(name, limit, wait):
         result['files'][path] = hashlib.sha256(data).hexdigest()
         text = data.decode()
         found, missed = scan(text)
+        found = [e for e in found if re.search(match or '', e['guard'])]
         result['unseen'] += [{'file': path, 'line': n, 'condition': c} for n, c in missed]
         try:
             for e in found[:left]:
@@ -337,10 +347,11 @@ def main():
                         'edits the shipped tree in place and restores each file')
     go.add_argument('--claim', required=True, help='the claim as port.json names it')
     go.add_argument('--limit', type=int, help='stop after this many guard removals; the result says how many are left')
+    go.add_argument('--match', metavar='REGEX', help='only the guards whose text REGEX is found in; the result names it')
     go.add_argument('--wait', type=int, default=600, help='seconds one build may take (600)')
     a = ap.parse_args()
     if a.verb == 'run':
-        return run(a.claim, a.limit, a.wait)
+        return run(a.claim, a.limit, a.wait, a.match)
     for f in a.files:
         found, missed = scan(Path(f).read_text())
         for e in found:
