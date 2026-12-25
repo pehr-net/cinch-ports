@@ -20,13 +20,15 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 |---|---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | - | - | 3 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-flatbuffers | FlatBuffers | started | - | 0 pending | 4 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
-| cinch-protobuf | Protocol Buffers (binary wire format) | started | - | - | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
-| cinch-parquet | Apache Parquet | started | - | 0 pending | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
-| cinch-compression/deflate | DEFLATE (zlib, gzip) | started | - | - | 6 |  |  |  |
-| cinch-compression/lz4 | LZ4 | planned | - | - | 7 |  |  |  |
-| cinch-compression/snappy | Snappy | planned | - | - | 0 |  |  |  |
-| cinch-compression/zstd | Zstandard | planned | - | - | 0 |  |  |  |
-| cinch-compression/bzip2 | bzip2 | planned | - | - | 0 |  |  |  |
+| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | - | - | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
+| cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
+| cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 18929 of 18929 (deflate, 2026-12-24) | - | 6 |  |  |  |
+| cinch-compression/lz4 | LZ4 | conformant | 32924 of 32924 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | - | 7 |  |  |  |
+| cinch-compression/snappy | Snappy | conformant | 22762 of 22762 (snappy, 2026-12-25) | - | 8 |  |  |  |
+| cinch-compression/zstd | Zstandard | conformant | 29442 of 29442 (zstd, 2026-12-25) | - | 0 |  |  |  |
+| cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | - | 8 |  |  |  |
+| cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | - | - | 0 |  |  |  |
+| cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | - | - | 5 |  |  |  |
 | **all ports** |  | | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.98** | **0.583** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
@@ -70,20 +72,24 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-protobuf | parser, effects | 14 | 6 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 26 | 26 |
 | cinch-parquet | parser, kernel, effects | 19 | 6 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 27 | 27 |
 | cinch-compression/deflate | parser, kernel, effects | 19 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 26 | 26 |
-| cinch-compression/lz4 | parser, kernel, effects | 19 | 7 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 23 | 23 |
-| cinch-compression/snappy | parser, kernel, effects | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-compression/lz4 | parser, kernel, effects | 19 | 7 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 25 | 25 |
+| cinch-compression/snappy | parser, kernel, effects | 19 | 8 | 0 | 0 | 8 | 0 | 0 | 0 | 0 | 20 | 20 |
 | cinch-compression/zstd | parser, kernel, effects | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| cinch-compression/bzip2 | parser, kernel, effects | 19 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-compression/bzip2 | parser, kernel, effects | 19 | 8 | 0 | 0 | 10 | 0 | 0 | 0 | 0 | 33 | 33 |
+| cinch-ml-dsa | crypto, effects | 11 | 0 | 0 | 4 | 2 | 0 | 0 | 0 | 0 | 13 | 13 |
+| cinch-slh-dsa | crypto, effects | 11 | 5 | 0 | 3 | 1 | 0 | 0 | 0 | 0 | 32 | 32 |
 
 - cinch-arrow (parser, kernel, effects): 3 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 23 of 23 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-flatbuffers (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-protobuf (parser, effects): 6 of 14 keys proved, 2 partial, 5 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-parquet (parser, kernel, effects): 6 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 27 of 27 false programs refused; checked with upstream `078988572` and patches 0001 to 0004, 0006 to 0009, 0011, 0013, 0015, 0036 to 0043, 0048 to 0049, 0052, 0052, 0056 to 0057, 0062 to 0064, 0068, 0071, not with plain upstream
 - cinch-compression/deflate (parser, kernel, effects): 6 of 19 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-compression/lz4 (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 23 of 23 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-compression/snappy (parser, kernel, effects): 0 of 19 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-compression/lz4 (parser, kernel, effects): 7 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 25 of 25 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-compression/snappy (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 0 unchecked; 20 of 20 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-compression/zstd (parser, kernel, effects): 0 of 19 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
-- cinch-compression/bzip2 (parser, kernel, effects): 0 of 19 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-compression/bzip2 (parser, kernel, effects): 8 of 19 keys proved, 0 partial, 10 excluded, 0 failing, 0 stale, 0 unchecked; 33 of 33 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-ml-dsa (crypto, effects): 0 of 11 keys proved, 4 partial, 2 excluded, 0 failing, 0 stale, 0 unchecked; 13 of 13 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-slh-dsa (crypto, effects): 5 of 11 keys proved, 3 partial, 1 excluded, 0 failing, 0 stale, 0 unchecked; 32 of 32 false programs refused; checked with plain upstream `dd48b4847`
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
@@ -155,6 +161,59 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/no-fault`: proved
   - `parser/terminates`: proved
   - `kernel/bounded-output`: proved
+- cinch-compression/snappy:
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `kernel/bounded-output`: proved
+  - `kernel/bounds`: proved
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+  - `parser/bounded-resources`: excluded
+  - `kernel/matches-reference`: excluded
+- cinch-compression/bzip2:
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `kernel/bounds`: proved
+  - `kernel/bounded-output`: proved
+  - `parser/verify-implies-safe-read`: excluded
+  - `parser/validator-matches-spec`: excluded
+  - `parser/round-trip`: excluded
+  - `parser/non-malleable`: excluded
+  - `parser/single-fetch`: excluded
+  - `parser/bounded-resources`: excluded
+  - `kernel/no-overflow`: excluded
+  - `kernel/matches-reference`: excluded
+  - `kernel/round-trip`: excluded
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
+- cinch-ml-dsa:
+  - `crypto/arithmetic-range`: partial (tested: that the helpers' named forms compute what the library's own text does: that text is copied and compared, and proofs/ranges.cinch, run, finds no difference over the whole domain. That the integer model of the kernels is what their LLVM text computes, that each transform has eight layers and at most eight terms are accumulated (by reading, against text whose hash is pinned), and that the twiddle factors, and the final inverse layer's two factors 41978 and -3975713, are within (q - 1)/2 (computed from the source): every ACVP ML-DSA vector (1335 of 1335) runs the code, on whichever kernel the processor selects, the assembly ones included. Not covered: packing, hints, Power2Round, LowBits and sampling)
+  - `crypto/bounds-no-fault`: partial (tested: by reading: that every such offset comes from `small`, which gives less than 2^32, and that the two raw-address sampler kernels, mldsa-rej-ntt-hw and mldsa-rej-bounded-hw, which no lemma here covers, are each called under a test that is the window itself, in exact Nat arithmetic. By conformance, 1335 of 1335: that all the raw-address kernels, which are unsafe LLVM and assembly, stay in the window given. text/sha3, the stack and running out of memory are outside the claim. A guard that fails reads as 0 or skips the write, so a wrong offset would show as a wrong answer, not a fault)
+  - `crypto/matches-standard`: partial (tested: everything else in FIPS 204, and that the restated arithmetic is the kernels' (by reading, against text whose hash is pinned): every ACVP ML-DSA vector, 1335 of 1335. The specification is transcribed at the head of the check, since a proposition does not cross a module here)
+  - `crypto/terminates`: partial (tested: that the seven restated loops are the module's (by reading, against text whose hash is pinned), and that the samplers finish on every ACVP vector, 1335 of 1335. text/sha3's squeeze loop is marked `#[diverges]` too and is outside the claim)
+  - `crypto/secret-independence`: excluded
+  - `crypto/spec-passes-kat`: excluded
+- cinch-slh-dsa:
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `crypto/bounds-no-fault`: proved
+  - `crypto/terminates`: proved
+  - `crypto/arithmetic-range`: partial (tested: that the twelve parameter sets meet the bounds the lemmas assume, computed over all twelve by the check program when run; that the code applies the steps the lemmas restate, and repeats them as often as the bounds assume (2 n digits, h' or a levels), by ACVP's vectors (2376 of 2376))
+  - `crypto/matches-standard`: partial (tested: the two byte encodings (32 bytes, and the compressed 22 of section 11.2), by the check program when run, on addresses of all seven types, and by ACVP's vectors; everything of the port besides the address, by ACVP's vectors alone (2376 of 2376))
+  - `crypto/spec-passes-kat`: partial (tested: the known answers: the specification's own verifier (proofs/spec/verify, Algorithms 4, 5, 8, 11, 13, 17, 20 and 24) judges ACVP's internal and pure sigVer vectors as ACVP does, 672 of 672, 96 of them valid signatures (step spec-kat). Key generation, signing and the pre-hash interface are not specified)
+  - `crypto/secret-independence`: excluded
 
 ## Environment
 
@@ -162,27 +221,39 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 
 | entry | rows stated | rows tested | rows nothing tests | routes excluded by a check | routes used | routes that cannot be excluded | answered | closed |
 |---|---|---|---|---|---|---|---|---|
-| cinch-arrow | 16 | 12 | 4 | 8 | 1 | 5 | yes | no |
-| cinch-flatbuffers | 10 | 7 | 3 | 9 | 1 | 4 | yes | no |
-| cinch-protobuf | 12 | 10 | 2 | 9 | 0 | 5 | yes | no |
-| cinch-parquet | 18 | 13 | 5 | 8 | 0 | 6 | yes | no |
-| cinch-compression/deflate | 16 | 14 | 2 | 9 | 0 | 5 | yes | no |
+| cinch-arrow | 16 | 12 | 4 | 8 | 1 | 5 | no | no |
+| cinch-flatbuffers | 10 | 7 | 3 | 9 | 1 | 4 | no | no |
+| cinch-protobuf | 12 | 10 | 2 | 9 | 0 | 5 | no | no |
+| cinch-parquet | 18 | 13 | 5 | 8 | 0 | 6 | no | no |
+| cinch-compression/deflate | 16 | 14 | 2 | 9 | 0 | 5 | no | no |
+| cinch-compression/snappy | 10 | 8 | 2 | 8 | 2 | 4 | no | no |
+| cinch-ml-dsa | 16 | 13 | 3 | 0 | 1 | 13 | no | no |
+| cinch-slh-dsa | 15 | 12 | 3 | 9 | 0 | 5 | no | no |
 
-- cinch-arrow, Trusted base: 16 rows stated, 12 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 2 not relied on
+- cinch-arrow, Trusted base: 16 rows stated, 12 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-arrow, Isolation: 8 routes excluded by a check, 1 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
-- cinch-arrow, environment: answered, not closed: 12 of 16 rows tested, 8 of 14 routes excluded, 1 used
-- cinch-flatbuffers, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, buffer-length, memory), 3 not relied on
+- cinch-arrow, environment: not answered (Trusted base not complete), so not closed
+- cinch-flatbuffers, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, buffer-length, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-flatbuffers, Isolation: 9 routes excluded by a check, 1 used, 4 that cannot be excluded today (input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
-- cinch-flatbuffers, environment: answered, not closed: 7 of 10 rows tested, 9 of 14 routes excluded, 1 used
-- cinch-protobuf, Trusted base: 12 rows stated, 10 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on
+- cinch-flatbuffers, environment: not answered (Trusted base not complete), so not closed
+- cinch-protobuf, Trusted base: 12 rows stated, 10 tested, 2 with nothing testing them (declared-preconditions, memory), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-protobuf, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
-- cinch-protobuf, environment: answered, not closed: 10 of 12 rows tested, 9 of 14 routes excluded
-- cinch-parquet, Trusted base: 18 rows stated, 13 tested, 5 with nothing testing them (declared-preconditions, foreign-code, library-crc64, limit-at-most-default, memory-and-stack), 1 not relied on
+- cinch-protobuf, environment: not answered (Trusted base not complete), so not closed
+- cinch-parquet, Trusted base: 18 rows stated, 13 tested, 5 with nothing testing them (declared-preconditions, foreign-code, library-crc64, limit-at-most-default, memory-and-stack), 1 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-parquet, Isolation: 8 routes excluded by a check, 0 used, 6 that cannot be excluded today (raw-memory, caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
-- cinch-parquet, environment: answered, not closed: 13 of 18 rows tested, 8 of 14 routes excluded
-- cinch-compression/deflate, Trusted base: 16 rows stated, 14 tested, 2 with nothing testing them (memory, declared-preconditions), 2 not relied on
+- cinch-parquet, environment: not answered (Trusted base not complete), so not closed
+- cinch-compression/deflate, Trusted base: 16 rows stated, 14 tested, 2 with nothing testing them (memory, declared-preconditions), 2 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-compression/deflate, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, memory-exhaustion, input-changed-by-another-process)
-- cinch-compression/deflate, environment: answered, not closed: 14 of 16 rows tested, 9 of 14 routes excluded
+- cinch-compression/deflate, environment: not answered (Trusted base not complete), so not closed
+- cinch-compression/snappy, Trusted base: 10 rows stated, 8 tested, 2 with nothing testing them (declared-preconditions, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-compression/snappy, Isolation: 8 routes excluded by a check, 2 used, 4 that cannot be excluded today (input-changed-by-task, input-changed-by-foreign-code, memory-exhaustion, input-changed-by-another-process)
+- cinch-compression/snappy, environment: not answered (Trusted base not complete), so not closed
+- cinch-ml-dsa, Trusted base: 16 rows stated, 13 tested, 3 with nothing testing them (declared-preconditions, foreign-code, memory), 1 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-ml-dsa, Isolation: 0 routes excluded by a check, 1 used, 13 that cannot be excluded today (files, standard-streams, network, environment-variables, processes, clock, randomness, foreign-calls, caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-ml-dsa, environment: not answered (Trusted base not complete), so not closed
+- cinch-slh-dsa, Trusted base: 15 rows stated, 12 tested, 3 with nothing testing them (declared-preconditions, foreign-code, memory), 1 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
+- cinch-slh-dsa, Isolation: 9 routes excluded by a check, 0 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-slh-dsa, environment: not answered (Trusted base not complete), so not closed
 
 ## Sources
 
@@ -191,17 +262,16 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-compression/deflate: no record committed at `origin/main` yet
-  - conformance/deflate/result.json is not {suite, passed, total, date}
-  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py)
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py); snappy: pin_checked is the full commit watch last confirmed (run watch.py); bzip2: pin_checked is the full commit watch last confirmed (run watch.py)
 - cinch-compression/lz4: no record committed at `origin/main` yet
-  - conformance/lz4/result.json is not {suite, passed, total, date}
-  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py)
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py); snappy: pin_checked is the full commit watch last confirmed (run watch.py); bzip2: pin_checked is the full commit watch last confirmed (run watch.py)
 - cinch-compression/snappy: no record committed at `origin/main` yet
-  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py)
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py); snappy: pin_checked is the full commit watch last confirmed (run watch.py); bzip2: pin_checked is the full commit watch last confirmed (run watch.py)
 - cinch-compression/zstd: no record committed at `origin/main` yet
-  - conformance/zstd/result.json is not {suite, passed, total, date}
-  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py)
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py); snappy: pin_checked is the full commit watch last confirmed (run watch.py); bzip2: pin_checked is the full commit watch last confirmed (run watch.py)
 - cinch-compression/bzip2: no record committed at `origin/main` yet
-  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py)
+  - upstream-ledger.json is not sound, so no upstream figures: libdeflate: pin_checked is the full commit watch last confirmed (run watch.py); zlib: pin_checked is the full commit watch last confirmed (run watch.py); zstd: pin_checked is the full commit watch last confirmed (run watch.py); lz4_flex: pin_checked is the full commit watch last confirmed (run watch.py); lz4: pin_checked is the full commit watch last confirmed (run watch.py); snappy: pin_checked is the full commit watch last confirmed (run watch.py); bzip2: pin_checked is the full commit watch last confirmed (run watch.py)
+- cinch-ml-dsa: no record committed at `origin/main` yet
+- cinch-slh-dsa: no record committed at `origin/main` yet
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").
