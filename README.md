@@ -424,7 +424,8 @@ Done: the report runs with no `!` lines, `--check` passes, and nothing untriaged
 - g2. `test`, `stage3` and `conformance` pass through the runner, and the conformance result is
   in the README;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
-  and the README's speed section is rendered from it, labelled Preliminary;
+  and the README's speed section is rendered from it, labelled Preliminary until
+  the record is reviewed (m7);
 - g4. friction items are filed with numbers, and the README cites them;
 - g5. README, NOTICE and LICENSE are as m9 says.
 
