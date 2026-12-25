@@ -63,7 +63,7 @@ class Registry(unittest.TestCase):
         self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
                       f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
 
-    @unittest.skipUnless(tally, 'needs scipy, as the tally does')
+    @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")
     def test_the_callable_marks_agree_with_the_committed_results(self):
         """For each port whose checkout is beside the kit: yes only with a committed exports result,
         and yes wherever that result is current."""
@@ -71,7 +71,8 @@ class Registry(unittest.TestCase):
             marked = {(r['port'], CRATES.get(r['rust_crate'], r['rust_crate'])): r['callable'] for r in csv.DictReader(f, strict=True)}
         for port in strictjson.load(KIT / 'ports.json')['ports']:
             repo = KIT.parent / port['repo']
-            entry = tally.Entry(port, 'origin/main')
+            # A port with no remote yet is read at its own main.
+            entry = tally.Entry(port, next((r for r in ('origin/main', 'main') if tally.at(repo, r)[0]('port.json')), 'main'))
             entry.repo = repo
             if not (repo / '.git').exists() or not tally.at(repo, entry.ref)[0]('port.json'):
                 continue

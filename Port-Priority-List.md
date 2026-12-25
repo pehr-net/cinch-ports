@@ -19,27 +19,28 @@ from existing code and is measured against it too.
 
 ## Popularity
 
-Downloads in millions a month, read on 2026-12-23 and 2026-12-24: crates.io's last 90 days divided
+Downloads in millions a month, read from 2026-12-23 to 2026-12-25: crates.io's last 90 days divided
 by three, and pypistats.org's last month. A library ranks by its Rust crate's figure. The Python
 figure is there to read beside it; a module of Python's standard library has none.
 
-A library joins at ten million Rust downloads a month or more. The few below that have a port or
-were on the first list.
+A library joins at ten million Rust downloads a month or more. A few below that have a port or were
+on the first list, and a few are chosen for their use instead: formats that programs in different
+languages exchange messages or data by. Each stands where its downloads put it.
 
 ## The list
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-88 libraries: 49 in the standard library, 19 with a port started, 7 callable from Rust and Python, 0 with a port completed.
+92 libraries: 49 in the standard library, 21 with a port started, 10 callable from Rust and Python, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
 | `rank`, `library` | the order to port in, and the library or format |
-| `rust_crate`, `rust_version`, `rust_licence` | the crate it is ranked by, and the licence that version declares on crates.io, read on 2026-12-24 |
+| `rust_crate`, `rust_version`, `rust_licence` | the crate it is ranked by, and the licence that version declares on crates.io, read on 2026-12-24 or 2026-12-25 |
 | `rust_downloads_m`, `python_downloads_m` | millions a month; empty for a module of Python's standard library |
 | `python_package`, `python_runs_on` | the Python version, and what does its work underneath |
 | `checked_by` | what can check our answers without sharing the crate's code: a conformance suite, or a second implementation. For a library with no port it is a plan: nothing has been run, and its licence is read when the port starts |
-| `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name, and by its opening comment for a library added on 2026-12-24; it need not cover the whole format |
+| `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name, and by its opening comment for a library added since 2026-12-24; it need not cover the whole format |
 | `port`, `started` | the repository of the port that has begun |
 | `passes_format_tests` | the port passes its format's own tests: `conformant` or `complete` in [ports.json](ports.json) |
 | `callable` | the port installs as a wheel and a crate and answers its route cases alike from Python and Rust, with its result committed: point g6 of the same list |
@@ -48,10 +49,17 @@ were on the first list.
 Notes:
 - **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and
   `serde_urlencoded` (83), Base64 covers `data-encoding` (70), dates cover `time` (106) and `jiff`
-  (65), and AES covers `aes-gcm` (36).
+  (65), and AES covers `aes-gcm` (36). Arrow compute kernels cover `arrow-cast`, `arrow-ord`,
+  `arrow-arith`, `arrow-string` and `arrow-row` (12 to 13 each) beside `arrow-select`.
+- **Arrow has three rows**: the IPC format, Parquet and the compute kernels. Each is marked for its
+  own work alone.
+- **NATS and Zenoh** are here for the bytes on the wire, read and written, without a networking
+  client. Zenoh is ranked by the `zenoh` crate; its format is in `zenoh-protocol` and `zenoh-codec`.
+  What can check each comes from the same project as the crate, in another language.
 - **Near misses in the standard library.** It has Punycode, without the Unicode mapping and
   validity rules IDNA adds. It uses SipHash inside one table and a rapidhash-style mix inside
-  another, and offers neither to a caller.
+  another, and offers neither to a caller. It holds columns side by side and shapes arrays, without
+  Arrow's operations on them.
 - **Whole-package figures.** `pyarrow` counts all of Arrow, and `cryptography` all of its uses,
   not Parquet or ML-DSA alone.
 - **Translations.** The `brotli` crate began as a translation of Google's C, and `bzip2`'s Rust

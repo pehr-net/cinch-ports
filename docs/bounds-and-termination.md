@@ -162,6 +162,10 @@ pass the field as a parameter.
 - c5. **Counting a Nat down** needs no other fact: `#[decreases(left)]`, `if left == 0 then ... else
   ... (left - 1)`, with the rising index as a second parameter. SLH-DSA's 15 such
   loops, and its two recursions on a tree's height, build this way.
+- c7. **No attribute proves a stack claim.** Stage 3 at `dd48b4847` accepts a false `#[stack("constant")]`,
+  `#[recursion("tail")]`, `#[recursion("none")]` or `#![profile("jpl")]` without a message, and any name
+  it does not know, so a misspelt attribute says nothing either. It does refuse a false `#[no-alloc]`.
+  State a stack claim by c6, or as read from the source or tested on a long input, and say which.
 
 ## Facts across functions and modules
 
@@ -247,6 +251,9 @@ piece below passed on plain dd48b4847; the two assembled Adler-32 proofs are not
   and state one lemma per length, under the loop's own stop test. Protocol Buffers' varints, up to
   ten bytes over every I64, pass in the budget: they use shifts, masks and ORs, no 64-bit sums. This
   does not show that the loop takes the steps in order; that is left to tests.
+- g7. **Write a bound as a mask.** Where comparisons bound two variables that are then ORed and shifted,
+  `bv_decide` can say "disproved" of a true lemma. The bound as a mask, `bit-and-i64 c 0x1FFFFF`, proves it.
+- g8. **Write a measure's constant in decimal**: `#[decreases]` took `1114112` and not `0x110000`.
 
 ## Show the proof is about something
 

@@ -277,7 +277,7 @@ except ImportError:
     tally = None
 
 
-@unittest.skipIf(tally is None, 'the tally needs its environment: uv run python -m unittest')
+@unittest.skipIf(tally is None, "needs the results page's libraries: README, `tests/`")
 class TallyCites(unittest.TestCase):
     """A cite resolved in the dependency's own checkout at the commit the lock pins."""
 
