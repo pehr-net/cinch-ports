@@ -7,6 +7,7 @@ ship, and gives the tally the standing of the committed result. What the steps d
 """
 import io
 import json
+import os
 import subprocess
 import sys
 import tarfile
@@ -43,6 +44,7 @@ class ExportsStep(unittest.TestCase):
     def test_offered_and_shipped(self):
         port = self.port(exports={'module': 'demo.cinch', 'cases': 'cases'})
         self.assertEqual(port.steps['package']['args'], ['package'])
+        self.assertEqual(port.steps['exports-check']['args'], ['check'])
         self.assertEqual(port.steps['exports']['bring_back'],
                          [{'from': exports.RESULT_NAME, 'to': 'cases/result.json', 'as': 'file'}])
         self.assertIn('cases/result.json', port.results)
@@ -78,7 +80,7 @@ class ExportsStep(unittest.TestCase):
 
     def test_not_offered_without_exports(self):
         port = self.port()
-        self.assertFalse({'package', 'exports'} & set(port.steps))
+        self.assertFalse({'exports-check', 'package', 'exports'} & set(port.steps))
         with tarfile.open(fileobj=io.BytesIO(port.pack())) as tar:
             self.assertNotIn('.portkit/exports.sh', tar.getnames())
 
@@ -94,6 +96,33 @@ class ExportsStep(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(SystemExit) as e:
                 self.port(exports=bad)
             self.assertIn('exports', str(e.exception))
+
+
+class Check(unittest.TestCase):
+    """`exports-check` with a stand-in for the driver."""
+
+    def step(self, script):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            driver = root / 'driver'
+            driver.write_text(f'#!/bin/sh\necho "driver $*"\n{script}\n')
+            driver.chmod(0o755)
+            (root / 'port.json').write_text(json.dumps({'exports': {'module': 'demo.cinch', 'cases': 'cases'}}))
+            return subprocess.run([sys.executable, '-I', str(Path(exports.__file__).resolve()), 'check'], cwd=root, capture_output=True, text=True, check=False,
+                                  timeout=30, env={'PATH': os.environ['PATH'], 'PORT_CACHE': tmp, 'CINCH_PROJECT': str(driver), 'CINCH_STAGE3': 's3', 'CINCH_STAGE3_CACHE': 'c'})
+
+    def test_it_ends_where_the_objects_are_made(self):
+        done = self.step('echo "entry: built (link skipped) in 3.5 s" >&2; sleep 60; echo linked')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(done.stdout, 'driver .*--opt 0 --lib shared demo.cinch')
+        self.assertNotIn('\nlinked', done.stdout)
+
+    def test_a_driver_that_ends_before_that_has_not_compiled_it(self):
+        for script in ('echo "unknown name x" >&2; exit 1', 'exit 0', 'kill -9 $$'):
+            with self.subTest(script=script):
+                done = self.step(script)
+                self.assertEqual(done.returncode, 1)
+                self.assertIn('demo.cinch does not compile', done.stderr)
 
 
 class Standing(unittest.TestCase):

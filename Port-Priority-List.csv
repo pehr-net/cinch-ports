@@ -5,7 +5,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 4,Shell word splitting,shlex,2.0.1,MIT OR Apache-2.0,165.3,shlex (standard library),Python,,"Python's shlex, and a POSIX shell itself",yes,,no,no,no,no
 5,Regular expressions,regex,1.13.2,MIT OR Apache-2.0,141,regex,C,453,Python's regex,yes,,no,no,no,no
 6,TOML,toml,1.2.3+spec-1.1.0,MIT OR Apache-2.0,136,tomli,Python,263,toml-test,yes,,no,no,no,no
-7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,,no,no,no,no
+7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,cinch-semver,yes,no,no,no
 8,X.509 certificate paths,rustls-webpki,0.103.17,ISC,120.0,cryptography,"its path checks are Rust, another code base",1506,"x509-limbo, a suite of certificate chains; OpenSSL",yes,,no,no,no,no
 9,IDNA (international host names),idna,1.1.0,MIT OR Apache-2.0,119.6,idna,Python,1870,Unicode's IdnaTestV2.txt,no,,no,no,no,no
 10,URL,url,2.5.9,MIT OR Apache-2.0,119,ada-url,C++,1.5,the web platform tests for the URL standard,yes,,no,no,no,no
@@ -19,13 +19,13 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 18,HTTP/2 framing and HPACK,h2,0.4.21,MIT,94.4,h2,Python,212,h2spec; the http2jp frame and HPACK cases,yes,,no,no,no,no
 19,IP addresses and networks,ipnet,2.12.3,MIT OR Apache-2.0,93.9,ipaddress (standard library),Python,,Python's ipaddress,yes,,no,no,no,no
 20,Hexadecimal,hex,0.4.3,MIT OR Apache-2.0,93.6,binascii (standard library),C,,RFC 4648; Python,yes,,no,no,no,no
-21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,,no,no,no,no
+21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,no,no
 22,Media types (MIME),mime,0.3.18,MIT OR Apache-2.0,90.4,email (standard library),Python,,Python's parser; the web platform tests' MIME cases,yes,,no,no,no,no
 23,Unicode text segmentation,unicode-segmentation,1.14.0,MIT OR Apache-2.0,80.0,grapheme,Python,1.5,"Unicode's GraphemeBreakTest.txt, and its word and sentence files",no,,no,no,no,no
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no
 25,ASN.1 DER,der,0.8.3,Apache-2.0 OR MIT,77.3,asn1crypto,Python,141,OpenSSL; Wycheproof's malformed signatures,yes,,no,no,no,no
 26,Protocol Buffers,prost,0.14.6,Apache-2.0,72,protobuf,"upb, C",845,Google's conformance suite,no,cinch-protobuf,yes,yes,no,no
-27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,,no,no,no,no
+27,Unicode normalization,unicode-normalization,0.1.26,(MIT OR Apache-2.0) AND Unicode-3.0,70,unicodedata (standard library),C,,Unicode's NormalizationTest.txt,no,cinch-unicode,yes,no,no,no
 28,Character encodings,encoding_rs,0.8.44,(Apache-2.0 OR MIT) AND BSD-3-Clause,69.5,codecs (standard library),C,,the web platform tests for the Encoding standard,no,,no,no,no,no
 29,MD5,md-5,0.11.0,MIT OR Apache-2.0,69.1,hashlib (standard library),C,,RFC 1321; OpenSSL,yes,,no,no,no,no
 30,"Object files (ELF, Mach-O, PE)",object,0.41.1,Apache-2.0 OR MIT,64.4,pyelftools,"Python, ELF only",15,GNU binutils and LLVM reading the same files,yes,,no,no,no,no
@@ -35,13 +35,13 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 34,PEM,pem,4.0.1,MIT,54.6,cryptography,uses the same Rust crate,1506,RFC 7468; OpenSSL,yes,,no,no,no,no
 35,PNG,png,0.18.1,MIT OR Apache-2.0,54.1,Pillow,"libpng, C",748,PngSuite; libpng,yes,,no,no,no,no
 36,Unicode bidirectional text,unicode-bidi,0.3.18,MIT OR Apache-2.0,50.5,python-bidi,wraps the Rust crate,10.9,Unicode's BidiTest.txt,no,,no,no,no,no
-37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,,no,no,no,no
+37,DWARF debugging data,gimli,0.34.1,MIT OR Apache-2.0,46.7,pyelftools,Python,15,LLVM and GNU binutils reading the same files,no,cinch-dwarf,yes,no,no,no
 38,ZIP,zip,9.10.1,MIT,45.6,zipfile (standard library),Python,,"Python, and Info-ZIP",yes,,no,no,no,no
-39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,,no,no,no,no
+39,WebAssembly binary format,wasmparser,0.264.0,Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT,41.4,none found,none,,the WebAssembly project's own test suite,no,cinch-wasm,yes,no,no,no
 40,Brotli,brotli,9.1.6,BSD-3-Clause AND MIT,41,Brotli,C,126,Google's C library,no,,no,no,no,no
 41,Ed25519,ed25519-dalek,3.0.0,BSD-3-Clause,39.8,cryptography,C,1506,RFC 8032; Wycheproof,yes,,no,no,no,no
 42,CRC catalogue,crc,3.4.0,MIT OR Apache-2.0,39.1,crcmod,C and Python,13.6,the CRC RevEng catalogue's check values,yes,,no,no,no,no
-43,CBOR,ciborium,0.2.2,Apache-2.0,36,cbor2,C,75,RFC 8949's examples; cbor2,no,,no,no,no,no
+43,CBOR,ciborium,0.2.2,Apache-2.0,36,cbor2,C,75,RFC 8949's examples; cbor2,no,cinch-cbor,yes,no,no,no
 44,tar,tar,0.4.47,MIT OR Apache-2.0,35.9,tarfile (standard library),Python,,"Python, and GNU tar",yes,,no,no,no,no
 45,Base58,bs58,0.5.1,MIT/Apache-2.0,35.9,base58,Python,3.9,Bitcoin Core's test data,no,,no,no,no,no
 46,"ECDSA (P-256, P-384)",p256,0.14.0,Apache-2.0 OR MIT,35.6,cryptography,C,1506,NIST's ACVP vectors; Wycheproof,yes,,no,no,no,no

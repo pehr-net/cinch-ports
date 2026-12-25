@@ -56,6 +56,9 @@ GUARDS = {'help': "one claim's guards removed one at a time, each edit and each 
 GUARDS_FILES = {'.portkit/guards.sh': KIT / 'portkit' / 'steps' / 'guards.sh',
                 '.portkit/guards.py': KIT / 'portkit' / 'guards.py'}
 # The steps a port with `exports` is offered unless it names its own (README, m11).
+EXPORTS_CHECK = {'help': "port.json's exports module and all it imports compiled to objects and nothing more, in one short job: "
+                         'run it before exports. Reads only',
+                 'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['check']}
 PACKAGE = {'help': "port.json's exports module as a wheel and a crate, laid out for PyPI and crates.io, "
                    'into scratch/packages/; publishes nothing',
            'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['package'],
@@ -94,7 +97,7 @@ class Port:
             self.steps = {**self.steps, 'guards': GUARDS}
         if 'exports' in self.doc:
             result = f"{self.doc['exports']['cases'].rstrip('/')}/result.json"
-            self.steps = {'package': PACKAGE,
+            self.steps = {'exports-check': EXPORTS_CHECK, 'package': PACKAGE,
                           'exports': {**EXPORTS, 'bring_back': [{'from': exports.RESULT_NAME, 'to': result, 'as': 'file'}]},
                           **self.steps}
         self.results = [*self.doc.get('results', RESULTS),

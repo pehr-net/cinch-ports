@@ -2,6 +2,9 @@
 `exports` steps, the same for every port whose port.json has an `exports` entry, and what the
 tally reads of them. Shipped as .portkit/exports.py and run in the build sandbox:
 
+    exports.py check      the exports module and all it imports compiled to objects, unoptimised:
+                          every module's first error. Nothing is linked, packed or run, and
+                          nothing comes back.
     exports.py package    the exports module as a wheel and a crate, laid out for PyPI and
                           crates.io by cinch-bindings' driver from the port's package.toml;
                           they come back into scratch/packages/. Publishes nothing.
@@ -21,6 +24,7 @@ import hashlib
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
@@ -98,6 +102,32 @@ def fresh(path):
     shutil.rmtree(path, ignore_errors=True)
     path.mkdir(parents=True)
     return path
+
+
+# The driver's line once every module is an object, before it makes a library of them.
+COMPILED = 'entry: built (link skipped)'
+
+
+def check(entry, out):
+    """Every module of the exports compiled to an object, and no more: the driver is stopped where
+    it would go on to the library, whose first build in a lane compiles the whole standard library
+    again, position-independent, in over 2 GB."""
+    env = os.environ
+    print(f'== {entry["module"]}: compiled, not linked', flush=True)
+    built = False
+    with subprocess.Popen([env['CINCH_PROJECT'], '--stage', env['CINCH_STAGE3'], '--root', '.', '--out', str(out / 'check'),
+                           '--opt', '0', '--lib', 'shared', entry['module']], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                          text=True, errors='replace', start_new_session=True,
+                          env={**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}) as driver:
+        for line in driver.stdout:
+            print(line, end='', flush=True)
+            if line.startswith(COMPILED):
+                built = True
+                os.killpg(driver.pid, signal.SIGKILL)
+                break
+    if not built:
+        fail(f'{entry["module"]} does not compile, or the run was stopped before it had')
+    print(f'exports: {entry["module"]} compiles; nothing was linked, and no case was run')
 
 
 def package(entry, out):
@@ -267,11 +297,13 @@ def test(entry, out, made):
 
 
 def main():
-    if sys.argv[1:] not in (['package'], ['exports']):
+    if sys.argv[1:] not in (['check'], ['package'], ['exports']):
         sys.exit(__doc__.split('\n\n')[0])
     entry = json.loads(Path('port.json').read_text())['exports']
     out = Path(os.environ['PORT_CACHE']).resolve() / 'exports'
     out.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1] == 'check':
+        return check(entry, out)
     made = package(entry, out)
     if sys.argv[1] == 'exports':
         return test(entry, out, made)
