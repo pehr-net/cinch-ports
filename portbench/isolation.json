@@ -1,0 +1,96 @@
+{
+ "about": "Every route by which a port's program can touch the world, or the world its input: each port answers each route in its port.json (README, \"Environment\"). `excluded_by` lists the proof-set keys whose claim can put the route out of reach. `beneath` gives, for a key, what its check never looks at: it holds for every route that key excludes, so a port does not repeat it. A name never changes meaning.",
+ "beneath": {
+  "effects/pure-core": "what the standard library's own bodies do. The check trusts them; `python3 -m portkit.library` (portkit/library.py) lists the primitives a port's modules reach there"
+ },
+ "routes": {
+  "files": {
+   "way": "outward",
+   "line": "Files: reads or writes one",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "standard-streams": {
+   "way": "outward",
+   "line": "Standard input, output and error: reads or writes one",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "network": {
+   "way": "outward",
+   "line": "Network: opens or uses a connection",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "environment-variables": {
+   "way": "outward",
+   "line": "Environment variables: reads one",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "processes": {
+   "way": "outward",
+   "line": "Processes: starts or signals one",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "clock": {
+   "way": "outward",
+   "line": "Clock: reads the time",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "randomness": {
+   "way": "outward",
+   "line": "Randomness: draws from a source of it",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "foreign-calls": {
+   "way": "outward",
+   "line": "Foreign calls: runs code not written in Cinch",
+   "excluded_by": [
+    "effects/foreign-listed"
+   ]
+  },
+  "raw-memory": {
+   "way": "outward",
+   "line": "Raw memory: loads or stores at an address, undefined values, assembly",
+   "excluded_by": [
+    "effects/pure-core"
+   ]
+  },
+  "caller-buffers": {
+   "way": "outward",
+   "line": "The caller's buffers: writes into one",
+   "excluded_by": []
+  },
+  "input-changed-by-task": {
+   "way": "inward",
+   "line": "The input changed during a call by another Cinch task",
+   "excluded_by": []
+  },
+  "input-changed-by-foreign-code": {
+   "way": "inward",
+   "line": "The input changed during a call by foreign code",
+   "excluded_by": []
+  },
+  "input-changed-by-another-process": {
+   "way": "inward",
+   "line": "The input changed during a call by another process, as in a mapped file",
+   "excluded_by": []
+  },
+  "memory-exhaustion": {
+   "way": "inward",
+   "line": "Memory running out during a call",
+   "excluded_by": []
+  }
+ }
+}

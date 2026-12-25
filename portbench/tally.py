@@ -51,13 +51,15 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(KIT))
-from portkit import ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
+from portkit import environment, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
 CONFORMANCE_KEYS = {"suite", "passed", "total", "date"}
 NONE = "-"  # a cell with nothing to show, such as a port without a ledger
 PROOF_SETS = strictjson.load(KIT / "portbench" / "proof-sets.json")
+TRUSTED_BASE = strictjson.load(KIT / "portbench" / "trusted-base.json")
+ISOLATION = strictjson.load(KIT / "portbench" / "isolation.json")
 
 
 def git(repo, *args):
@@ -78,6 +80,7 @@ class Entry:
     conformance: dict | None = None
     upstream: dict | None = None     # portkit.ledger.figures: pending, untriaged, oldest_pending_days
     proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
+    environment: dict | None = None  # portkit.environment.standing; None where the port states none
     problems: list = field(default_factory=list)
 
     @property
@@ -195,7 +198,11 @@ def find_proofs(entry, checkouts, ports):
     result = show("proofs/result.json")
     entry.proofs = proofs.standing(doc.get("proofs"), json.loads(result) if result else None, blob_at,
                                    PROOF_SETS, entry.port["proof_kinds"], entry.port["part"],
-                                   citer(show, checkouts, ports, entry.problems, frozenset()))
+                                   citer(show, checkouts, ports, entry.problems, frozenset()), doc.get("environment"))
+    states = entry.proofs["claims"]
+    checked = [k for k, st in states.items() if st not in ("excluded", "unchecked", "stale")]
+    entry.environment = environment.standing(doc.get("environment"), doc.get("proofs"), entry.port["part"], states,
+                                             bool(checked) and not entry.proofs["unrecorded"], TRUSTED_BASE, ISOLATION, show)
     entry.problems += entry.proofs["problems"]
 
 
@@ -444,6 +451,28 @@ def proofs_section(entries, reference_name):
     return out + "\n\n"
 
 
+def environment_section(entries):
+    """The Environment section: for each entry that states one, its trusted base and its isolation,
+    each with its own figures, and whether they are answered and closed (README, "Environment")."""
+    seen = [e for e in entries if e.environment is not None]
+    if not seen:
+        return ""
+
+    def row(e):
+        t, i = (e.environment.get(w) for w in environment.SETS)
+        cells = [t[k] if t else NONE for k in ("stated", "tested", "nothing")] + [
+            i[k] if i else NONE for k in ("excluded", "used", "open")]
+        return f"| {e.name} | " + " | ".join(map(str, cells)) + f" | {'yes' if e.environment['answered'] else 'no'} | {'yes' if e.environment['closed'] else 'no'} |"
+    return ("## Environment\n\n**What each entry's proofs rest on (Trusted base) and what its program can touch or be "
+            "touched by (Isolation).** The two are scored apart. An environment is answered when every row and every "
+            "route of both has an answer; an answer may be that nothing tests a row, or that a route is open. It is "
+            "closed when, besides, something tests every row a claim relies on and no route is open.\n\n"
+            "| entry | rows stated | rows tested | rows nothing tests | routes excluded by a check | routes used | "
+            "routes that cannot be excluded | answered | closed |\n|---|---|---|---|---|---|---|---|---|\n"
+            + "\n".join(row(e) for e in seen) + "\n\n"
+            + "\n".join(f"- {line}" for e in seen for line in environment.sentences(e.name, e.environment)) + "\n\n")
+
+
 def sources_lines(entries, public):
     lines = []
     for e in entries:
@@ -519,7 +548,8 @@ def write(out, entries, public):
         f"| port | case: what it times | machine | compiler | Cinch, median ms per call | "
         f"Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |\n"
         f"|---|---|---|---|---|---|---|\n" + "\n".join(sp.case_rows) + "\n\n"
-        + (sig + "\n\n" if sig else "") + proofs_section(timed if public else entries, reference(timed)) +
+        + (sig + "\n\n" if sig else "") + proofs_section(timed if public else entries, reference(timed))
+        + environment_section(timed if public else entries) +
         f"## Sources\n\n" + "\n".join(sources_lines(entries, public)) + f"\n\n{regen}\n")
     print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
 

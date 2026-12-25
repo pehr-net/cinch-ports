@@ -76,6 +76,11 @@ class Runner:
         times is the user's setting."""
         raise NotImplementedError
 
+    def refusal(self, target, timing=False):
+        """Why a build named to run on `target` could not, such as a compiler it lacks, or '' when
+        nothing seen stops it. Asked before the tree ships; a runner that cannot tell says nothing."""
+        return ''
+
     def machine(self, target):
         """The machine's name, as records carry it (`context.machine`)."""
         raise NotImplementedError

@@ -31,7 +31,8 @@
    "effects/pure-core": {"line": "Purity: the exported parsing or compute surface carries no effect, so no network, files, clock, environment or randomness", "retired": false},
    "effects/capability-only": {"line": "No ambient authority: any input or output goes through a capability the caller hands in", "retired": false},
    "effects/foreign-listed": {"line": "Foreign calls listed: every C symbol the port relies on is named in its claim, and no other", "retired": false},
-   "effects/bounded-writes": {"line": "Bounded writes: the port writes only into buffers its caller lent it", "retired": false}
+   "effects/bounded-writes": {"line": "Bounded writes: the port writes only into buffers its caller lent it", "retired": false},
+   "effects/stable-input": {"line": "Stable input: nothing changes the input's bytes during a call", "retired": false}
   }
  },
  "rests_on": {
