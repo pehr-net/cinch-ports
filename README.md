@@ -656,6 +656,9 @@ each part's row counts its own.
   0056 (friction 15), so a claim that is only a citation is refused until then, and the port
   proves what it can of its own code.
 
+- `copies`: optional, for a proof about definitions its module does not export and that it
+  therefore restates ("Copies", below).
+
 The dependency a cite reads is the commit the port's `.cinchlock` pins for that repository (a
 git package matched by name or by its url's last segment). The prove step records the commit it
 built against, and a port still on `sources` records its source's commit, which the tally shows
@@ -689,6 +692,32 @@ partial one tests and each cite's commit and state. "Keys proved" counts only cl
 nothing, so a port is never complete through its dependencies alone; the registry table shows
 those keys proved beside
 speed. Obligations discharged are recorded as null until Stage 3 reports a count.
+
+### Copies
+
+A module's private functions can be proved only through a copy of them in the proof's file. `copies`
+names each file that holds some, and the prove step compares them, by text, with the module the
+compiler would load: the port's own file, else the standard library's. A claim whose copy
+differs is failing, whatever its check says.
+
+```json
+"copies": {"proofs/ranges.cinch": {"of": "crypto/ml-dsa.cinch",
+                                   "same": ["add-q", "ntt-vec-inplace"],
+                                   "stubbed": ["poly-ntt-at"],
+                                   "read": {"fqmul-pack-x4": "0f3a9c2b11de"}}}
+```
+
+- `same`: the module's definition, word for word but for comments. A copy may say `#[decreases(m)]`
+  for `#[diverges]`, and its type may add a leading `(facts) =>` and argument names. All it uses
+  of its module is `same` or `stubbed` as well, and its file's imports are the module's.
+- `stubbed`: a function a copy calls, given the module's type and any body.
+- `read`: a function the proof only models (LLVM text, say), with the hash of the text the model was
+  read against. A change fails the claim until somebody reads it again. It shows nothing about
+  the model being right, which `tested` accounts for.
+
+`python3 -m portkit.copies PORT --stdlib CINCH/packages/stdlib` does the same with nothing built, and
+prints the hash a `read` entry should have where it differs. `portkit/copies.py` says what the
+comparison cannot see.
 
 ### Effects
 

@@ -37,6 +37,9 @@ the shipped source's (PORT_SOURCES). A citing claim keeps its own check: no prov
 a module until Cinch patch 0056 (friction 15), so the port proves what it can of its own code,
 and the tally gives the claim the weaker of its own state and its cites' at the pinned commit.
 
+`copies` names the definitions a proof restates because their module does not export them
+(copies.py); a claim fails where a copy no longer matches.
+
 The standard library only: this file runs on the machine as it is shipped, and the tally and
 the kit import it, so the refusal pattern and the claim states live here once.
 """
@@ -88,7 +91,7 @@ REFUSALS = (
 # program refused for it says nothing of the claim.
 
 CLAIM = {'claim', 'check', 'proved', 'false'}
-CLAIM_OPTIONAL = {'status', 'tested', 'cites'}
+CLAIM_OPTIONAL = {'status', 'tested', 'cites', 'copies'}
 EXCLUSION = {'excluded'}
 # A checked claim is proved, or partial: its check builds, and part of the property is tested
 # rather than proved, which `tested` says.
@@ -219,6 +222,8 @@ def faults(proofs, sets, kinds=None):
         if not (isinstance(c['proved'], list) and c['proved']
                 and all(isinstance(p, str) and p and not p.startswith('/') for p in c['proved'])):
             out.append(f'{where}: proved is a non-empty list of paths in the port')
+        if 'copies' in c:
+            out += kit_module('portkit', 'copies').faults(where, c['copies'], c)
         if 'cites' in c:
             cites = c['cites']
             if not (isinstance(cites, list) and cites and all(isinstance(x, str) for x in cites)):
@@ -283,11 +288,12 @@ def standing(proofs, result, blob_at, sets, kinds, part=None, cite=None, env=Non
             s[state] += 1
             s['claims'][key] = state
             continue
-        if r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']:
+        if (r is None or r.get('check') != c['check'] or r.get('claim') != c['claim']
+                or r.get('copies_asked') != c.get('copies')):
             state = 'unchecked'
         elif any(blob_at(p) != h for p, h in r['files'].items()) or set(c['proved']) - set(r['files']):
             state = 'stale'
-        elif not r['built']:
+        elif not r['built'] or any(x['faults'] for x in r.get('copies', {}).values()):
             state = 'failing'
         else:
             state = 'partial' if c.get('status') == 'partial' else 'proved'
@@ -534,10 +540,11 @@ def prove_effects(name, c, root, work, opt, build, read, fixed):
             'outcome': outcome, 'reasons': reasons, 'files': dict(sorted(files.items())), 'false': verdicts}, lines
 
 
-def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas=lemmas_of):
-    """A claim with a check program: the check built, each false program required to be refused. What
-    the build took without proof is recorded, and where the claim's part states a trusted base
-    (`env`, port.json's `environment`), each lemma no row of it names is printed as refused."""
+def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas=lemmas_of, stdlib=None):
+    """A claim with a check program: the check built, its copies compared with the modules they
+    restate, each false program required to be refused. What the build took without proof is
+    recorded, and where the claim's part states a trusted base (`env`, port.json's `environment`),
+    each lemma no row of it names is printed as refused."""
     names, false = files_of(c, root)
     code, output = build(c['check'], work / name.replace('/', '-'), opt)
     r = {'claim': c['claim'], 'check': c['check'], 'built': code == 0, 'obligations': None,
@@ -549,8 +556,18 @@ def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas
     refused = environment_module().undeclared(env, split(name)[0], r.get('assumed') or [])
     if c.get('cites'):
         r['cites'] = {x: lock_pin(lock, cite_split(x)[0]) or sources.get(cite_split(x)[0]) for x in c['cites']}
-    lines = [f"{name}: {'proved' if code == 0 and not refused else 'FAILING'} ({c['check']})",
+    held = True
+    if c.get('copies'):
+        r['copies_asked'] = c['copies']
+        r['copies'], held = kit_module('portkit', 'copies').check(
+            c['copies'], root, stdlib or Path(os.environ['CINCH_STAGE3_TREE']) / 'packages' / 'stdlib')
+        r['files'].update({s['of']: blob((root / s['of']).read_bytes()) for s in c['copies'].values()
+                           if (root / s['of']).is_file()})
+    lines = [f"{name}: {'proved' if code == 0 and held and not refused else 'FAILING'} ({c['check']})",
              *(f'  {x}: assumed without proof, and no row of the trusted base names it' for x in refused)]
+    for path, got in r.get('copies', {}).items():
+        lines += [f"  {path}: copies of {got['of']}: {'hold' if not got['faults'] else 'DIFFER'}",
+                  *(f'    {x}' for x in got['faults'])]
     for f in false:
         fcode, foutput = build(f, work / (name.replace('/', '-') + '-false'), opt)
         r['false'][f] = verdict = classify(fcode, foutput)
@@ -562,7 +579,7 @@ def prove_check(name, c, root, work, opt, build, lock, sources, env=None, lemmas
 
 
 def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, fixed=False,
-          lemmas=lemmas_of):
+          lemmas=lemmas_of, stdlib=None):
     """Every claim of port.json's `proofs` checked: an effects claim (no check) from the
     interfaces of its entry's build, any other by building its check; {name: result}, printing
     a line for each claim and false program as it goes."""
@@ -574,7 +591,7 @@ def prove(doc, root, work, opt, build=build, read=None, lock='', sources=None, f
             r, lines = prove_effects(name, c, root, work, opt, build, read or read_interfaces, fixed)
         else:
             r, lines = prove_check(name, c, root, work, opt, build, lock, sources or {},
-                                   doc.get('environment'), lemmas)
+                                   doc.get('environment'), lemmas, stdlib)
         print('\n'.join(lines), flush=True)
         claims[name] = r
     return claims
