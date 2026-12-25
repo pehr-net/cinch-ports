@@ -74,6 +74,12 @@ class Edits(unittest.TestCase):
 
 
 class Answers(unittest.TestCase):
+    def test_seed_answer(self):
+        for output, want in (('error: tactic `bv_decide` disproved `le-i64 n 8 == True`: n = 9', 'refused'),
+                             ('error: tactic `omega` could not prove `n < 8`', 'refused'),
+                             ('error: unknown name `foo`', 'not a proof refusal')):
+            self.assertEqual(guards.seed_answer(1, output), want, output)
+
     def test_verdict(self):
         for seed_builds, seed, stage3, want in (
                 (True, 'refused', 'refused', 'caught'), (True, 'refused', 'accepted', 'stage3-gap'),
