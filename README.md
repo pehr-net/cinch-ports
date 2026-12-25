@@ -39,7 +39,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `Port-Priority-List.csv`, `Port-Priority-List.md` | The libraries to port, by popularity, with licences and how far each port is ([the list](Port-Priority-List.csv)); what qualifies and what is left out ([Port-Priority-List.md](Port-Priority-List.md)) |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
-| `tests/` | The kit's own tests. Every one: `uv run --no-project --with-requirements portbench/render.py --with pytest==9.0.2 python -m pytest`, which takes the results page's libraries at the versions `portbench/render.py` pins; run it before a merge. `python3 -m pytest` needs no download and skips the tests of the results page. pyproject.toml points both at `tests/`, so a copy of the kit under `scratch/` is never collected |
+| `tests/` | The kit's own tests. Every one: `uv run --with-requirements portbench/render.py --with pytest==9.0.2 python -m pytest`, which takes the results page's libraries at the versions `portbench/render.py` pins; run it before a merge. `python3 -m pytest` needs no download and skips the tests of the results page. pyproject.toml points both at `tests/`, so a copy of the kit under `scratch/` is never collected |
 
 The driver and watch need only Python 3.11 or newer on the workstation, standard library only;
 portbench's render and tally run under `uv run`, which fetches the plotting and statistics
