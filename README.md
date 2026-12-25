@@ -599,6 +599,17 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   moves at its next migration touch, not in a sweep.
 - n4. **Proving reads in bounds**: the forms that discharge a load's bound, and the ones that
   fail, are in the Patch Series' friction log (item 3 is the first); search it before inventing one.
+  For a loop that loads eight bytes at a step, this form passes on both compilers and adds no test
+  inside the loop (cinch-siphash's `whole1`; the standard library's `finish-blocks` is built alike). The
+  limit is a natural number tied to the length, and is passed again as a machine word:
+
+  ```
+  #[decreases(lim - i)]
+  whole: (l + 8 <= bytes/len b) => (b: Bytes) -> (l: Nat) -> (lim: { r: I64 | r == l && r <= 9223372036854775799 }) -> (i: I64) -> State -> State
+  whole b l lim i st =
+    if 0 <= i && i <= lim then whole b l lim (wrapping-add-i64 i 8) (step st (bytes/load-le64-at b i))
+    else st
+  ```
 
 ## portlib
 
