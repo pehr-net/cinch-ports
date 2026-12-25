@@ -630,11 +630,12 @@ def write(out, entries, public):
     chart(sp, timed, out / "results.svg", edit)
     unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
     waiting = [e.name for e in entries if e.patched and not e.summary]
-    waiting = " and ".join(filter(None, [", ".join(waiting[:-1]), *waiting[-1:]]))
-    note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + ". What of a ratio is due to that has not been measured."
+    waiting = an.listed(waiting)
+    note = ("Not like for like, and what of a ratio is due to it has not been measured:\n\n"
+            + "\n".join(f"- {n}: {x}" for n, xs in sp.notes.items() for x in xs)
             if any(sp.notes.values()) else "")
     if any("checks not compared" in c.values() for c in sp.checks.values()):
-        note += " Checks not compared: what the two sides check of their input has not been read in both sources, so part of the ratio may be work one of them does not do."
+        note += "\n\nChecks not compared: what the two sides check of their input has not been read in both sources, so part of the ratio may be work one of them does not do."
 
     def mean(name, role):
         said = sp.checks.get(name, {}).get(role)
@@ -687,7 +688,7 @@ def write(out, entries, public):
            + (f" {waiting} {'have' if ' and ' in waiting else 'has'} been timed only on a Cinch with patches of ours, which this page leaves out; "
               "Cinch as it is may be much slower there." if waiting else "") + "\n\n") +
         f"![{title(sp)}: {subtitle(timed)}](results.svg)\n\n{render.READING}\n\n"
-        f"## Per port\n\n{ports}" + (f" {note}" if note else "") + "\n\n"
+        f"## Per port\n\n{ports}" + (f"\n\n{note.strip()}" if note else "") + "\n\n"
         + ("" if public else coverage_section(entries)) +
         f"## Per case\n\n"
         f"**Each case's newest run, `{reference(timed)}`: Cinch's median time per call in milliseconds, and its time "

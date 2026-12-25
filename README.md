@@ -645,7 +645,8 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
   the function doesn't call itself; the caller matches on the result at once; and both are in one module. A record goes
   in a `let` before it goes into a constructor: `let v = Version { ... } in Ok v`. In cinch-dwarf and cinch-semver this
   took away 5 to 21% of the instructions run. Don't hand each item to a function the caller gives: in cinch-dwarf a
-  reader built so ran 12% more instructions than one that returns a list.
+  reader built so ran 25% more instructions than one that returns a list. Give the caller one item a call and let it
+  loop: that ran 25% fewer than the list.
 
 ## portlib
 

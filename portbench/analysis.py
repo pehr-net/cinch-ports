@@ -199,6 +199,11 @@ def words(summary, port_doc):
     return summary
 
 
+def listed(items):
+    """`items` as a sentence says them: a, b and c."""
+    return " and ".join(filter(None, [", ".join(items[:-1]), *items[-1:]]))
+
+
 def checks(summaries, text):
     """Give a port's `summaries` its bench/checks.json (the text, or None), each case's row to the newest record that times
     it, unless that one holds a table of its own: the file describes the newest program, and no older one's."""

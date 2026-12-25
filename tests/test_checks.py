@@ -101,6 +101,11 @@ class Reports(unittest.TestCase):
             self.assertEqual(render.input_note(s, s.cases[0], 'x-rs'), said)
             self.assertIn('x-rs: ' + ', '.join(theirs['checks']) + ' (read in the source, x 1.0)', render.results_table(s))
 
+    def test_rows_of_no_case_in_the_record_are_not_printed(self):
+        said = render.checks_lines(self.summary({'read': {'cinch-x': OURS}, 'checked/': {'x-rs': THEIRS}, '*': {'x-rs': OURS}}))
+        self.assertIn('`read`', said)
+        self.assertNotRegex(said, 'checked/|every')
+
     def test_a_whole_group_of_cases_is_named_once(self):
         every = ['sign/a', 'sign/b', 'verify/a', 'verify/b', 'keygen']
         self.assertEqual(render.where(every, every), '')

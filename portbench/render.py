@@ -322,7 +322,7 @@ def input_note(summary, case, other):
     """Where Cinch and `other` check different things of the case's input, the sentence that says so."""
     if both := both_checks(summary, case, other):
         ours, theirs = ([c for c in a if c not in b] for a, b in (both, both[::-1]))
-        said = [f"{who} checks {' and '.join(what)}, which {whom} does not" for who, what, whom in ((other, theirs, "Cinch"), ("Cinch", ours, other)) if what]
+        said = [f"{who} checks {an.listed(what)}, which {whom} does not" for who, what, whom in ((other, theirs, "Cinch"), ("Cinch", ours, other)) if what]
         return ", and ".join(said)
     a, b = case.inputs.get(summary.cinch()), case.inputs.get(other)
     if a and b and a != b:
@@ -446,6 +446,8 @@ def results_table(summary):
 def checks_lines(summary):
     """What each implementation checks of its input, by case, and where in its source that was read."""
     table = summary.context.get("checks") or {}
+    used = [record.checks_of(table, c.name) for c in summary.cases]
+    table = {k: v for k, v in table.items() if any(v is u for u in used)}   # a table may also hold another bench's rows
     if not table:
         return ""
     return "\n\nWhat each checks of its input:\n\n" + "\n".join(

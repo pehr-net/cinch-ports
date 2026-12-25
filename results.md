@@ -4,9 +4,9 @@
 
 Every port's newest committed bench run. Each figure is Cinch's time over the competitor's: below 1, Cinch is faster. It is the median over rounds of the two times measured in the same round of one process. The chart shows every round and each median's 95% interval; the line under the cases says which differences are significant. A figure holds for its machine and compiler, which every row names.
 
-Every figure is of Cinch as it is, without patches of ours, built by our driver `cinch-project` at `--opt 2`. cinch-arrow, cinch-flatbuffers and cinch-parquet have been timed only on a Cinch with patches of ours, which this page leaves out; Cinch as it is may be much slower there.
+Every figure is of Cinch as it is, without patches of ours, built by our driver `cinch-project` at `--opt 2`. cinch-flatbuffers and cinch-parquet have been timed only on a Cinch with patches of ours, which this page leaves out; Cinch as it is may be much slower there.
 
-![Cinch Ports: Cinch is 4.2x slower than the Rust crate and 1.4x slower than the Python package, geometric mean over 13 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25](results.svg)
+![Cinch Ports: Cinch is 4.3x slower than the Rust crate and 1.6x slower than the Python package, geometric mean over 14 ports (time ratio, lower is faster): newest run per port, a row per case · ports/tally/2026-12-25](results.svg)
 
 Each round is a faint dot and each median a large one with its 95% interval; the axis is logarithmic.
 
@@ -18,7 +18,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 
 | entry | library | status | release | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|---|---|---|
-| cinch-arrow | Apache Arrow (the file format and the calculations) | conformant | - | the file format: 91 of 91 (arrow-testing's gold integration files, 2026-12-25); the calculations: - | 3 pending (0 untriaged), oldest 1 days | the file format: 3; the calculations: 0 | unchecked | none yet of Cinch without patches |  |  |
+| cinch-arrow | Apache Arrow (the file format and the calculations) | conformant | - | the file format: 91 of 91 (arrow-testing's gold integration files, 2026-12-25); the calculations: - | 3 pending (0 untriaged), oldest 1 days | the file format: 3; the calculations: 0 | unchecked | 2026-12-25 on chatg, `dd48b4847` | 5.66 | 6.20 |
 | cinch-flatbuffers | FlatBuffers | conformant | 0.1.2 | 22013 of 22013 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 15 cases, 2026-12-25 | none yet of Cinch without patches |  |  |
 | cinch-protobuf | Protocol Buffers | conformant | - | 2866 of 2866 run, with 3833 more skipped: 42% (2866 of 6699) of the set (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 82 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 9.77 (not like for like) | 3.62 (not like for like) |
 | cinch-parquet | Apache Parquet | conformant | - | 444 of 444 (Apache's parquet-testing files at dd09f3582, read and written, judged by pyarrow, or by the Rust parquet crate or the file's own documentation where pyarrow cannot; its ALP columns, by the same values in PLAIN beside them; crafted files, by the Parquet specification, those meant to be read by pyarrow too where it reads them, 2026-12-25) | 0 pending | 6 | - | none yet of Cinch without patches |  |  |
@@ -40,9 +40,33 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-nats | NATS client protocol | conformant | - | 141268 of 141268 (generated client and server messages, whole, split, joined and damaged, read and written again, held against nats-server's parser for what a client sends and nats.c's for what a server sends; and header blocks, against nats.c's reader of headers and Python's email parser, 2026-12-25) | 0 pending | 6 | 27 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 2.15 (not like for like) | 0.238 (not like for like) |
 | cinch-zenoh | Zenoh wire protocol | conformant | - | 318133 of 318133 run, with 161935 more skipped: 66% (318133 of 480068) of the set (two implementations read what this library reads and writes: zenoh-codec 1.10.2 (Rust) and zenoh-pico 1.10.2 (C), 2026-12-25) | 0 pending | 6 | 74 cases, 2026-12-25 |  |  |  |
 | cinch-safetensors | Safetensors | conformant | - | 69037 of 69037 run, with 3038 more skipped: 95% (69037 of 72075) of the set (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 6 | 41 cases, 2026-12-25, no long input yet: check, header_length, serialize |  |  |  |
-| **all ports** |  | | | | | | | chatg; `dd48b4847` | **4.16** | **1.40** |
+| **all ports** |  | | | | | | | chatg; `dd48b4847` | **4.25** | **1.56** |
 
-The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-protobuf, prost checks varints within 64 bits and a known field's wire type, which Cinch does not, and Cinch checks tags of at most five bytes, which prost does not (in decode/verified); cinch-protobuf, Cinch checks string bounds and nesting depth, which prost does not (in encode); cinch-protobuf, upb checks required fields, which Cinch does not, and Cinch checks string bounds, which upb does not (in encode); cinch-compression/lz4, Cinch checks zero offset, which lz4 does not (in lz4/decompress/); cinch-compression/zstd, Cinch checks stated output length, which ruzstd does not; cinch-ml-dsa, Cinch checks signature length and range of z and hint encoding, which ml-dsa does not (in verify/); cinch-slh-dsa, Cinch checks seed length, which pqcrypto-py does not (in keygen/); cinch-slh-dsa, Cinch checks private key length, which slh-dsa-rs does not (in sign/); cinch-slh-dsa, Cinch checks public key length and signature length, which slh-dsa-rs does not (in verify/); cinch-semver, python-semver checks the text's length limit, which Cinch does not, and Cinch checks numbers fit 64 bits, which python-semver does not (in parse); cinch-semver, python-semver checks the text's length limit, which Cinch does not, and Cinch checks numbers fit 64 bits and how many comparators there are, which python-semver does not (in match/text); cinch-unicode, Cinch checks the answer is UTF-8, which unicode-normalization does not (in nfc/decomposed, nfd/, nfkc/, nfc/marks); cinch-unicode, Cinch checks the answer is UTF-8, which unicodedata does not (in nfc/decomposed, nfd/, nfkc/, nfc/marks); cinch-dwarf, pyelftools checks the unit's version and the unit's address size and the children flag and abbreviation codes are known and forms are known, which Cinch does not, and Cinch checks reads stay inside the unit and each unit's length fits the section and the table's version and header fields that must not be 0 and LEB128 numbers fit 64 bits and addresses do not overflow, which pyelftools does not (in lines); cinch-dwarf, Cinch checks reads stay inside the unit and each unit's length fits the section and no abbreviation code twice and tags, names and forms that must not be 0 and LEB128 numbers fit 64 bits, which pyelftools does not (in entries); cinch-nats, async-nats-reader checks the subscription id is a number and UTF-8 of the control line, which Cinch does not, and Cinch checks lone line breaks in the control line and the control line's length limit and the payload's size limit and the line end after the payload, which async-nats-reader does not (in small, large); cinch-nats, nats-py checks the subscription id is a number, which Cinch does not, and Cinch checks lone line breaks in the control line and the control line's length limit and the payload's size limit and the line end after the payload, which nats-py does not (in small, large); cinch-nats, async-nats-reader checks the subscription id is a number and UTF-8 of the control line and UTF-8 of the headers, which Cinch does not, and Cinch checks lone line breaks in the control line and the control line's length limit and the payload's size limit and the line end after the payload and the header block ends in an empty line and lone line breaks in the headers, which async-nats-reader does not (in headers); cinch-nats, nats-py checks the subscription id is a number, which Cinch does not, and Cinch checks lone line breaks in the control line and the control line's length limit and the payload's size limit and the line end after the payload and headers no longer than the message and the header block's version line and header names have no control characters and the header block ends in an empty line and lone line breaks in the headers, which nats-py does not (in headers). What of a ratio is due to that has not been measured. Checks not compared: what the two sides check of their input has not been read in both sources, so part of the ratio may be work one of them does not do.
+The all-ports row is the geometric mean of the entries' means, each entry counted once.
+
+Not like for like, and what of a ratio is due to it has not been measured:
+
+- cinch-protobuf: prost checks varints within 64 bits and a known field's wire type, which Cinch does not, and Cinch checks tags of at most five bytes, which prost does not (in decode/verified)
+- cinch-protobuf: Cinch checks string bounds and nesting depth, which prost does not (in encode)
+- cinch-protobuf: upb checks required fields, which Cinch does not, and Cinch checks string bounds, which upb does not (in encode)
+- cinch-compression/lz4: Cinch checks zero offset, which lz4 does not (in lz4/decompress/)
+- cinch-compression/zstd: Cinch checks stated output length, which ruzstd does not
+- cinch-ml-dsa: Cinch checks signature length, range of z and hint encoding, which ml-dsa does not (in verify/)
+- cinch-slh-dsa: Cinch checks seed length, which pqcrypto-py does not (in keygen/)
+- cinch-slh-dsa: Cinch checks private key length, which slh-dsa-rs does not (in sign/)
+- cinch-slh-dsa: Cinch checks public key length and signature length, which slh-dsa-rs does not (in verify/)
+- cinch-semver: python-semver checks the text's length limit, which Cinch does not, and Cinch checks numbers fit 64 bits, which python-semver does not (in parse)
+- cinch-semver: python-semver checks the text's length limit, which Cinch does not, and Cinch checks numbers fit 64 bits and how many comparators there are, which python-semver does not (in match/text)
+- cinch-unicode: Cinch checks the answer is UTF-8, which unicode-normalization does not (in nfc/decomposed, nfd/, nfkc/, nfc/marks)
+- cinch-unicode: Cinch checks the answer is UTF-8, which unicodedata does not (in nfc/decomposed, nfd/, nfkc/, nfc/marks)
+- cinch-dwarf: pyelftools checks the unit's version, the unit's address size, the children flag, abbreviation codes are known and forms are known, which Cinch does not, and Cinch checks reads stay inside the unit, each unit's length fits the section, the table's version, header fields that must not be 0, LEB128 numbers fit 64 bits and addresses do not overflow, which pyelftools does not (in lines)
+- cinch-dwarf: Cinch checks reads stay inside the unit, each unit's length fits the section, no abbreviation code twice, tags, names and forms that must not be 0 and LEB128 numbers fit 64 bits, which pyelftools does not (in entries)
+- cinch-nats: async-nats-reader checks the subscription id is a number and UTF-8 of the control line, which Cinch does not, and Cinch checks lone line breaks in the control line, the control line's length limit, the payload's size limit and the line end after the payload, which async-nats-reader does not (in small, large)
+- cinch-nats: nats-py checks the subscription id is a number, which Cinch does not, and Cinch checks lone line breaks in the control line, the control line's length limit, the payload's size limit and the line end after the payload, which nats-py does not (in small, large)
+- cinch-nats: async-nats-reader checks the subscription id is a number, UTF-8 of the control line and UTF-8 of the headers, which Cinch does not, and Cinch checks lone line breaks in the control line, the control line's length limit, the payload's size limit, the line end after the payload, the header block ends in an empty line and lone line breaks in the headers, which async-nats-reader does not (in headers)
+- cinch-nats: nats-py checks the subscription id is a number, which Cinch does not, and Cinch checks lone line breaks in the control line, the control line's length limit, the payload's size limit, the line end after the payload, headers no longer than the message, the header block's version line, header names have no control characters, the header block ends in an empty line and lone line breaks in the headers, which nats-py does not (in headers)
+
+Checks not compared: what the two sides check of their input has not been read in both sources, so part of the ratio may be work one of them does not do.
 
 ## Feature coverage
 
@@ -81,6 +105,10 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 
 | port | case: what it times | machine | compiler | Cinch, median ms per call | Cinch / Rust, time ratio, lower is faster | Cinch / Python, time ratio, lower is faster |
 |---|---|---|---|---|---|---|
+| cinch-arrow | sum every int64 column of the file, every value checked first (checked/sum-int64) | chatg, 12 cores | `dd48b4847` | 123 | 6.90 | 6.43 |
+| cinch-arrow | sum every int8 column of the file, every value checked first (checked/sum-int8) | chatg, 12 cores | `dd48b4847` | 68.8 | 3.91 | 3.37 |
+| cinch-arrow | sum every uint16 column of the file, every value checked first (checked/sum-uint16) | chatg, 12 cores | `dd48b4847` | 124 | 6.83 | 9.26 |
+| cinch-arrow | sum every int32 column of the file, every value checked first (checked/sum-int32) | chatg, 12 cores | `dd48b4847` | 122 | 5.58 | 7.38 |
 | cinch-protobuf | decode the 3 KB order many times, checking the input (decode/verified) | chatg, 12 cores | `dd48b4847` | 470 | 7.86 | 1.62 |
 | cinch-protobuf | decode it as many times, trusting the input (Cinch alone) (decode/trusted) | chatg, 12 cores | `dd48b4847` | 585 |  |  |
 | cinch-protobuf | encode the order many times (encode) | chatg, 12 cores | `dd48b4847` | 494 | 12.1 | 8.07 |
@@ -574,9 +602,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 
 ## Sources
 
-- [cinch-arrow](https://github.com/pehr-net/cinch-arrow): its records are of a Cinch with patches of ours; none yet of Cinch as it is
+- [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `2d2003c5e` (origin/main): `bench/results/2026-12-25T1515-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers): its records are of a Cinch with patches of ours; none yet of Cinch as it is
-- [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `20db7490c` (origin/callable/schema-lookup): `bench/results/2026-12-25T1030-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `20db7490c` (origin/main): `bench/results/2026-12-25T1030-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-parquet](https://github.com/pehr-net/cinch-parquet): its records are of a Cinch with patches of ours; none yet of Cinch as it is
 - [cinch-compression/deflate](https://github.com/pehr-net/cinch-compression) at `412d85b5b` (origin/main): `bench/results/2026-12-25T1326-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-compression/lz4](https://github.com/pehr-net/cinch-compression) at `412d85b5b` (origin/main): `bench/results/2026-12-25T1326-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
@@ -591,7 +619,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-cbor](https://github.com/pehr-net/cinch-cbor): no record committed at `main` yet
 - [cinch-dwarf](https://github.com/pehr-net/cinch-dwarf) at `e549221a7` (main): `bench/results/2026-12-25T1335-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-wasm](https://github.com/pehr-net/cinch-wasm): no record committed at `main` yet
-- [cinch-siphash](https://github.com/pehr-net/cinch-siphash) at `33a84aa9b` (speed): `bench/results/2026-12-25T1507-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
+- [cinch-siphash](https://github.com/pehr-net/cinch-siphash) at `33a84aa9b` (main): `bench/results/2026-12-25T1507-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-encoding](https://github.com/pehr-net/cinch-encoding): no record committed at `main` yet
 - [cinch-nats](https://github.com/pehr-net/cinch-nats) at `1ffb5b4ae` (main): `bench/results/2026-12-25T1508-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-zenoh](https://github.com/pehr-net/cinch-zenoh): no record committed at `main` yet
