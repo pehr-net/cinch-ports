@@ -214,7 +214,7 @@ def edited(text, e):
 # are proofs.REFUSALS). Matched on its messages in seed/src; anything else is `unclear`.
 SEED_REFUSALS = re.compile(
     r'needs `Dec` evidence or a branch fact|\bobligation disproved:|of this call is false: its arguments'
-    r'|cannot prove `FixedArray` index bounds|is not proved terminating|must terminate:'
+    r'|cannot prove `FixedArray` index bounds|is not proved terminating|termination proof failed for|must terminate:'
     r'|tactic (plan )?`[^`]+` could not prove|obligation status: (unsupported|timeout)')
 
 

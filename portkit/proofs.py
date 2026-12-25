@@ -65,6 +65,9 @@ REFUSALS = (
     # A measure not shown to decrease: "could not prove `#[decreases(n)]` decreases on every
     # recursive call in `spin`".
     re.compile(r'^bootstrap\.check:\d+:\d+: could not prove `#\[decreases', re.M),
+    # No measure given and none found: "`spin` is not proved terminating: supply structural/size-change
+    # descent, `#[decreases(...)]`, or mark `#[diverges]`".
+    re.compile(r'^bootstrap\.check:\d+:\d+: `[^`]+` is not proved terminating:', re.M),
     # A refinement not established: "refinement predicate is not established for this value
     # (undischarged refinement obligation) because the obligation `k < 5` ...".
     re.compile(r'^bootstrap\.check:\d+:\d+: refinement predicate is not established\b', re.M),
