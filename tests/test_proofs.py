@@ -13,7 +13,7 @@ from unittest import mock
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
-from portkit import effects, port, proofs, strictjson  # noqa: E402
+from portkit import effects, port, proofs, runner, strictjson  # noqa: E402
 
 SETS = strictjson.load(KIT / 'portbench' / 'proof-sets.json')
 # What Stage 3 printed refusing a false program, and what it printed for a typo in one.
@@ -435,6 +435,14 @@ class Prove(unittest.TestCase):
             claims, _ = self.run_prove(doc, root)
         self.assertEqual(claims['effects/pure-core']['false'],
                          {'proofs/false/effects-pure-core/loud.cinch': 'not a proof refusal'})
+
+    def test_a_result_with_a_failing_claim_or_a_false_program_not_refused_is_not_a_success(self):
+        good = {'built': True, 'false': {'a': 'refused'}, 'assumed': []}
+        self.assertEqual(proofs.unheld({'parser/bounds': good, 'effects/pure-core': {'outcome': 'proved', 'false': {}}}, None), ([], []))
+        self.assertEqual(proofs.unheld({'x': {**good, 'built': False}, 'y': {**good, 'false': {'b': 'accepted', 'c': 'not a proof refusal'}},
+                                        'effects/pure-core': {'outcome': 'failing', 'false': {}},
+                                        'z': {**good, 'copies': {'p': {'faults': ['differs']}}}}, None), (['x', 'effects/pure-core', 'z'], ['b', 'c']))
+        self.assertEqual(proofs.UNHELD, runner.UNHELD)
 
     def test_the_shipped_copy_finds_the_evaluator_beside_it_under_python_I(self):
         with tempfile.TemporaryDirectory() as d:

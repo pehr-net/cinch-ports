@@ -805,8 +805,9 @@ back `proofs/result.json`. The result also says what checked the claims, under `
 upstream commit, each patch with its SHA-256 (none for plain upstream), the hashes of Stage 3 and
 of the driver, the key of the driver's sources where the runner names it, and the target, LLVM and system. A compiler whose tree does not bear out its
 patches is recorded as not identified, and one that stands on another commit than the runner's
-`CINCH_BASE` is refused. It exits 0 whenever it wrote a result, a failing claim included:
-that is a fact the result records. Commit the result as conformance's is committed.
+`CINCH_BASE` is refused. Its last line counts the claims that fail and the false
+programs not refused. With any, the step exits 3, and its result is brought back all the same, since it
+records which. Commit the result as conformance's is committed.
 
 The tally computes each claim's state at the port's ref: *proved* (its check built, and no file
 it read has changed since), *partial* (the same, for a claim marked partial), *failing* (its check did not build), *stale* (a file changed since
