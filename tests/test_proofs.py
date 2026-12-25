@@ -407,27 +407,43 @@ class Prove(unittest.TestCase):
         self.assertEqual((r['outcome'], r['false'][loud]), ('failing', 'not a proof refusal'))
         self.assertEqual(r['reasons'][0], 'the entry did not build')
 
-    def test_a_failed_entry_is_read_from_its_whole_diagnostics_and_never_an_earlier_ones(self):
-        # A stand-in for cinch-project: it leaves the diagnostics it is given, prints their last
-        # 3000 characters and fails; given none, it fails before it reaches the entry.
-        stand_in = (f'#!{sys.executable}\nimport os, pathlib, sys\nout = pathlib.Path(sys.argv[sys.argv.index("--out") + 1])\n'
-                    'text = os.environ["SAID"]\nif text:\n    d = out / "pass/modules/Main"\n'
-                    '    d.mkdir(parents=True, exist_ok=True)\n    (d / "main.ll.diagnostics").write_text(text)\n'
-                    'print("cinch-project: the entry did not compile:\\n" + text[-3000:], file=sys.stderr)\nsys.exit(1)\n')
-        refusal = 'bootstrap.check:17:13: tactic plan `simp[tail]` could not prove `' + 'low w + ' * 600 + '0`\n'
+    def build_with(self, d, leaves, prints):
+        """proofs.build under a stand-in for cinch-project that writes `leaves` as the entry's
+        diagnostics (None: no file), prints `prints` and fails; (exit, output)."""
+        tool = Path(d) / 'cinch-project'
+        tool.write_text(f'#!{sys.executable}\nimport json, os, pathlib, sys\n'
+                        'leaves, prints = json.loads(os.environ["STAND_IN"])\n'
+                        'main = pathlib.Path(sys.argv[sys.argv.index("--out") + 1]) / "pass/modules/Main"\n'
+                        'if leaves is not None:\n    main.mkdir(parents=True, exist_ok=True)\n'
+                        '    (main / "main.ll.diagnostics").write_text(leaves)\n'
+                        'print(prints, file=sys.stderr)\nsys.exit(1)\n')
+        tool.chmod(0o755)
+        with mock.patch.dict('os.environ', {'CINCH_PROJECT': str(tool), 'CINCH_STAGE3': 'stage',
+                                            'CINCH_STAGE3_CACHE': 'cache', 'STAND_IN': json.dumps([leaves, prints])}):
+            return proofs.build('a.cinch', Path(d) / 'out', 2)
+
+    LONG = 'bootstrap.check:17:13: tactic plan `simp[tail]` could not prove `' + 'low w + ' * 600 + '0`\n'
+    CUT = 'cinch-project: the entry did not compile:\n' + LONG[-3000:]
+
+    def test_a_refusal_cut_from_the_output_is_read_from_the_entrys_diagnostics(self):
+        self.assertEqual(proofs.classify(1, self.CUT), 'not a proof refusal')
         with tempfile.TemporaryDirectory() as d:
-            tool, out = Path(d) / 'cinch-project', Path(d) / 'out'
-            tool.write_text(stand_in)
-            tool.chmod(0o755)
-            env = {'CINCH_PROJECT': str(tool), 'CINCH_STAGE3': 'stage', 'CINCH_STAGE3_CACHE': 'cache'}
-            with mock.patch.dict('os.environ', env | {'SAID': refusal}):
-                code, output = proofs.build('a.cinch', out, 2)
-            self.assertGreater(len(refusal), 3000)
-            self.assertIn(refusal.strip(), output)
-            self.assertEqual(proofs.classify(code, output), 'refused')
-            self.assertEqual(proofs.classify(code, output[:output.index('\n') + 3000]), 'not a proof refusal')
-            with mock.patch.dict('os.environ', env | {'SAID': ''}):
-                self.assertEqual(proofs.classify(*proofs.build('b.cinch', out, 2)), 'not a proof refusal')
+            code, output = self.build_with(d, self.LONG, self.CUT)
+        self.assertIn(self.LONG.strip(), output)
+        self.assertEqual(proofs.classify(code, output), 'refused')
+
+    def test_an_earlier_entrys_refusal_never_speaks_for_a_later_failure(self):
+        module = 'cinch-project: deflate/check:\nbootstrap.resolve:3:1: unknown name x\n'
+        with tempfile.TemporaryDirectory() as d:
+            self.build_with(d, self.LONG, self.CUT)
+            for prints in (module, self.CUT):       # the file is removed first, whatever is said
+                self.assertEqual(proofs.classify(*self.build_with(d, None, prints)), 'not a proof refusal')
+            # And a file beside a failure that is not the entry's own is not read.
+            self.assertEqual(proofs.classify(*self.build_with(d, self.LONG, module)), 'not a proof refusal')
+
+    def test_an_entry_that_leaves_no_diagnostics_keeps_its_output(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.build_with(d, None, self.CUT.strip()), (1, self.CUT.strip() + '\n'))
 
     def test_a_false_program_with_no_module_of_its_own_proves_nothing(self):
         with tempfile.TemporaryDirectory() as d:

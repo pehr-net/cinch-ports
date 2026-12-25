@@ -106,6 +106,7 @@ STATES = ('proved', 'partial', 'failing', 'stale', 'unchecked', 'unanswered')
 WORST = ('proved', 'partial', 'unanswered', 'unchecked', 'stale', 'failing')
 REPO = re.compile(r'[a-z0-9][a-z0-9-]*')
 RESULT_NAME = 'proofs-result.json'
+ENTRY_FAILED = 'the entry did not compile:'   # cinch-project, before the entry's diagnostics
 TAIL = 12   # lines of a failed build kept in the result
 
 
@@ -344,7 +345,8 @@ def build(entry, out, opt):
 
     cinch-project prints the last 3000 characters of the entry's diagnostics, and a refusal is
     known by its first line, so a failed entry's output here holds the whole file. Builds share
-    OUT, so the file goes first: one left from an earlier entry says nothing of this one."""
+    OUT, and a file left from an earlier entry says nothing of this one: it is removed first, and
+    read only where the output says that the entry itself did not compile."""
     env = dict(os.environ, CINCH_SHARED_CACHE=os.environ['CINCH_STAGE3_CACHE'])
     diagnostics = Path(out) / 'pass' / 'modules' / 'Main' / 'main.ll.diagnostics'
     diagnostics.unlink(missing_ok=True)
@@ -352,7 +354,7 @@ def build(entry, out, opt):
                           '--out', str(out), '--opt', str(opt), entry],
                          capture_output=True, text=True, env=env, check=False)
     output = got.stdout + got.stderr
-    if got.returncode and diagnostics.is_file():
+    if got.returncode and ENTRY_FAILED in output and diagnostics.is_file():
         whole = diagnostics.read_text(errors='replace')
         if whole.strip() not in output:
             output += '\n' + whole
