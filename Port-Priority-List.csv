@@ -19,7 +19,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 18,HTTP/2 framing and HPACK,h2,0.4.21,MIT,94.4,h2,Python,212,h2spec; the http2jp frame and HPACK cases,yes,,no,no,no,no
 19,IP addresses and networks,ipnet,2.12.3,MIT OR Apache-2.0,93.9,ipaddress (standard library),Python,,Python's ipaddress,yes,,no,no,no,no
 20,Hexadecimal,hex,0.4.3,MIT OR Apache-2.0,93.6,binascii (standard library),C,,RFC 4648; Python,yes,,no,no,no,no
-21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,,no,no,no,no
+21,SipHash,siphasher,1.0.6,MIT OR Apache-2.0,90.5,siphash24,C,0.4,the authors' C code and vectors,no,cinch-siphash,yes,no,no,no
 22,Media types (MIME),mime,0.3.18,MIT OR Apache-2.0,90.4,email (standard library),Python,,Python's parser; the web platform tests' MIME cases,yes,,no,no,no,no
 23,Unicode text segmentation,unicode-segmentation,1.14.0,MIT OR Apache-2.0,80.0,grapheme,Python,1.5,"Unicode's GraphemeBreakTest.txt, and its word and sentence files",no,,no,no,no,no
 24,XML,quick-xml,0.43.0,MIT,79,lxml,"libxml2, C",454,the W3C XML conformance suite,yes,,no,no,no,no

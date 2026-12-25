@@ -6,8 +6,14 @@ from pathlib import Path
 
 KIT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(KIT))
-from portbench import tally  # noqa: E402
 from portkit import registry, strictjson  # noqa: E402
+
+try:
+    import scipy  # noqa: F401 -- the tally's own dependency
+    sys.path.insert(0, str(KIT / 'portbench'))
+    import tally
+except ImportError:
+    tally = None
 
 # The list's crate name where ports.json names the project.
 CRATES = {'arrow-ipc': 'arrow-rs'}
@@ -57,6 +63,7 @@ class Registry(unittest.TestCase):
         self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
                       f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
 
+    @unittest.skipUnless(tally, 'needs scipy, as the tally does')
     def test_the_callable_marks_agree_with_the_committed_results(self):
         """For each port whose checkout is beside the kit: yes only with a committed exports result,
         and yes wherever that result is current."""

@@ -69,6 +69,10 @@
   {"name": "cinch-wasm", "repo": "cinch-wasm", "part": null, "cases": null,
    "library": "WebAssembly binary format", "competitors": {"rust": "wasmparser"},
    "url": null, "status": "started",
-   "proof_kinds": ["parser", "effects"]}
+   "proof_kinds": ["parser", "effects"]},
+  {"name": "cinch-siphash", "repo": "cinch-siphash", "part": null, "cases": null,
+   "library": "SipHash", "competitors": {"rust": "siphasher", "python": "siphash24"},
+   "url": null, "status": "started",
+   "proof_kinds": ["crypto", "effects"]}
  ]
 }
