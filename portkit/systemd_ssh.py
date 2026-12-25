@@ -120,21 +120,22 @@ class SystemdSsh(Runner):
     scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
     waiting for room, and nothing on a machine without one, whose build slots are asked instead.
     `root_tools`: what a step in a root of its own is lent from the machine, read-only: {a name in
-    `env` holding a directory: the path it is seen at there}, Rust's two homes for one.
+    `env` holding a directory: the path it is seen at there}, Rust's two homes for one; `root_path`:
+    the directories of programs among them, ahead of the root's own on PATH.
     `absent`, an attribute a site may set: a function (target, paths lacking) giving what more a
     refusal says, such as what is there and the command that makes the rest."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
                  needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None,
-                 room=None, follow=None, root_tools=None):
+                 room=None, follow=None, root_tools=None, root_path=()):
         if (queue is None) != (unqueue is None):
             raise ValueError('queue and unqueue go together: a queued step must be stoppable')
         self.queue, self.unqueue, self.room, self.follow = queue, unqueue, room, follow
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
-        self.needs, self.root_tools = needs, root_tools or {}
+        self.needs, self.root_tools, self.root_path = needs, root_tools or {}, tuple(root_path)
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
         self.absent = None
@@ -293,11 +294,8 @@ class SystemdSsh(Runner):
         tools = {k: v for k, v in self.root_tools.items() if k in self.env}
         if tools:
             props.append('BindReadOnlyPaths=' + ' '.join(f'{self.env[k]}:{v}' for k, v in tools.items()))
-        path = [f'{v}/bin' for v in tools.values()] + ['/usr/local/bin', '/usr/bin', '/bin']
-        env = {**ROOT_PLACES, **tools, 'HOME': '/tmp', 'PATH': ':'.join(path)}
-        if 'RUSTUP_TOOLCHAIN' in self.env:
-            env['RUSTUP_TOOLCHAIN'] = self.env['RUSTUP_TOOLCHAIN']
-        return props, env
+        path = ':'.join([*self.root_path, '/usr/local/bin', '/usr/bin', '/bin'])
+        return props, {**ROOT_PLACES, **tools, 'HOME': '/tmp', 'PATH': path}
 
     def unit_name(self, port, lane, run=''):
         return f'cinch-ports-{port}{lane}-{run or os.getpid()}'

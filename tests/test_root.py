@@ -21,7 +21,7 @@ class Root(unittest.TestCase):
     def runner(self, **kw):
         r = SystemdSsh(machines={'vm': {'machine': 'vm', 'ssh': []}}, default='vm', home='/h', user='cinch',
                        cinch={'CINCH_STAGE3': '/h/work/stage3'}, env=ENV, unit_slice='cinch.slice', build_writable=('/h/target',),
-                       slots_file='/h/slots', root_tools={'CARGO_HOME': '/opt/cargo', 'RUSTUP_HOME': '/opt/rustup'},
+                       slots_file='/h/slots', root_tools={'CARGO_HOME': '/opt/cargo', 'RUSTUP_HOME': '/opt/rustup'}, root_path=['/opt/rustup/toolchains/1.99/bin'],
                        **{'queue': lambda command, *_: command, 'unqueue': lambda glob: glob, **kw})
         self.lines = []
         r.ssh = lambda t, line, **k: self.lines.append(line) or subprocess.CompletedProcess('', 0, '', '')
@@ -53,6 +53,7 @@ class Root(unittest.TestCase):
         env = dict(e.split('=', 1) for e in self.told(words, 'setenv'))
         self.assertEqual({k: env[k] for k in ROOT_PLACES}, ROOT_PLACES)
         self.assertEqual([k for k, v in env.items() if '/h' in v], [])
+        self.assertEqual(env['PATH'], '/opt/rustup/toolchains/1.99/bin:/usr/local/bin:/usr/bin:/bin')
         self.assertIn('--working-directory=/work/tree', words)
 
     def test_a_name_and_never_a_path(self):
