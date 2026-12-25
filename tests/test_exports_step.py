@@ -50,6 +50,20 @@ class ExportsStep(unittest.TestCase):
             self.assertLessEqual({'.portkit/exports.sh', '.portkit/exports.py', '.portkit/proofs.py', '.portkit/record.py'},
                                  set(tar.getnames()))
 
+    def test_packs_the_credits_of_a_source(self):
+        dep = self.root.parent / 'dep'
+        (dep / 'lib').mkdir(parents=True)
+        (dep / 'lib' / 'x.cinch').write_text('-- x\n')
+        (dep / 'NOTICE').write_text('Copyright Somebody\n')
+        port = self.port(exports={'module': 'demo.cinch', 'cases': 'cases'}, sources={'dep': {'ship': ['lib']}})
+        with self.assertRaises(SystemExit) as e:   # no licence file yet
+            port.pack()
+        self.assertIn('no licence file', str(e.exception))
+        (dep / 'LICENSE').write_text('terms\n')
+        with tarfile.open(fileobj=io.BytesIO(port.pack())) as tar:
+            self.assertEqual(tar.extractfile('.portkit/credits/dep/NOTICE').read(), b'Copyright Somebody\n')
+            self.assertIn('.portkit/credits/dep/LICENSE', tar.getnames())
+
     def test_not_offered_without_exports(self):
         port = self.port()
         self.assertFalse({'package', 'exports'} & set(port.steps))

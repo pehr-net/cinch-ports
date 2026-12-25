@@ -451,6 +451,10 @@ The port writes four things and nothing else: no Rust, no Python, no build scrip
   the module, the cases, `package.toml` and the files it names in `ship`, and cinch-bindings'
   `project` shipped as a source (it holds the routes, the loader, the macro and the case harness).
 
+Both packages also carry the licence and NOTICE files of every other repository compiled in: the
+kit takes them from each source port.json names and each git package at its rev, so a port lists
+only its own (`notices` in `[publish]`). A repository without a licence file is refused.
+
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It

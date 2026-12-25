@@ -26,9 +26,13 @@ import sys
 import tarfile
 import time
 import tomllib
+import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# Where the packed tree holds the licence and NOTICE of each other repository compiled in
+# (port.py, credits), a directory each, which cinch-bindings' publish.py puts in both packages.
+CREDITS = '.portkit/credits'
 RESULT_NAME = 'exports-result.json'
 PACKAGES_NAME = 'packages.tar.gz'
 CRATE_LIMIT = 10 << 20   # bytes, what crates.io takes
@@ -103,7 +107,8 @@ def package(entry, out):
         if not Path(need).is_file():
             fail(f"no {need} in the tree: ship cinch-bindings' project (port.json, sources)")
     stem, _ = names(entry['module'])
-    dated = {**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}
+    dated = {**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE'],
+             'CINCH_PACKAGE_CREDITS': str(Path(CREDITS).resolve())}
     if env.get('PORT_COMMIT_TIME'):
         dated['SOURCE_DATE_EPOCH'] = env['PORT_COMMIT_TIME']
     print(f'== {stem}: the wheel and the crate', flush=True)
@@ -122,12 +127,25 @@ def package(entry, out):
     made = [Path(p) for p in made]
     if sum(p.suffix == '.whl' for p in made) != 1 or sum(p.suffix == '.crate' for p in made) != 2:
         fail(f'expected one wheel and two crates (the library and its macro), got {[p.name for p in made]}')
+    credited = [f'\n## {d.name}, compiled into this library\n' for d in sorted(Path(CREDITS).iterdir())]
     for p in made:
+        if not p.name.startswith('cinch-exports-') and not all(c in notices(p) for c in credited):
+            fail(f'{p.name} does not carry the notices of every package under {CREDITS}')
         size = p.stat().st_size
         print(f'  {p.name}: {size:,} bytes')
         if p.suffix == '.crate' and size > CRATE_LIMIT:
             fail(f'{p.name} is over the {CRATE_LIMIT:,} bytes crates.io takes')
     return made
+
+
+def notices(path):
+    """The text of a wheel's or a crate's THIRD-PARTY-NOTICES.md."""
+    name = 'THIRD-PARTY-NOTICES.md'
+    if path.suffix == '.whl':
+        with zipfile.ZipFile(path) as z:
+            return next((z.read(n).decode() for n in z.namelist() if n.endswith('/' + name)), '')
+    with tarfile.open(path) as tar:
+        return next((tar.extractfile(m).read().decode() for m in tar.getmembers() if m.name.endswith('/' + name)), '')
 
 
 def user_env(**extra):
@@ -152,6 +170,10 @@ def build_consumer(stem, made, out):
     for crate in (p for p in made if p.suffix == '.crate'):
         with tarfile.open(crate) as tar:
             tar.extractall(consumer / 'crates', filter='data')
+    # cargo package gives every file one fixed date, and cargo tells a changed crate by its files'
+    # dates: with today's, the crates just packed are compiled, never what the target kept.
+    for path in (consumer / 'crates').rglob('*'):
+        os.utime(path)
     tops = {tomllib.loads((d / 'Cargo.toml').read_text())['package']['name']: d for d in (consumer / 'crates').iterdir()}
     shutil.copy2('project/cases/check.rs', consumer / 'main.rs')
     lines = ['[package]', 'name = "route-cases"', 'version = "0.0.0"', 'edition = "2024"', 'publish = false',
@@ -212,12 +234,16 @@ def test(entry, out, made):
         fail(f"{entry['cases']}/cases.json must list cases, each with a name of its own and no space in it")
     print('== each installed offline, as its user installs it', flush=True)
     python = install_wheel(stem, made, out)
-    program = build_consumer(stem, made, out)
+    try:
+        program = build_consumer(stem, made, out)
+    except SystemExit as e:   # Python's cases still run, so one run reports what is wrong with both
+        print(e, flush=True)
+        program = None
     print('== the route cases', flush=True)
     away = fresh(out / 'away')   # neither side runs where the tree's own files could be found
-    by_rust, rust = run_cases('rust', [program, cases], away, len(listed))
+    by_rust, rust = run_cases('rust', [program, cases], away, len(listed)) if program else ({}, False)
     by_python, py = run_cases('python', [python, '-I', Path('project/cases/check.py').resolve(), imported, cases], away, len(listed))
-    differ = [n for n in {**by_rust, **by_python} if by_rust.get(n) != by_python.get(n)]
+    differ = [n for n in {**by_rust, **by_python} if program and by_rust.get(n) != by_python.get(n)]
     for n in differ:
         print(f'{n}: rust {by_rust.get(n)}, python {by_python.get(n)}')
     if differ or not rust or not py:

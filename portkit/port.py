@@ -27,6 +27,8 @@ NAME = re.compile(r'[a-z][a-z0-9-]*')
 RESULTS = ['bench/results/', 'bench/report/']
 # Never shipped, wherever they sit: build output, caches, git, editor swap files and backups.
 LITTER = {'target', '__pycache__', '.cargo', '.git', 'scratch'}
+# A repository's licence and notice files, at its root.
+CREDIT = re.compile(r'(LICEN[CS]E|COPYING|NOTICE)([.-].*)?$', re.I)
 # Where the packed tree holds the git packages its .cinchlock names (README, "Git dependencies").
 DEPS = '.cinch-deps'
 GIT_DEPS = Path(__file__).resolve().parent / 'git-deps.sh'
@@ -226,6 +228,27 @@ class Port:
         else beside the port, REPO being the url's last part (`.../cinch-flatbuffers.git`)."""
         return self.source(url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git'))
 
+    def credits(self, tree=None):
+        """{path under the tree: bytes}: the licence and NOTICE files of every other repository
+        compiled into the port, a source's from its checkout and a git package's at its rev, for
+        the packages of a port with `exports` to carry (README, m11). One with no licence file is
+        refused: what it is redistributed under cannot be said."""
+        found = {}
+        for name in self.doc.get('sources') or {}:
+            top = self.source(name)
+            found[top.name] = {p.name: p.read_bytes() for p in sorted(top.iterdir()) if p.is_file() and CREDIT.match(p.name)}
+        for _, url, rev in self.git_deps(tree):
+            top = self.dep_checkout(url)
+
+            def show(*a, top=top):
+                return subprocess.run(['git', '-C', str(top), *a], capture_output=True, check=False).stdout
+            files = [f for f in show('ls-tree', '--name-only', rev).decode().splitlines() if CREDIT.match(f)]
+            found[top.name] = {f: show('show', f'{rev}:{f}') for f in files}
+        for name, files in found.items():
+            if not any(f.upper().startswith(('LICEN', 'COPYING')) for f in files):
+                sys.exit(f'{name}: no licence file in its checkout or at its rev, and it is compiled into the packages')
+        return {f'{exports.CREDITS}/{name}/{f}': data for name, files in sorted(found.items()) for f, data in files.items()}
+
     def pack(self):
         """The overlay as a gzipped tar, and under .cinch-deps/ a git bundle of each git
         package package.toml or .cinchlock names, at its rev, with the script that seeds the
@@ -235,6 +258,9 @@ class Port:
         with tarfile.open(fileobj=out, mode='w:gz') as tar:
             for key, path in sorted(tree.items()):
                 tar.add(path, str(key))
+            if 'exports' in self.doc:
+                for key, data in self.credits(tree).items():
+                    _add(tar, key, data)
             deps = self.git_deps(tree)
             if deps:
                 listing = ''
