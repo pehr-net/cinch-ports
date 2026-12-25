@@ -97,13 +97,19 @@ makes 1,000,000 turns. Compare along a row's compiler, not between compilers.
 | `from-i64 i <= from-i64 n - 4` at each access (b1) | plain dd48b4847 | 131.3 | | |
 | limit passed in (b5, b6) | 078988572, series with 0013 | 33.3 | 59.4 | 26.9 |
 | `i <= wrapping-sub-i64 n 4` at each access, needs 0013 | 078988572, series with 0013 | 35.3 | 62.4 | 25.9 |
+| limit passed in (b5, b6) | dd48b4847 with 0011, 0074 | 33.3 | 59.4 | 26.9 |
+| limit found at each access, through `Nat` | dd48b4847 with 0011, 0074 | 69.3 | 164.4 | 40.9 |
+| `from-i64 i <= from-i64 n - 4` at each access (b1) | dd48b4847 with 0011, 0074 | 46.3 | | |
 
 So a passed-in limit costs what the guard that needs 0013 costs, within 6% either way, and needs no
-patch. That holds with five limits in one loop too. These are small loops. In a whole decoder:
+patch. That holds with five limits in one loop too. 0074 makes the guards through `Nat` cheaper, but
+they still cost 39% more than a passed-in limit in b1's form, and about twice as much in the other.
+The build with 0011 and 0074 is the one keyed d411d2552b5769e5. These are small loops. In a whole decoder:
 
 - cinch-parquet's reader with the limit found at each access takes 2.1 times the instructions of its
   0013 guards on an uncompressed file (4,135M against 1,926M) and 1.6 times on a Snappy one, at
-  078988572 with the series, which has no 0074.
+  078988572 with the series, which has no 0074. With 0074 (d411d2552b5769e5) the same guards take
+  3,086M and 5,385M; that build has no 0013, so its 0013 guards are not counted.
 - DEFLATE's b1 guards, against no guards, cost 47 to 54% with 0011 and 0012, and 9 to 12% with 0011
   and 0074, at 078988572 (cinch-compression 96ce574; dickens, xml and x-ray).
 
