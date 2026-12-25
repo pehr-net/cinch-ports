@@ -450,9 +450,10 @@ port. It writes the first four of these and nothing else: no Rust, no Python, no
   named by the file.
 - x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
   names, taken from the port's gold and malformed cases. At least one case of each export succeeds
-  and one is refused. An export that reads or writes a sequence (fields, records, lines, symbols, blocks) also has
-  a long case that succeeds: about a million bytes of the format's smallest items, its answer
-  taken from another implementation. The step's own 16 MiB inputs don't stand in for it, since most
+  and one is refused. **Every export that takes bytes also has a long case that succeeds**: about a million
+  bytes of the format's smallest items (fields, records, lines, symbols, blocks), its answer
+  taken from another implementation. Without one of 500,000 bytes, in or out, the export doesn't count
+  as callable; where no input it accepts can be long, `bounded` in port.json says why. The step's own 16 MiB inputs don't stand in for it, since most
   formats refuse them after the first copy, and a loop that keeps stack for every item shows only
   here: Stage 3 can keep a frame for a call that is last in the source, where nothing in the text says so.
   In a repository of several ports a case's name starts with `PART/`.
@@ -509,7 +510,8 @@ a function a more exact type, the other wraps it.
 - g5. README, NOTICE and LICENSE are as m9 says;
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
   carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
-  compiler present, and every route case agrees, refusals included; the result is committed.
+  compiler present, and every route case agrees, refusals included, with a long one that succeeds
+  for each export (x2); the result is committed.
 
 A port may be complete with its speed measured and not yet improved. **A change made for speed**
 lands when it names the claim or the conformance section that would catch a mistake in it, and the
@@ -1005,7 +1007,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]`; every `result.json` a step brings back is set aside too |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
-| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB; a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
+| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11), and `large`, `{export: bytes}`, the size of the large input for an export too slow for 16 MiB, and `bounded`, `{export: reason}`, those no long input can reach (x2); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |

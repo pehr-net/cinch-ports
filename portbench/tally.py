@@ -219,7 +219,9 @@ def find_callable(entry):
     show, blob_at = at(entry.repo, entry.ref)
     asked = json.loads(show("port.json") or "{}").get("exports")
     result = show(f"{asked['cases'].rstrip('/')}/result.json") if asked else None
-    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"], entry.others)
+    listed = json.loads(show(f"{asked['cases'].rstrip('/')}/cases.json") or "{}").get("cases", []) if result else []
+    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"], entry.others, listed,
+                                      lambda name: int(git(entry.repo, "cat-file", "-s", f"{entry.ref}:{asked['cases'].rstrip('/')}/{name}")))
 
 
 def find_upstream(entry):
@@ -388,7 +390,10 @@ def callable_cell(e):
     c = e.callable
     if not c:
         return NONE
-    return f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
+    if not c["cases"]:
+        return c["state"]
+    return (f"{c['cases']} cases, {c['date']}" + ("" if c["large"] else ", small inputs only") + (", stale" if c["state"] == "stale" else "")
+            + (f", no long input yet: {', '.join(c['short'])}" if c["short"] else ""))
 
 
 def upstream_cell(e):
@@ -553,7 +558,7 @@ def write(out, entries, public):
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
                  "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "
-                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack), "
+                 "from Python through the port's packages (stale: a file they were made from has changed since; small inputs only: no export has yet been given 16 MB on a 2 MiB stack; no long input yet: the exports without a case of 500,000 bytes that succeeds), "
                  "and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
@@ -608,7 +613,8 @@ def beside(ports):
 
 def wrong_marks(states, rows):
     """A line for each entry of `states`, {(repo, Rust crate): the state of its exports result, or None}, whose
-    `callable` mark in `rows` disagrees: yes only with a committed result, and yes wherever that is current."""
+    `callable` mark in `rows` disagrees: yes only with a committed result in which every export has a long case
+    that succeeds (else `short`), and yes wherever that is current."""
     marked = {(r["port"], CRATES.get(r["rust_crate"], r["rust_crate"])): r["callable"] for r in rows}
     allowed = {"passed": ("yes",), "stale": ("yes", "no")}
     return [f"Port-Priority-List.csv: {repo} ({crate}) is marked callable: {marked.get((repo, crate))}, and its committed result is "
@@ -624,7 +630,8 @@ def marks(ports, local):
             entry.repo = Path(where).expanduser()
             if at(entry.repo, entry.ref)[0]("port.json"):
                 find_callable(entry)
-                states[port["repo"], port["competitors"]["rust"]] = (entry.callable or {}).get("state")
+                c = entry.callable or {}
+                states[port["repo"], port["competitors"]["rust"]] = "short" if c.get("short") else c.get("state")
     with (KIT / "Port-Priority-List.csv").open(newline="") as f:
         return wrong_marks(states, list(csv.DictReader(f, strict=True)))
 

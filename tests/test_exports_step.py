@@ -94,7 +94,7 @@ class ExportsStep(unittest.TestCase):
 
     def test_wrong_shape_refused(self):
         for bad in ({'module': 'demo.cinch'}, {'module': 'demo', 'cases': 'cases'}, ['demo.cinch'],
-                    {'module': 'demo.cinch', 'cases': 'elsewhere'}):
+                    {'module': 'demo.cinch', 'cases': 'elsewhere'}, {'module': 'demo.cinch', 'cases': 'cases', 'bounded': {'f': ''}}):
             with self.subTest(bad=bad), self.assertRaises(SystemExit) as e:
                 self.port(exports=bad)
             self.assertIn('exports', str(e.exception))
@@ -202,7 +202,7 @@ class Standing(unittest.TestCase):
         return exports.standing(self.ENTRY, self.RESULT, {'demo.cinch': blob}.get, prefix)
 
     def test_counts_whole_port_and_part(self):
-        self.assertEqual(self.standing(), {'state': 'passed', 'cases': 3, 'date': '2026-12-24', 'large': False})
+        self.assertEqual(self.standing(), {'state': 'passed', 'cases': 3, 'date': '2026-12-24', 'large': False, 'short': []})
         self.assertTrue(exports.standing(self.ENTRY, {**self.RESULT, 'large': {'f/1': 2}}, {}.get)['large'])
         self.assertEqual(self.standing(prefix='a/')['cases'], 2)
         self.assertIsNone(self.standing(prefix='c/'))
@@ -213,6 +213,32 @@ class Standing(unittest.TestCase):
     def test_without_exports_or_result(self):
         self.assertIsNone(exports.standing(None, None, {}.get))
         self.assertEqual(exports.standing(self.ENTRY, None, {}.get)['state'], 'unchecked')
+
+
+class Long(unittest.TestCase):
+    """An export counts as callable only with a long route case that succeeded."""
+
+    SIZES = {'long.bin': exports.LONG, 'small.bin': 9}  # noqa: RUF012 - never written to
+
+    def short(self, *cases, answers=None, **entry):
+        listed = [{'name': str(i), 'export': 'f', **c} for i, c in enumerate(cases)]
+        said = {c['name']: 'accepted' for c in listed} if answers is None else answers
+        return exports.without_long({**Standing.ENTRY, **entry}, listed, said, self.SIZES.get)
+
+    def test_a_long_argument_or_answer_that_succeeded(self):
+        long, small = {'args': [{'file': 'long.bin'}, 3]}, {'args': [{'file': 'small.bin'}, {'hex': '00ff'}]}
+        self.assertEqual(self.short(small, long), [])
+        self.assertEqual(self.short(small, answers={'0': f'bytes {exports.LONG} e3'}), [])
+        self.assertEqual(self.short(small), ['f'])
+
+    def test_a_refusal_or_a_case_not_run_is_not_one(self):
+        long = {'args': [{'file': 'long.bin'}]}
+        self.assertEqual(self.short({**long, 'error': 1}, answers={'0': 'refused 1'}), ['f'])
+        self.assertEqual(self.short(long, answers={}), ['f'])
+
+    def test_an_export_without_bytes_or_bounded_needs_none(self):
+        self.assertEqual(self.short({'args': [3]}), [])
+        self.assertEqual(self.short({'args': [{'hex': '00'}]}, bounded={'f': 'a tag of 8 bytes'}), [])
 
 
 class ResultsAside(unittest.TestCase):
