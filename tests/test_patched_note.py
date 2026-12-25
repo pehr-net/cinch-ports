@@ -1,0 +1,30 @@
+"""A figure from a patched compiler says what it means for a reader's own build."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'portbench'))
+import render
+
+
+def ctx(*files, own=()):
+    return {'compiler': {'patches': [{'file': f} for f in files]},
+            'implementations': {'cinch': {'compiler': {'patches': [{'file': f} for f in own]}}, 'rust': {}}}
+
+
+class PatchedNote(unittest.TestCase):
+    def test_plain_says_nothing(self):
+        self.assertEqual(render.patched_note([ctx()]), '')
+
+    def test_patches_are_named_as_not_in_cinch(self):
+        note = render.patched_note([ctx(), ctx('0074-x.patch')])
+        self.assertIn('`cinch build`', note)
+        self.assertNotIn('0011', note)
+
+    def test_scalar_imports_need_the_driver_wherever_the_patch_is_recorded(self):
+        for c in (ctx('0011-x.patch'), ctx(own=['0011-x.patch'])):
+            self.assertIn('`cinch-project`', render.patched_note([c]))
+
+
+if __name__ == '__main__':
+    unittest.main()
