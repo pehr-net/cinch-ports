@@ -40,16 +40,19 @@ class Registry(unittest.TestCase):
             self.assertTrue(all(r[k] for k in r if k not in ('port', 'python_downloads_m')), r)
             self.assertIn(r['in_stdlib'], ('yes', 'no'), r['library'])
             mark = (r['started'], r['passes_format_tests'], r['completed'])
+            self.assertIn(r['callable'], ('yes', 'no'), r['library'])
             if not r['port']:
-                self.assertEqual(mark, ('no', 'no', 'no'), r['library'])
+                self.assertEqual((*mark, r['callable']), ('no',) * 4, r['library'])
                 continue
             key = (r['port'], crates.get(r['rust_crate'], r['rust_crate']))
             self.assertEqual(mark, marks[ports[key]], r['library'])
+            if r['completed'] == 'yes':
+                self.assertEqual(r['callable'], 'yes', f"{r['library']} is complete, which g6 asks a callable port of")
             listed.add(key)
         self.assertEqual(listed, set(ports))
-        count = [sum(r[k] == 'yes' for r in rows) for k in ('in_stdlib', 'started', 'completed')]
+        count = [sum(r[k] == 'yes' for r in rows) for k in ('in_stdlib', 'started', 'callable', 'completed')]
         self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
-                      f'started, {count[2]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
+                      f'started, {count[2]} callable from Rust and Python, {count[3]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
 
 
 if __name__ == '__main__':

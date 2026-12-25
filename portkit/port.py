@@ -14,11 +14,11 @@ import tempfile
 import tomllib
 from pathlib import Path, PurePosixPath
 
-from portkit import environment, proofs, strictjson
+from portkit import environment, exports, proofs, strictjson
 
 SANDBOXES = ('build', 'fetch')
 KINDS = ('record', 'file', 'tar')
-TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'environment'}
+TOP = {'port', 'ship', 'sources', 'results', 'steps', 'benches', 'proofs', 'exports', 'environment'}
 STEP = {'help', 'sandbox', 'script', 'args', 'timing', 'bring_back'}
 BACK = {'from', 'to', 'as'}
 SOURCE = {'ship', 'ship_file'}
@@ -27,6 +27,8 @@ NAME = re.compile(r'[a-z][a-z0-9-]*')
 RESULTS = ['bench/results/', 'bench/report/']
 # Never shipped, wherever they sit: build output, caches, git, editor swap files and backups.
 LITTER = {'target', '__pycache__', '.cargo', '.git', 'scratch'}
+# A repository's licence and notice files, at its root.
+CREDIT = re.compile(r'(LICEN[CS]E|COPYING|NOTICE)([.-].*)?$', re.I)
 # Where the packed tree holds the git packages its .cinchlock names (README, "Git dependencies").
 DEPS = '.cinch-deps'
 GIT_DEPS = Path(__file__).resolve().parent / 'git-deps.sh'
@@ -53,6 +55,18 @@ GUARDS = {'help': "one claim's guards removed one at a time, each edit and each 
           'bring_back': [{'from': 'guards-result.json', 'to': 'scratch/guards/result.json', 'as': 'file'}]}
 GUARDS_FILES = {'.portkit/guards.sh': KIT / 'portkit' / 'steps' / 'guards.sh',
                 '.portkit/guards.py': KIT / 'portkit' / 'guards.py'}
+# The steps a port with `exports` is offered unless it names its own (README, m11).
+PACKAGE = {'help': "port.json's exports module as a wheel and a crate, laid out for PyPI and crates.io, "
+                   'into scratch/packages/; publishes nothing',
+           'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['package'],
+           'bring_back': [{'from': exports.PACKAGES_NAME, 'to': 'scratch/packages/', 'as': 'tar'}]}
+EXPORTS = {'help': "build the same packages, install each offline and run the route cases through both, from Rust "
+                   "and Python, under the leak check; the result into the cases' directory",
+           'sandbox': 'build', 'script': '.portkit/exports.sh', 'args': ['exports']}
+EXPORTS_FILES = {'.portkit/exports.sh': KIT / 'portkit' / 'steps' / 'exports.sh',
+                 '.portkit/exports.py': KIT / 'portkit' / 'exports.py',
+                 '.portkit/proofs.py': KIT / 'portkit' / 'proofs.py',
+                 '.portkit/record.py': KIT / 'portbench' / 'record.py'}
 
 
 def _litter(rel):
@@ -78,7 +92,13 @@ class Port:
             self.steps = {**self.steps, 'prove': PROVE}
         if 'proofs' in self.doc and 'guards' not in self.steps:
             self.steps = {**self.steps, 'guards': GUARDS}
-        self.results = self.doc.get('results', RESULTS)
+        if 'exports' in self.doc:
+            result = f"{self.doc['exports']['cases'].rstrip('/')}/result.json"
+            self.steps = {'package': PACKAGE,
+                          'exports': {**EXPORTS, 'bring_back': [{'from': exports.RESULT_NAME, 'to': result, 'as': 'file'}]},
+                          **self.steps}
+        self.results = [*self.doc.get('results', RESULTS),
+                        *([result] if 'exports' in self.doc else [])]
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
     def faults(self):
@@ -101,6 +121,9 @@ class Port:
                 out.append(f"benches[{name!r}] must hold 'subject' (a line) and 'cases' (a line per case name)")
         if 'proofs' in d:
             out += proofs.faults(d['proofs'], strictjson.load(PROOF_SETS))
+        if 'exports' in d:
+            covered = [PurePosixPath(p) for p in d.get('ship') or []]
+            out += exports.faults(d['exports'], lambda p: any(c == PurePosixPath(p) or c in PurePosixPath(p).parents for c in covered))
         if 'environment' in d and not out:
             out += environment.faults(d['environment'], d.get('proofs'), strictjson.load(TRUSTED_BASE),
                                       strictjson.load(ISOLATION))
@@ -172,13 +195,16 @@ class Port:
                 if key in tree:
                     sys.exit(f'{key} is shipped by both {owner[key]} and {name}: a path in the tree belongs to one')
                 tree[key], owner[key] = top / rel, name
+        kits = {}
         if 'proofs' in self.doc:
             kits = {**(PROVE_FILES if self.steps['prove'] is PROVE else {}),
                     **({**GUARDS_FILES, '.portkit/proofs.py': PROVE_FILES['.portkit/proofs.py']} if self.steps['guards'] is GUARDS else {})}
-            for key, path in kits.items():
-                if PurePosixPath(key) in tree:
-                    sys.exit(f'{key} is the kit\'s, for its proof steps: a port does not ship it')
-                tree[PurePosixPath(key)] = path
+        if 'exports' in self.doc:
+            kits |= EXPORTS_FILES
+        for key, path in kits.items():
+            if PurePosixPath(key) in tree:
+                sys.exit(f"{key} is the kit's, for its own steps: a port does not ship it")
+            tree[PurePosixPath(key)] = path
         return tree
 
     def git_deps(self, tree=None):
@@ -202,6 +228,41 @@ class Port:
         else beside the port, REPO being the url's last part (`.../cinch-flatbuffers.git`)."""
         return self.source(url.rstrip('/').rsplit('/', 1)[-1].removesuffix('.git'))
 
+    def lint_exports(self):
+        """cinch-bindings' check for the known mistakes in an exports module and its cases, here on
+        the workstation, before a job is queued. It reads text only. A fault ends the run; a
+        warning is printed."""
+        lint, entry = self.overlay().get(PurePosixPath('project/cases/lint.py')), self.doc['exports']
+        if lint is None:
+            print("exports: cinch-bindings' checkout has no project/cases/lint.py: known mistakes not looked for", file=sys.stderr)
+            return
+        r = subprocess.run([sys.executable, '-I', str(lint.resolve()), entry['module'], entry['cases']], cwd=self.root,
+                           stdout=subprocess.PIPE, text=True, check=False)
+        sys.stderr.write(r.stdout)
+        if r.returncode != 0:
+            sys.exit("exports: refused before queueing (cinch-bindings' docs/callable-lessons.md has each mistake and its fix)")
+
+    def credits(self, tree=None):
+        """{path under the tree: bytes}: the licence and NOTICE files of every other repository
+        compiled into the port, a source's from its checkout and a git package's at its rev, for
+        the packages of a port with `exports` to carry (README, m11). One with no licence file is
+        refused: what it is redistributed under cannot be said."""
+        found = {}
+        for name in self.doc.get('sources') or {}:
+            top = self.source(name)
+            found[top.name] = {p.name: p.read_bytes() for p in sorted(top.iterdir()) if p.is_file() and CREDIT.match(p.name)}
+        for _, url, rev in self.git_deps(tree):
+            top = self.dep_checkout(url)
+
+            def show(*a, top=top):
+                return subprocess.run(['git', '-C', str(top), *a], capture_output=True, check=False).stdout
+            files = [f for f in show('ls-tree', '--name-only', rev).decode().splitlines() if CREDIT.match(f)]
+            found[top.name] = {f: show('show', f'{rev}:{f}') for f in files}
+        for name, files in found.items():
+            if not any(f.upper().startswith(('LICEN', 'COPYING')) for f in files):
+                sys.exit(f'{name}: no licence file in its checkout or at its rev, and it is compiled into the packages')
+        return {f'{exports.CREDITS}/{name}/{f}': data for name, files in sorted(found.items()) for f, data in files.items()}
+
     def pack(self):
         """The overlay as a gzipped tar, and under .cinch-deps/ a git bundle of each git
         package package.toml or .cinchlock names, at its rev, with the script that seeds the
@@ -211,6 +272,9 @@ class Port:
         with tarfile.open(fileobj=out, mode='w:gz') as tar:
             for key, path in sorted(tree.items()):
                 tar.add(path, str(key))
+            if 'exports' in self.doc:
+                for key, data in self.credits(tree).items():
+                    _add(tar, key, data)
             deps = self.git_deps(tree)
             if deps:
                 listing = ''
@@ -234,6 +298,11 @@ class Port:
     def commit(self):
         """The port's short commit, `-dirty` when its tree differs from it (results aside)."""
         return commit(self.root, self.results)
+
+    def commit_time(self):
+        """When that commit was made, in seconds, for the dates inside a package; '' without one."""
+        return subprocess.run(['git', '-C', str(self.root), 'log', '-1', '--format=%ct'], capture_output=True,
+                              text=True, check=False).stdout.strip()
 
     def source_commits(self, unpinned=()):
         """{source name: its commit}, read the same way, for the record. A source that is also a

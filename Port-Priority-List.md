@@ -30,7 +30,7 @@ were on the first list.
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-88 libraries: 49 in the standard library, 11 with a port started, 0 with a port completed.
+88 libraries: 49 in the standard library, 11 with a port started, 0 callable from Rust and Python, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
@@ -42,6 +42,7 @@ were on the first list.
 | `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name, and by its opening comment for a library added on 2026-12-24; it need not cover the whole format |
 | `port`, `started` | the repository of the port that has begun |
 | `passes_format_tests` | the port passes its format's own tests: `conformant` or `complete` in [ports.json](ports.json) |
+| `callable` | the port installs as a wheel and a crate and answers its route cases alike from Python and Rust, with its result committed: point g6 of the same list |
 | `completed` | the port meets every point of "A port is complete when" in the [README](README.md#a-port-is-complete-when) |
 
 Notes:
@@ -89,5 +90,5 @@ licence is read at the pin. What a port owes the source it follows is in the
 ## Keeping it
 
 Add a library when it meets a and b, with its figures and the date they were read. Mark the port
-when its repository starts, and when [ports.json](ports.json) calls it complete. Read the figures
+when its repository starts, when its `exports` result is committed, and when [ports.json](ports.json) calls it complete. Read the figures
 again before choosing the next port if they are more than three months old.

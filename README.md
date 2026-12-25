@@ -23,6 +23,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portkit/runner.py` | The runner interface, and the contract every runner must keep ("Runners") |
 | `portkit/systemd_ssh.py` | A runner for Linux machines over ssh, each step a sandboxed systemd unit, configured by your own runner file |
 | `portkit/strictjson.py` | JSON without duplicate keys, NaN or Infinity |
+| `portkit/exports.py` | The `package` and `exports` steps: a port as a wheel and a crate, tested from Python and Rust (m11) |
 | `portkit/ledger.py` | `upstream-ledger.json`: its check, the tally's figures, and its one byte form |
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
@@ -418,6 +419,70 @@ alters what they mean. An archive upstream (a file pinned by SHA-256, no git) is
 
 Done: the report runs with no `!` lines, `--check` passes, and nothing untriaged is left.
 
+### m11. Called from Rust and Python
+
+Every port can be called as a library from Rust and from Python: a crate and a wheel, laid out as
+crates.io and PyPI take them. Two commands, the same in every port:
+
+```bash
+python3 ../cinch-ports/run.py package    # builds both, into scratch/packages/; publishes nothing
+python3 ../cinch-ports/run.py exports    # builds both, installs each offline, runs the cases from both languages
+```
+
+The port writes the first four of these and nothing else: no Rust, no Python, no build script
+(docs/callable.md has the design).
+
+- x1. **An exports module** at the tree's root, `<port>.cinch`, of thin `foreign export`
+  wrappers over the port's own API. A byte string comes in as a `RawPtr U8` and the integer
+  after it, its length; one goes out through a buffer the caller lends, a `RawPtr U8` named
+  `out` and the integer `cap` after it. cinch-bindings' `route/lent` reads the one and writes
+  the other, and is the module's only unsafe code. The export returns the result's length when
+  it fits in `cap`, the length it needs when it does not (writing nothing), and a negative
+  code for the port's own refusals, which its header lists. An export with no `out` returns a
+  number as it is. Rust and Python see none of the pointers: they pass bytes and get bytes back,
+  or a `CinchError` (Python) or `Err(Error { code })` (Rust). The packages are named by the file.
+- x2. **Route cases**, a directory (`conformance/routes`) with `cases.json` and the files it
+  names, taken from the port's gold and malformed cases. Each case has a `name` (`PART/...` in a
+  repository of several ports), the `export` as Python names it, its `args` in the caller's
+  order, and one answer:
+
+  ```json
+  {"cases": [
+    {"name": "deflate/raw", "export": "inflate", "args": [{"file": "raw.bin"}, -1], "output_len": 49, "output_sha256": "28c3..."},
+    {"name": "deflate/bad", "export": "inflate", "args": [{"hex": "07"}, -1], "error": 1},
+    {"name": "verify/good", "export": "verify", "args": [{"file": "key"}, {"file": "msg"}, {"file": "sig"}], "returns": 1}
+  ]}
+  ```
+
+  An argument is a file's bytes, bytes in hex, or an integer, true or false. An answer is the
+  output's length and SHA-256, the number returned, or the code it is refused with. Have at
+  least one case of each export that succeeds and one that is refused.
+- x3. **`package.toml`**, Cinch's own manifest, with a `[publish]` table (cinch-bindings'
+  project/README.md, "Publishing to PyPI and crates.io"): the version, licence and description
+  both packages carry, and the page a user reads on PyPI and crates.io (`readme`).
+- x4. **`exports` in port.json**: `{"module": "<port>.cinch", "cases": "conformance/routes"}`, with
+  the module, the cases, `package.toml` and the files it names in `ship`, and cinch-bindings'
+  `project` shipped as a source (it holds the routes, the loader, the macro and the case harness).
+- x5. **What to export.** What a user of the Rust or Python library the port is measured against
+  would reach for first, under a name that user would know. The README lists the exports and names
+  what that library offers and this one does not: a user finds the gap there, not at a call.
+
+Before either step queues a job, cinch-bindings' `project/cases/lint.py` looks for the mistakes
+others have made (its `docs/callable-lessons.md`): a fault refuses the run, a warning is printed.
+Its `docs/callable.md` shows each kind of export with an example.
+
+Both packages also carry the licence and NOTICE files of every other repository compiled in: the
+kit takes them from each source port.json names and each git package at its rev, so a port lists
+only its own (`notices` in `[publish]`). A repository without a licence file is refused.
+
+The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
+user would install: the wheel in a new virtual environment that holds nothing else, and a crate
+that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
+fails when an answer is wrong, the two languages disagree, or either leaks. The result comes back
+as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
+
+Done: `run.py exports` passes, its result is committed, and the README says what is left out.
+
 ### A port is complete when
 
 - g1. `watch.py . --check` passes, the report has no `!` lines, and the ledger has nothing untriaged;
@@ -427,7 +492,10 @@ Done: the report runs with no `!` lines, `--check` passes, and nothing untriaged
   and the README's speed section is rendered from it, labelled Preliminary until
   the record is reviewed (m7);
 - g4. friction items are filed with numbers, and the README cites them;
-- g5. README, NOTICE and LICENSE are as m9 says.
+- g5. README, NOTICE and LICENSE are as m9 says;
+- g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
+  carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
+  compiler present, and every route case agrees, refusals included; the result is committed.
 
 ## Working with Cinch
 
@@ -599,7 +667,7 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
 private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
-(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g5, holds) and
+(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g6, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
@@ -610,7 +678,9 @@ record, and its upstream tracking from `upstream-ledger.json`: entries pending, 
 among them and the age of the oldest, from `portkit.ledger.figures`, once `portkit.ledger.faults`
 finds the ledger sound (a part counts the entries naming its files, or none), and its proofs from
 port.json's `proofs`, the committed `proofs/result.json` and each proved file at the ref
-("Proofs"; a part counts the claims named for it, `PART:KEY`). Where each port is
+("Proofs"; a part counts the claims named for it, `PART:KEY`), and whether it is callable from
+Rust and Python from port.json's `exports` and the committed `result.json` beside its cases (m11;
+a part counts the cases under its prefix). Where each port is
 checked out is the tally user's own, in a local file given to the tally, `{name: {"checkout",
 "ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
 and its speed is the cases under its prefix in the newest record holding any.
@@ -908,6 +978,7 @@ One object, strictly parsed (no duplicate keys):
 | `package.toml`, `.cinchlock` | not keys: when `ship` names them, each git package they name ships with the tree and is laid into the store before every build step ("Git dependencies") |
 | `results` | optional: paths whose changes do not make `$PORT_COMMIT` dirty, default `["bench/results/", "bench/report/"]` |
 | `benches` | optional: per bench name (`compare`, and any other a record's `bench` names), `{"subject": a line, "cases": {case: a line}}`, the words a report's titles and rows are made from (portbench/README.md, "Reading a chart without its paragraph"); a record's own words win, case by case |
+| `exports` | optional: `{"module", "cases"}`, the exports module and its route cases' directory (m11); a port with it is offered the kit's `package` and `exports` steps, and ships `package.toml` |
 | `proofs` | optional: per template key, a claim `{"claim", "check", "proved", "false"}` (with `status` and `tested` for a partial one) or an exclusion `{"excluded": a reason}` ("Proofs"); a port with claims is offered the kit's `prove` step |
 | `environment` | optional: the port's `trusted-base` and `isolation`, `PART:` before each for a part: what its proofs rest on, and what its program can touch and be touched by ("Environment") |
 | `steps` | per step: `help` (one line: what it does, reads or writes), `sandbox` (`fetch` or `build`), `script` (a shipped file of the port, run by bash in the tree), `args` (optional, put before any given after `--`), `timing` (optional, true for a step whose output is a time), `bring_back` (optional: `{"from": NAME in $PORT_OUT, "to": a path in the port, "as": "record", "file" or "tar"}`; a record is named by its date and machine in the directory `to`, and a tar, a `.tar.gz` the step made (a report directory), is unpacked into the directory `to`) |

@@ -28,7 +28,7 @@ PLACES, as absolute paths on the machine that runs the step, and makes sure each
 
 A runner may set more (a Rust toolchain's homes, its own cache paths); a step reads only these
 and what it set itself. For a port with git dependencies it sets CINCH_STORE, Cinch's package
-store, in a place the build sandbox writes (README, "Git dependencies"). The driver adds PORT_NAME, PORT_COMMIT, PORT_SOURCES (JSON, each
+store, in a place the build sandbox writes (README, "Git dependencies"). The driver adds PORT_NAME, PORT_COMMIT, PORT_COMMIT_TIME (seconds), PORT_SOURCES (JSON, each
 source's commit), PORT_MACHINE and PORT_TIMING: "1" for a step marked `timing` (so run on a
 machine with the timing role), "0" otherwise. A bench record takes both, and PORT_HOST where the
 runner gives it (the physical machine a VM runs on, which a guest cannot see).

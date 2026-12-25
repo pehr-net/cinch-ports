@@ -178,6 +178,8 @@ def main():
         step = port.steps[args.step]
     else:
         ap.error(f"give a step ({', '.join(port.steps)}) or --sh")
+    if args.step in ('package', 'exports') and 'exports' in port.doc:
+        port.lint_exports()
     # Read before any machine is picked: a source off its pin refuses the run here.
     sources = json.dumps(port.source_commits(args.unpinned), separators=(',', ':'))
     r = runners.load(args.runner)
@@ -202,7 +204,7 @@ def main():
         signal.signal(sig, signal.default_int_handler)
     # The commit is read before the tree is packed, from the same checkout, and the tree goes to
     # this checkout's lane only: the record names the commit that was built.
-    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
+    env = {'PORT_NAME': port.name, 'PORT_COMMIT': port.commit(), 'PORT_COMMIT_TIME': port.commit_time(), 'PORT_MACHINE': machine, 'PORT_LANE': lane,
            'PORT_SOURCES': sources,
            'PORT_TIMING': '1' if timing else '0'}
     if (code := r.ship(target, port.name, lane, port.pack(), run=run_id)) != 0:

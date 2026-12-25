@@ -51,7 +51,7 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 KIT = HERE.parent
 sys.path.insert(0, str(KIT))
-from portkit import environment, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
+from portkit import environment, exports, ledger, proofs, registry, strictjson  # noqa: E402 - after the kit is on the path
 
 SOURCE = "portbench tally.py"
 ROLES = ("rust", "python")
@@ -80,6 +80,7 @@ class Entry:
     upstream: dict | None = None     # portkit.ledger.figures: pending, untriaged, oldest_pending_days
     proofs: dict | None = None       # portkit.proofs.standing at the ref; None where the port is not checked out
     environment: dict | None = None  # portkit.environment.standing; None where the port states none
+    callable: dict | None = None     # portkit.exports.standing; None where the port exports nothing
     problems: list = field(default_factory=list)
 
     @property
@@ -205,6 +206,15 @@ def find_proofs(entry, checkouts, ports):
     entry.problems += entry.proofs["problems"]
 
 
+def find_callable(entry):
+    """Whether the port is called from Rust and Python: port.json's `exports`, and the result its
+    exports step committed beside the cases."""
+    show, blob_at = at(entry.repo, entry.ref)
+    asked = json.loads(show("port.json") or "{}").get("exports")
+    result = show(f"{asked['cases'].rstrip('/')}/result.json") if asked else None
+    entry.callable = exports.standing(asked, json.loads(result) if result else None, blob_at, entry.port["cases"])
+
+
 def find_upstream(entry):
     def show(path):
         try:
@@ -241,6 +251,7 @@ def read(port, local, refs, checkouts=None, ports=()):
     find_conformance(entry)
     find_upstream(entry)
     find_proofs(entry, checkouts or {}, ports)
+    find_callable(entry)
     return entry
 
 
@@ -366,6 +377,13 @@ def conformance_cell(e):
     return f"{c['passed']} of {c['total']} ({c['suite']}, {c['date']})" if c else NONE
 
 
+def callable_cell(e):
+    c = e.callable
+    if not c:
+        return NONE
+    return f"{c['cases']} cases, {c['date']}" + (", stale" if c["state"] == "stale" else "") if c["cases"] else c["state"]
+
+
 def upstream_cell(e):
     u = e.upstream
     if not u:
@@ -380,7 +398,7 @@ def overall_row(sp, timed, public):
     overall = {role: gmean([m[role] for m in sp.means.values() if m[role]]) for role in ROLES}
     machines = ", ".join(sorted({e.summary.context["machine"] for e in timed}))
     compilers = ", ".join(sorted({short_compiler(e.summary.context) for e in timed}))
-    run = f"{machines} | {compilers}" if public else f" | | | | | {machines}; {compilers}"
+    run = f"{machines} | {compilers}" if public else f" | | | | | | {machines}; {compilers}"
     return f"| **all ports** | {run} | **{g(overall['rust'])}** | **{g(overall['python'])}** |"
 
 
@@ -514,15 +532,17 @@ def write(out, entries, public):
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
             keys = f"{e.proofs['proved']}" if e.proofs else NONE
             rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {conformance_cell(e)} | {upstream_cell(e)} | "
-                        f"{keys} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
+                        f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
-                 "no one has decided on yet; untriaged: those not yet given a class), and the geometric mean "
+                 "no one has decided on yet; untriaged: those not yet given a class), callable the route cases that gave the same right answers from Rust and "
+                 "from Python through the port's packages (stale: a file they were made from has changed since), "
+                 "and the geometric mean "
                  "over its cases of its newest run.\n\n"
                  f"**Each entry of the registry, its status and its speed, `{reference(timed)}`: Cinch's time over its "
                  f"Rust crate's and its Python package's, the geometric mean over its cases, as a time ratio.**\n\n"
-                 "| entry | library | status | conformance | upstream | proof-set keys proved | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
-                 "|---|---|---|---|---|---|---|---|---|\n"
+                 "| entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |\n"
+                 "|---|---|---|---|---|---|---|---|---|---|\n"
                  + "\n".join(rows) + "\n" + overall_row(sp, timed, False) + "\n\n"
                  "The all-ports row is the geometric mean of the entries' means, each entry counted once.")
         regen = ("How a record is made and what it holds: portbench/README.md. Regenerate: "
