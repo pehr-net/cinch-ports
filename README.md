@@ -13,6 +13,14 @@ Cinch", read it top to bottom, then work through "Making a port" in order.
 **An independent work, owned by Pehr Anderson, in deference to the upstream authors.** It is
 not affiliated with or endorsed by the Cinch project or the authors of any library ported.
 
+## Three projects
+
+| Project | What it is |
+| --- | --- |
+| **Cinch Ports** | Libraries that exist for Rust, and where there is one for Python, written in Cinch, judged by their format's own suite and measured beside both. This repository is their kit; `ports.json` lists them |
+| **[Cinch Bindings](https://github.com/pehr-net/cinch-bindings)** | The build and the glue that let Rust and Python call a Cinch library, and Cinch call theirs, and that lay a Cinch library out as a wheel and a crate |
+| **[Cinch Patch Series](https://github.com/pehr-net/cinch-patch-series)** | Patches to the Cinch compiler for what the ports find slow and the bindings find missing, with the friction log: what using Cinch taught us |
+
 ## What is here
 
 | Path | What it is |

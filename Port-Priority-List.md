@@ -30,7 +30,7 @@ were on the first list.
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-88 libraries: 49 in the standard library, 13 with a port started, 5 callable from Rust and Python, 0 with a port completed.
+88 libraries: 49 in the standard library, 16 with a port started, 5 callable from Rust and Python, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
