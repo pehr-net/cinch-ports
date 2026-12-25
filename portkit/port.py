@@ -46,6 +46,13 @@ PROVE_FILES = {'.portkit/prove.sh': KIT / 'portkit' / 'steps' / 'prove.sh',
                '.portkit/copies.py': KIT / 'portkit' / 'copies.py',
                '.portkit/environment.py': KIT / 'portkit' / 'environment.py',
                '.portkit/record.py': KIT / 'portbench' / 'record.py'}
+# Offered beside it, and never part of it: a report on whether a claim's guards are load-bearing.
+GUARDS = {'help': "one claim's guards removed one at a time, each edit and each false program put to both "
+                  'compilers; writes a report into the scratch folder, no record; --claim NAME [--limit N]',
+          'sandbox': 'build', 'script': '.portkit/guards.sh',
+          'bring_back': [{'from': 'guards-result.json', 'to': 'scratch/guards/result.json', 'as': 'file'}]}
+GUARDS_FILES = {'.portkit/guards.sh': KIT / 'portkit' / 'steps' / 'guards.sh',
+                '.portkit/guards.py': KIT / 'portkit' / 'guards.py'}
 
 
 def _litter(rel):
@@ -69,6 +76,8 @@ class Port:
         self.steps = self.doc['steps']
         if 'proofs' in self.doc and 'prove' not in self.steps:
             self.steps = {**self.steps, 'prove': PROVE}
+        if 'proofs' in self.doc and 'guards' not in self.steps:
+            self.steps = {**self.steps, 'guards': GUARDS}
         self.results = self.doc.get('results', RESULTS)
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
@@ -163,10 +172,12 @@ class Port:
                 if key in tree:
                     sys.exit(f'{key} is shipped by both {owner[key]} and {name}: a path in the tree belongs to one')
                 tree[key], owner[key] = top / rel, name
-        if 'proofs' in self.doc and self.steps['prove'] is PROVE:
-            for key, path in PROVE_FILES.items():
+        if 'proofs' in self.doc:
+            kits = {**(PROVE_FILES if self.steps['prove'] is PROVE else {}),
+                    **({**GUARDS_FILES, '.portkit/proofs.py': PROVE_FILES['.portkit/proofs.py']} if self.steps['guards'] is GUARDS else {})}
+            for key, path in kits.items():
                 if PurePosixPath(key) in tree:
-                    sys.exit(f'{key} is the kit\'s, for the prove step: a port does not ship it')
+                    sys.exit(f'{key} is the kit\'s, for its proof steps: a port does not ship it')
                 tree[PurePosixPath(key)] = path
         return tree
 

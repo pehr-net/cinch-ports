@@ -7,6 +7,12 @@
    "relied_on_when": "every claim",
    "tested": "Upstream's programs that must be refused (seed/tests/cinch/), run by hand and on the Rust seed unless Stage 3 is asked for, and the port's own false programs. Nothing shows that the list of proofs asked for is complete"
   },
+  "source-meaning": {
+   "assumed": "The typed program that is checked and compiled means what its source says (names, scopes and lets, compiler/cinch/infer/)",
+   "relied_on_when": "every claim, wherever it is read against the source",
+   "tested": "Not true at this commit. An inner let whose value's type names it can replace an outer variable of the same name, and Stage 3 then accepts a false equation, a false refinement and a false bound on a load; the seed refuses all three. A function that names a matched list's tail after the list itself returns the whole list. Two modules can prove opposite facts about one function: the defining module proves pick 5 3 is 2, and a module that imports it proves it is 5 (cinchb, 2026-12-24)",
+   "note": "Open hole, to be closed by repairs in infer/. The checks run after the name is wrong, so what is proved is true of the compiled program and can be false of the source. The load that was accepted stays inside its buffer. No contradiction was found, after about 206 small programs counting their controls, which is not a proof that none exists. The opposite facts could not be joined, because Stage 3 at this commit refused every citation we wrote of a proof from another module of our own, even of a plain function with no reused name; that is a missing feature and not a check, so it may not last. A recursive proof or function that passes itself the whole list was refused as not shrinking. A port is clear of it if no inner let or pattern reuses a name that is in scope"
+  },
   "arithmetic-checker": {
    "assumed": "The arithmetic checker accepts only valid evidence (check-proof, compiler/cinch/proof.cinch)",
    "relied_on_when": "claims about bounds, ranges, output size, or termination by a measure",
@@ -48,6 +54,12 @@
    "relied_on_when": "claims about bounds or no fault",
    "tested": "nothing",
    "note": "No test compares a declaration with the runtime. For byte accesses the runtime's own check would stop the program"
+  },
+  "new-buffer-is-zero": {
+   "assumed": "A new byte buffer reads as zero, whatever its memory held before (seed/runtime, bytes/new)",
+   "relied_on_when": "claims about output bytes that the program does not write itself",
+   "tested": "Buffers were filled and dropped, and new ones at the same addresses read back: no wrong byte at plain dd48b4847 on cinchb, 2026-12-24. Heap, by Stage 3 at optimization 0 and 2 and by the seed: every size from 1 to 600 (24,600 reused addresses), 1,000 to 9,000 (681) and 60,000 to 300,000 (42). By the seed alone: the bump (11,952), arena (576), pool (24,600) and budget (24,600) allocators",
+   "note": "At 4 MB no address was reused, so the test says nothing there. Stage 3 refuses any program that imports the arena or allocator module, so those rows rest on the seed. clone, concat and repeat were read back separately, also with no wrong byte (704 and 34 reused addresses on the heap, 1,160 in the pool, 704 under a budget)"
   },
   "foreign-code": {
    "assumed": "Foreign functions and unverified prim bodies do what their declarations say",
