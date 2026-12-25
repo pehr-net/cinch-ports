@@ -514,7 +514,10 @@ a function a more exact type, the other wraps it.
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
   carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
   compiler present, and every route case agrees, refusals included, with a long one that succeeds
-  for each export (x2); the result is committed.
+  for each export (x2); the result is committed;
+- g7. every planned function is written: in `coverage.json` no row is empty or `partly`, and each
+  function left out has its reason ("Feature coverage"). Those stay in the total beside it. Tests and
+  proofs have no minimum; their percentages are shown.
 
 A port may be complete with its speed measured and not yet improved. **A change made for speed**
 lands when it names the claim or the conformance section that would catch a mistake in it, and the
@@ -706,7 +709,7 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
 private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
-(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g6, holds) and
+(`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g7, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
 
@@ -1145,7 +1148,8 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   or a case. Until it is mended the port shows as "not counted", as one with no list does.
 - c7. **Skipped cases are counted.** A conformance step that leaves out part of its test set writes how many
   in a section of its result, `{"skipped": 945}`; the results page then gives the passes out of the whole set.
-- c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port.
+- c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port;
+  only "complete" asks that the planned functions are all written (g7).
 
 ```bash
 python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list

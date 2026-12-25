@@ -41,7 +41,8 @@ the entries that have a record, and names nothing private: no registry, no check
 Port-Priority-List.csv's `callable` marks are held against the results the ports have committed. A mark
 that disagrees is named, and the kit's own tally is then not written; `--marks` does only that, reading the
 checkouts beside the kit where no LOCAL.json is given. A port's new result makes its mark wrong with no
-commit here, so the kit's tests only warn of it.
+commit here, so the kit's tests only warn of it. Nor is it written while a port marked complete has a
+planned function that is not written.
 """
 
 import argparse
@@ -669,6 +670,13 @@ def wrong_marks(states, rows):
             f"{state or 'absent'}" for (repo, crate), state in states.items() if marked.get((repo, crate)) not in allowed.get(state, ("no",))]
 
 
+def unfinished(entries):
+    """A line for each entry the registry calls complete whose list of functions is absent or has one not written."""
+    return [f"ports.json: {e.name} is complete, and " + (f"{c['planned'] - c['code']} of its {c['planned']} planned {coverage.COUNTED[c['counted_by']]} are not written"
+            if (c := e.coverage) else "its functions are not counted")
+            for e in entries if e.port["status"] == "complete" and not (e.coverage and e.coverage["code"] == e.coverage["planned"])]
+
+
 def marks(ports, local):
     """wrong_marks of the ports `local` says are checked out."""
     states = {}
@@ -709,6 +717,8 @@ def main():
     checkouts = {p["repo"]: Path(local[p["name"]]["checkout"]).expanduser()
                  for p in ports if local.get(p["name"], {}).get("checkout")}
     entries = [read(port, local, refs, checkouts, ports) for port in ports]
+    if not args.public and (early := unfinished(entries)):
+        sys.exit("\n".join(early))
     write(args.out_dir, entries, args.public)
 
 

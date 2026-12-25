@@ -142,6 +142,15 @@ class Said(unittest.TestCase):
         self.assertEqual(rows, ['| a | 4 features, roughly | 75% (3 of 4) | 50% (2 of 4) | 25% (1 of 4) | 0% (0 of 4) | 100% (3 of 3) | 1 | - |',
                                 '| b | not counted | | | | | | | 29% (390 of 1335) |'])
 
+    def test_a_complete_port_has_every_planned_function(self):
+        def entry(status, code):
+            listed = code and {'counted_by': 'function', 'planned': 37, 'code': code}
+            return tally.Entry({'name': 'a', 'status': status}, 'main', coverage=listed)
+        self.assertEqual(tally.unfinished([entry('complete', 25), entry('complete', None)]),
+                         ['ports.json: a is complete, and 12 of its 37 planned functions are not written',
+                          'ports.json: a is complete, and its functions are not counted'])
+        self.assertEqual(tally.unfinished([entry('complete', 37), entry('conformant', 25), entry('started', None)]), [])
+
     def test_the_page_takes_the_newest_record_a_user_could_build(self):
         built = {'bench/results/1.json': None, 'bench/results/2.json': False, 'bench/results/3.json': True}
 

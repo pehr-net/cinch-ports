@@ -62,7 +62,7 @@
   {"name": "cinch-semver", "repo": "cinch-semver", "part": null, "cases": null,
    "library": "SemVer", "competitors": {"rust": "semver", "python": "semver"},
    "note": "version requirements are judged by the crate alone, which the port also follows",
-   "url": "https://github.com/pehr-net/cinch-semver", "status": "complete",
+   "url": "https://github.com/pehr-net/cinch-semver", "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-unicode", "repo": "cinch-unicode", "part": null, "cases": null,
    "library": "Unicode normalization", "competitors": {"rust": "unicode-normalization", "python": "unicodedata"},
