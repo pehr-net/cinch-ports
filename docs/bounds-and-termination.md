@@ -197,8 +197,10 @@ pass the field as a parameter.
 ### Reported by other ports, written but not built
 
 - d4. Arrow: b2 holds for a field or `len-i64`. When the load's precondition calls a function of your
-  own (`i < window-len w`), a let-bound copy gives no fact about it; the guard calls it again, and
-  needs patch 0009, with 0003 where the parameters are quantified.
+  own (`i < window-len w`), a let-bound copy gives no fact about it, and on plain Stage 3 neither does
+  a guard that calls it again. State the bound over a field or `len-i64` instead. The two patches that
+  read such a guard, 0009 and 0003, are held: with them a fact about a buffer can outlive a write to it.
+  Do not rest a claim on a proof about a buffer's contents across a write; restate it after the write.
 - d5. Arrow: a size read from a file is multiplied with `checked-mul-i64`, overflow counting as too
   long. A wrapping product can come out small and pass the bounds test.
 

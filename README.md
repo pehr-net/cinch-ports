@@ -906,7 +906,8 @@ A false program is an entry, `X.cinch` in the `false` directory, importing from 
 modules are its surface, and what it leaves unused of the claim's lists is no refusal. It counts as refused
 when the key fails them, and as "not a proof refusal" when it does not build or the kit cannot
 answer for it. The tally notes under each effects claim what it rests on, the soundness of
-Cinch's effect checker, from `rests_on` in proof-sets.json.
+Cinch's effect checker, from `rests_on` in proof-sets.json. A claim checked with a patch listed there
+under `held_patches` reads "with patches now held" until the port records a proof without it.
 
 ### Environment
 

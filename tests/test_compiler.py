@@ -122,6 +122,16 @@ class Said(unittest.TestCase):
             self.assertTrue(self.said(other))
         self.assertEqual(self.said(None, 'unchecked'), '')
 
+    def test_an_even_ratio_reads_as_english(self):
+        self.assertEqual([tally.render.against_words(r, 'it') for r in (1.04, 3.1)], ['about as fast as it', '3.1x slower than it'])
+
+    def test_a_proof_made_with_a_held_patch_says_so(self):
+        held = tally.PROOF_SETS['held_patches'][0]
+        def note(*files):
+            return tally.held({'compiler': {'patches': [{'file': f} for f in files]}})
+        self.assertEqual(note(f'{held}-a.patch', '9998-b.patch'), f' with patches now held ({held})')
+        self.assertEqual((note('9998-b.patch'), note(), tally.held({'compiler': None})), ('', '', ''))
+
 
 class Shipped(unittest.TestCase):
     def test_the_step_finds_the_record_module_beside_it_under_python_I(self):
