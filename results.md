@@ -34,15 +34,15 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | 390 of 390 (NIST's ACVP vectors for ML-DSA (FIPS 204) that Cinch's library can answer; 945 of the 1335 are skipped, because they need interfaces it does not export, which cinch-patch-series' 0040 adds, 2026-12-25) | 0 pending | 0 | 73 cases, 2026-12-25, small inputs only, no long input yet: verify | 2026-12-25 on chatg, `dd48b4847` | 3.42 | 3.48 |
 | cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | 2376 of 2376 (NIST's ACVP vectors for SLH-DSA (FIPS 205): key generation, signing and verification, all twelve parameter sets, 2026-12-25) | 0 pending | 5 | 69 cases, 2026-12-25, small inputs only, no long input yet: verify |  |  |  |
 | cinch-semver | SemVer | conformant | 180051 of 180051 (generated versions and requirements, and the examples of the specification and npm, held against the Rust crate semver 1.0.28; requirements are judged only by that crate, which this port follows, 2026-12-25) | 0 pending | 6 | 36 cases, 2026-12-25, stale, no long input yet: canonical_req, check_req, explain_req, explain_version, matches |  |  |  |
-| cinch-unicode | Unicode normalization | started | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 340 cases, 2026-12-25, no long input yet: is_nfc, is_nfd, is_nfkc, is_nfkd, nfc, nfd, nfkc, nfkd |  |  |  |
+| cinch-unicode | Unicode normalization | conformant | 6131679 of 6131679 (Unicode's NormalizationTest-18.0.0.txt, and Python's unicodedata, 2026-12-25) | - | 6 | 380 cases, 2026-12-25 |  |  |  |
 | cinch-cbor | CBOR (RFC 8949) | started | - | - | 0 | unchecked |  |  |  |
 | cinch-dwarf | DWARF debugging data | conformant | 9031 of 9031 (the DWARF sections of a C sample built every way the compilers here can, of a Rust program, and of damaged copies, read whole and held against gimli 0.34.1, which this port follows; the undamaged samples also against GNU readelf, llvm-dwarfdump and llvm-symbolizer, 2026-12-25) | 0 pending | 6 | 41 cases, 2026-12-25, small inputs only, no long input yet: check_lines, check_units, find_line |  |  |  |
 | cinch-wasm | WebAssembly binary format | conformant | 810 of 810 (WebAssembly 3.0's own test suite, the modules it gives as bytes, 2026-12-25) | - | 4 | unchecked |  |  |  |
 | cinch-siphash | SipHash | started | - | 0 pending | 5 | 58 cases, 2026-12-25, small inputs only, no long input yet: siphash13_tag128, siphash13_tag64, siphash24_tag128, siphash24_tag64, siphash24_verify128, siphash24_verify64 |  |  |  |
 | cinch-encoding | Character encodings | conformant | 184596 of 184596 (the Encoding Standard's own steps on every question, the web platform tests' cases and Python's decoders, 2026-12-25) | 0 pending | 6 | unchecked |  |  |  |
 | cinch-nats | NATS client protocol | started | - | 0 pending | 0 | 25 cases, 2026-12-25, stale, no long input yet: check_headers, next_message |  |  |  |
-| cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25, no long input yet: normalize, stream_batch_len, validate |  |  |  |
-| cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 0 | - |  |  |  |
+| cinch-zenoh | Zenoh wire protocol | started | - | 0 pending | 6 | 57 cases, 2026-12-25, stale, no long input yet: normalize, stream_batch_len, validate |  |  |  |
+| cinch-safetensors | Safetensors | started | 72075 of 72075 (72075 generated files: read and written again, judged by the format's own rules, by the Rust crate it follows and by safetensors-cpp, 2026-12-25) | 0 pending | 6 | - |  |  |  |
 | **all ports** |  | | | | | | chatg; `dd48b4847`, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **3.06** | **0.834** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
@@ -113,7 +113,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-encoding | parser, effects | 14 | 6 | 0 | 2 | 6 | 0 | 0 | 0 | 0 | 22 | 22 |
 | cinch-nats | parser, effects | 14 | 0 | 0 | 0 | 8 | 0 | 0 | 6 | 0 | 0 | 0 |
 | cinch-zenoh | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 10 | 10 |
-| cinch-safetensors | parser, effects | 14 | 0 | 0 | 0 | 7 | 0 | 0 | 7 | 0 | 0 | 0 |
+| cinch-safetensors | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 15 | 15 |
 
 - cinch-arrow (parser, kernel, effects): 0 of 19 keys proved, 1 partial, 0 excluded, 0 failing, 5 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-arrow/compute (kernel, effects): 0 of 10 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
@@ -136,7 +136,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 - cinch-encoding (parser, effects): 6 of 14 keys proved, 2 partial, 6 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-nats (parser, effects): 0 of 14 keys proved, 0 partial, 8 excluded, 0 failing, 0 stale, 6 unchecked; 0 of 0 false programs refused
 - cinch-zenoh (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 10 of 10 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-safetensors (parser, effects): 0 of 14 keys proved, 0 partial, 7 excluded, 0 failing, 0 stale, 7 unchecked; 0 of 0 false programs refused
+- cinch-safetensors (parser, effects): 6 of 14 keys proved, 1 partial, 7 excluded, 0 failing, 0 stale, 0 unchecked; 15 of 15 false programs refused; checked with plain upstream `dd48b4847`
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
@@ -394,15 +394,15 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
   - `parser/single-fetch`: excluded
   - `parser/bounded-resources`: excluded
 - cinch-safetensors:
-  - `effects/pure-core`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/capability-only`: unchecked; rests on the soundness of Cinch's effect checker, under audit
-  - `effects/foreign-listed`: unchecked; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
+  - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/bounded-writes`: excluded; rests on the soundness of Cinch's effect checker, under audit
   - `effects/stable-input`: excluded; rests on the soundness of Cinch's effect checker, under audit
-  - `parser/bounds`: unchecked
-  - `parser/no-fault`: unchecked
-  - `parser/terminates`: unchecked
-  - `parser/verify-implies-safe-read`: unchecked (tested: that these steps over a whole list of tensors put each one inside the data, end to end with no two overlapping: conformance holds every accepted file against the format's rules, and tests/read.cinch has a case for each fault. tensor-bytes tests its range again before it copies)
+  - `parser/bounds`: proved
+  - `parser/no-fault`: proved
+  - `parser/terminates`: proved
+  - `parser/verify-implies-safe-read`: partial (tested: that these steps over a whole list of tensors put each one inside the data, end to end with no two overlapping: conformance holds every accepted file against the format's rules, and tests/read.cinch has a case for each fault. tensor-bytes tests its range again before it copies)
   - `parser/validator-matches-spec`: excluded
   - `parser/round-trip`: excluded
   - `parser/non-malleable`: excluded

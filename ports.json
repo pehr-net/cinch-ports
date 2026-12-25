@@ -66,7 +66,7 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-unicode", "repo": "cinch-unicode", "part": null, "cases": null,
    "library": "Unicode normalization", "competitors": {"rust": "unicode-normalization", "python": "unicodedata"},
-   "url": null, "status": "started",
+   "url": null, "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-cbor", "repo": "cinch-cbor", "part": null, "cases": null,
    "library": "CBOR (RFC 8949)", "competitors": {"rust": "ciborium", "python": "cbor2"},
