@@ -182,6 +182,15 @@ sys.exit(1)
             list(exports.large_cases(self.LISTED, {'h': 1 << 20}, lambda _: b'x'))
 
 
+class Stack(unittest.TestCase):
+    def test_a_case_runs_on_a_small_stack(self):
+        code = ("import resource, sys; print('case', resource.getrlimit(resource.RLIMIT_STACK)[0]); "
+                "print('cinch-leak: live=0 leaked=0', file=sys.stderr)")
+        with contextlib.redirect_stdout(io.StringIO()):
+            got, well = exports.run_cases('python', [sys.executable, '-I', '-c', code], None, 1)
+        self.assertEqual((got, well), ({'case': str(2 << 20)}, True))
+
+
 class Standing(unittest.TestCase):
     """What the tally's callable column reads."""
 
@@ -194,7 +203,7 @@ class Standing(unittest.TestCase):
 
     def test_counts_whole_port_and_part(self):
         self.assertEqual(self.standing(), {'state': 'passed', 'cases': 3, 'date': '2026-12-24', 'large': False})
-        self.assertTrue(exports.standing(self.ENTRY, {**self.RESULT, 'large': {'stack': 1, 'bytes': {'f/1': 2}}}, {}.get)['large'])
+        self.assertTrue(exports.standing(self.ENTRY, {**self.RESULT, 'large': {'f/1': 2}}, {}.get)['large'])
         self.assertEqual(self.standing(prefix='a/')['cases'], 2)
         self.assertIsNone(self.standing(prefix='c/'))
 

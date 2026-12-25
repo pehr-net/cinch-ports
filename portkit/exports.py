@@ -14,11 +14,13 @@ tally reads of them. Shipped as .portkit/exports.py and run in the build sandbox
 `exports` installs the wheel into a new virtual environment that sees no other package, and
 builds a crate of its own that depends on the packed .crate files, with nothing of Cinch in its
 environment. Each side runs every case with cinch-bindings' fixed harness (project/cases/),
-under the runtime's leak check. It fails when an answer is wrong, the two languages disagree or
-either leaks, and otherwise writes PORT_OUT/exports-result.json, which run.py brings back to
+under the runtime's leak check, on a stack of 2 MiB. Then boundary.py calls each export as a C program would,
+with null pointers, false lengths, too little room, overlapping buffers and memory rewritten by a thread.
+It fails when an answer is wrong, the two languages disagree, either leaks or a boundary check
+does not hold, and otherwise writes PORT_OUT/exports-result.json, which run.py brings back to
 CASES/result.json: a product, committed, that the tally's callable column is computed from.
 
-Then every export is given one large input for each argument that is bytes: 16 MiB, or what port.json's
+Last, every export is given one large input for each argument that is bytes: 16 MiB, or what port.json's
 `large` says for it, on a 2 MiB stack, from each language in a process of its own. The bytes are those of the
 export's first accepted case, repeated, its other arguments unchanged. Any answer or refusal will do, the same
 from both; a crash, a leak or no answer in LARGE_SECONDS fails the step. It shows that the length alone does
@@ -44,12 +46,12 @@ HERE = Path(__file__).resolve().parent
 # Where the packed tree holds the licence and NOTICE of each other repository compiled in
 # (port.py, credits), a directory each, which cinch-bindings' publish.py puts in both packages.
 CREDITS = '.portkit/credits'
+CASE_STACK = 1 << 21   # bytes: what a Rust thread has, a quarter of a main thread's usual 8 MiB
 RESULT_NAME = 'exports-result.json'
 PACKAGES_NAME = 'packages.tar.gz'
 CRATE_LIMIT = 10 << 20   # bytes, what crates.io takes
 LARGE = 16 << 20         # bytes, one large input
 LARGE_LEAST = 1 << 20    # the smallest size port.json may state for a slow export
-LARGE_STACK = 2 << 20    # bytes, what a thread gets by default in Rust and in many servers
 LARGE_SECONDS = 120
 # The harness's own crates (project/cases/check.rs), which a machine's crate cache must hold:
 # the build sandbox has no network.
@@ -99,7 +101,7 @@ def standing(entry, result, blob_at, prefix=None, others=()):
         return None
     stale = result['module'] != entry['module'] or any(blob_at(p) != h for p, h in result['files'].items())
     return {'state': 'stale' if stale else 'passed', 'cases': len(mine), 'date': result['date'][:10],
-            'large': bool(result.get('large'))}
+            'large': 'large' in result}
 
 
 def fail(message):
@@ -223,10 +225,16 @@ def build_consumer(stem, made, out):
     return target / 'release' / 'route-cases'
 
 
+def small_stack():
+    """In the child, before the harness starts: the stack an export may use, since it runs on its
+    caller's, and a thread of a Rust or Python program has less than the main one."""
+    resource.setrlimit(resource.RLIMIT_STACK, (CASE_STACK, resource.getrlimit(resource.RLIMIT_STACK)[1]))
+
+
 def run_cases(side, argv, out, count):
     """The cases through one language: ({case: its answer}, whether all is well)."""
     r = subprocess.run([str(a) for a in argv], cwd=out, env=user_env(CINCH_LEAK_CHECK='1'), capture_output=True,
-                       text=True, check=False)
+                       text=True, check=False, preexec_fn=small_stack)
     got = dict(line.split(' ', 1) for line in r.stdout.splitlines())
     leak = [line for line in r.stderr.splitlines() if line.startswith('cinch-leak:')]
     clean = len(leak) == 1 and 'leaked=0' in leak[0].split()
@@ -253,10 +261,6 @@ def large_cases(listed, sizes, given):
                 yield f'{export}/{i + 1}', case, i, (part * (size // len(part) + 1))[:size]
 
 
-def small_stack():
-    resource.setrlimit(resource.RLIMIT_STACK, (LARGE_STACK, resource.getrlimit(resource.RLIMIT_STACK)[1]))
-
-
 def one_large(name, argv, out):
     """(the answer to the one case, or None; what went wrong, or None) in a process of its own."""
     try:
@@ -277,7 +281,7 @@ def one_large(name, argv, out):
 def run_large(entry, listed, cases, sides, out):
     """Every large input through each of `sides`, {language: argv before the case directory}: {NAME: bytes}, the
     sizes given, or the step fails."""
-    print(f'== one large input for every argument that is bytes, on a {LARGE_STACK >> 20} MiB stack', flush=True)
+    print(f'== one large input for every argument that is bytes, on a {CASE_STACK >> 20} MiB stack', flush=True)
     sizes, bad = {}, False
     for name, case, i, data in large_cases(listed, entry.get('large', {}),
                                            lambda a: (cases / a['file']).read_bytes() if 'file' in a else bytes.fromhex(a['hex'])):
@@ -299,6 +303,19 @@ def run_large(entry, listed, cases, sides, out):
     if bad:
         fail('a large input crashed, leaked, took too long or was answered differently')
     return sizes
+
+
+def boundary(python, imported, cases, away):
+    """boundary.py on the installed wheel: its line for each export, or a failure."""
+    print('== the memory lent, at its edges', flush=True)
+    r = subprocess.run([str(python), '-I', str(HERE / 'boundary.py'), imported, str(cases)], cwd=away,
+                       env=user_env(CINCH_LEAK_CHECK='1'), capture_output=True, text=True, check=False)
+    print(r.stdout, end='', flush=True)
+    leak = [line for line in r.stderr.splitlines() if line.startswith('cinch-leak:')]
+    if r.returncode != 0 or len(leak) != 1 or 'leaked=0' not in leak[0].split():
+        print(*r.stderr.splitlines()[-30:], sep='\n')
+        fail(f'the memory a caller lends: exit {r.returncode}; {leak[0] if leak else "no cinch-leak line"}')
+    return dict(line.split(': ', 1) for line in r.stdout.splitlines() if not line.startswith((' ', 'boundary:')))
 
 
 def reached(module):
@@ -347,6 +364,7 @@ def test(entry, out, made):
     if differ or not rust or not py:
         fail('not every case holds from both languages')
     large = run_large(entry, listed, cases, {'rust': [program], 'python': by_check}, away)
+    edges = boundary(python, imported, cases, away)
     inputs = [*reached(entry['module']), 'package.toml',
               *(f'{entry["cases"]}/{p.name}' for p in sorted(cases.iterdir()) if p.is_file() and p.name != 'result.json')]
     # A source's file (route/lent) is pinned by that source's commit, in `sources`.
@@ -359,7 +377,10 @@ def test(entry, out, made):
               'machine': os.environ.get('PORT_MACHINE'), 'compiler': compiler(), 'module': entry['module'],
               'exports': {e['name']: e['type'] for e in manifest['exports']},
               'packages': {p.name: {'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in made},
-              'cases': by_rust, 'large': {'stack': LARGE_STACK, 'bytes': large},
+              'cases': by_rust, 'large': large,
+              'stack': CASE_STACK,
+              'cases': by_rust,
+              'boundary': edges,
               'files': {p: blob(Path(p).read_bytes()) for p in own}}
     (Path(os.environ['PORT_OUT']) / RESULT_NAME).write_text(json.dumps(result, indent=1) + '\n')
     print(f'exports: {len(listed)} cases, the same right answers from Rust and Python, nothing leaked; '
