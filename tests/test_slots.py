@@ -18,7 +18,9 @@ class TestSlots(unittest.TestCase):
         self.dir = TemporaryDirectory()
         self.d = Path(self.dir.name)
         (self.d / 'slots').write_text('2\n')
-        self.line = slot_script(self.d / 'slots', self.d, poll=0.1)
+        (self.d / 'logger').write_text(f'#!/bin/sh\necho "$*" >> {self.d}/said\n')
+        (self.d / 'logger').chmod(0o755)
+        self.line = f'PATH={self.d}:$PATH; ' + slot_script(self.d / 'slots', self.d, poll=0.1)
 
     def tearDown(self):
         self.dir.cleanup()
@@ -49,6 +51,7 @@ class TestSlots(unittest.TestCase):
         started = {name: at for at, what, name in self.events() if what == 'start'}
         self.assertLess(started['queued'] - t0, 2, 'the queued job waited for slot 0 while slot 1 stood free')
         long.wait(timeout=10)
+        self.assertRegex((self.d / 'said').read_text(), r'^(-t cinch-slot waited \d+ s\n){3}$')
 
     def test_no_more_jobs_run_at_once_than_there_are_slots(self):
         jobs = [self.job(f'j{i}', 0.3) for i in range(6)]

@@ -81,14 +81,16 @@ def slot_script(slots_file, target_dir, poll=5):
     waits on one slot while another stands empty. Every job joins, a slot free or not, so none
     passes those already waiting. With no
     arguments it only says whether a slot is free (exit 0) or not (exit 1). A job with CINCH_ROOM
-    set has its room from the machine's scheduler and takes no slot."""
+    set has its room from the machine's scheduler and takes no slot. How long a job waited goes to
+    the machine's journal under its unit, tagged cinch-slot."""
     t = target_dir
     return ('[ -z "${CINCH_ROOM:-}" ] || [ $# = 0 ] || exec "$@"; '
             f'n=$(cat {slots_file} 2>/dev/null || echo 1); '
             f'take() {{ for s in $(seq 0 $((n - 1))); do f={t}/build.lock; [ "$s" = 0 ] || f="$f.$s"; '
             'exec 9>>"$f"; flock -n 9 && return 0; done; exec 9>&-; return 1; }; '
             'if [ $# = 0 ]; then take; exit; fi; '
-            f'exec 8>>{t}/build.queue; flock 8; until take; do sleep {poll}; done; exec 8>&-; exec "$@"')
+            f'w=$(date +%s); exec 8>>{t}/build.queue; flock 8; until take; do sleep {poll}; done; exec 8>&-; '
+            'logger -t cinch-slot "waited $(($(date +%s) - w)) s" 2>/dev/null; exec "$@"')
 
 
 class SystemdSsh(Runner):
