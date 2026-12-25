@@ -24,7 +24,6 @@ import hashlib
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 import tarfile
@@ -104,28 +103,14 @@ def fresh(path):
     return path
 
 
-# The driver's line once every module is an object, before it makes a library of them.
-COMPILED = 'entry: built (link skipped)'
-
-
 def check(entry, out):
-    """Every module of the exports compiled to an object, and no more: the driver is stopped where
-    it would go on to the library, whose first build in a lane compiles the whole standard library
-    again, position-independent, in over 2 GB."""
+    """Every module of the exports compiled to an object, and no more: linking the library, whose
+    first build in a lane compiles the whole standard library again, takes over 2 GB."""
     env = os.environ
     print(f'== {entry["module"]}: compiled, not linked', flush=True)
-    built = False
-    with subprocess.Popen([env['CINCH_PROJECT'], '--stage', env['CINCH_STAGE3'], '--root', '.', '--out', str(out / 'check'),
-                           '--opt', '0', '--lib', 'shared', entry['module']], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                          text=True, errors='replace', start_new_session=True,
-                          env={**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}) as driver:
-        for line in driver.stdout:
-            print(line, end='', flush=True)
-            if line.startswith(COMPILED):
-                built = True
-                os.killpg(driver.pid, signal.SIGKILL)
-                break
-    if not built:
+    if subprocess.run([env['CINCH_PROJECT'], '--stage', env['CINCH_STAGE3'], '--root', '.', '--out', str(out / 'check'),
+                       '--opt', '0', '--lib', 'shared', '--compile-only', entry['module']], check=False,
+                      env={**env, 'CINCH_SHARED_CACHE': env['CINCH_STAGE3_CACHE']}).returncode:
         fail(f'{entry["module"]} does not compile, or the run was stopped before it had')
     print(f'exports: {entry["module"]} compiles; nothing was linked, and no case was run')
 
