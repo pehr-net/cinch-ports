@@ -708,7 +708,8 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
+private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `lists`
+(optional: the parts one library is counted in, each `{"name", "part", "proof_kinds"}`; "Feature coverage", c9), `status`
 (`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g7, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
@@ -728,6 +729,10 @@ checked out is the tally user's own, in a local file given to the tally, `{name:
 "ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
 and its speed is the cases under its prefix in the newest record holding any. An entry with no part, in a
 repository that has parts too, counts only what no part owns, so neither row gains by the other.
+
+What is one library to its users is one entry, even where its crate brings several others together, as
+`arrow` does: a part with a row of its own would pass for the whole. Libraries that people install one by one, as
+the compression formats, are entries of their own, in one repository or in several.
 
 ```bash
 uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here
@@ -1159,6 +1164,10 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   in a section of its result, `{"skipped": 945}`; the results page then gives the passes out of the whole set.
 - c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port;
   only "complete" asks that the planned functions are all written (g7).
+- c9. **A library too large for one list has several**: `coverage.json` and `coverage/PART.json` beside it, named in
+  the registry entry's `lists`. The entry's figures are of all of them together, with a line under it for each, and
+  "complete" needs them all. While one is missing, or has a fault, the entry is "not counted". The block of `coverage.json` in the
+  port's README opens with the figure of them all. A part's claims and conformance result are named for it, as a part's always are.
 
 ```bash
 python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list

@@ -20,7 +20,8 @@ that cover it, by key, in place of the file's own `claims`, which hold for every
 
     python3 portkit/coverage.py PORT [--part PART] [--write]
 
-prints the port's figures and what is not sound; --write puts the block in the README between
+prints the port's figures and what is not sound (for a port with a list at its root and others under coverage/, one
+library's together, the figures of them all first); --write puts the block in the README between
 `<!-- coverage:begin -->` and `<!-- coverage:end -->` (a part's: `coverage:begin PART`), the first time at its end."""
 import json
 import re
@@ -158,6 +159,15 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
     return out
 
 
+def together(lists):
+    """The figures of one library counted in several lists: their sum, and `lists` themselves."""
+    kinds = {s['counted_by'] for s in lists}
+    out = {k: sum(s[k] for s in lists) for k in ('total', 'planned', 'safe', *COLUMNS)}
+    return {**out, 'faults': [], 'counted_by': kinds.pop() if len(kinds) == 1 else 'feature', 'reference': '; '.join(s['reference'] for s in lists),
+            'missing': [x for s in lists for x in s['missing']], 'lists': lists,
+            **{k: {x: v for s in lists for x, v in s[k].items()} for k in ('partly', 'left_out')}}
+
+
 def counted(section):
     """Whether a section says how many of its cases passed, or that it was skipped."""
     return isinstance(section, dict) and (bool(section.get('skipped')) or all(type(section.get(k)) is int for k in ('passed', 'total')))
@@ -177,11 +187,19 @@ def cell(done, total):
     return f'{percent(done, total)}% ({done} of {total})'
 
 
-def block(s):
-    """The port's own page of it: the figures, and by name what is missing, partly written or left out."""
+def whole(s):
+    """What a port's README says first where its library is counted in several lists: the figures of all of them."""
+    rows = COUNTED[s['counted_by']]
+    return (f'**Of the whole library, {cell(s["code"], s["planned"])} of the planned {rows} are written** and {cell(s["tests"], s["planned"])} tested, '
+            f'counted in {len(s["lists"])} lists. The figures below are one list\'s alone.')
+
+
+def block(s, first=None):
+    """The port's own page of it: the figures, and by name what is missing, partly written or left out; after `first`, where given."""
     rows = COUNTED[s['counted_by']]
     both = s['planned'] != s['total']
-    out = [f'Counted by {s["counted_by"]}' + (', so roughly' if s['counted_by'] == 'feature' else '') + f', against {s["reference"]}: {s["total"]} public {rows}'
+    out = [first, ''] if first else []
+    out += [f'Counted by {s["counted_by"]}' + (', so roughly' if s['counted_by'] == 'feature' else '') + f', against {s["reference"]}: {s["total"]} public {rows}'
            + (f', of which {s["planned"]} are planned here' if both else '') + '.', '',
            f'| | of all {rows} |' + (' of the planned ones |' if both else ''), '|---|---|' + ('---|' if both else '')]
     out += [f'| {HEADS[c].capitalize()} | {cell(s[c], s["total"])} |' + (f' {cell(s[c], s["planned"])} |' if both else '') for c in COLUMNS]
@@ -256,15 +274,21 @@ def main():
 
     sets = json.loads((here / 'portbench' / 'proof-sets.json').read_text())
     result = show('proofs/result.json')
-    states = proofs.standing(json.loads(show('port.json')).get('proofs'), json.loads(result) if result else None,
-                             lambda x: proofs.blob((a.port / x).read_bytes()) if (a.port / x).is_file() else None,
-                             sets, tuple(sets['kinds']), a.part)['claims']
-    s = of_port(show, sets['coverage'], states, a.part)
-    if s is None:
-        raise SystemExit(f'{a.port}: not counted: no {path_of(a.part)}')
-    if s['faults']:
-        raise SystemExit('\n'.join(f'{path_of(a.part)}: {f}' for f in s['faults']))
-    text = block(s)
+
+    def figures(part):
+        states = proofs.standing(json.loads(show('port.json')).get('proofs'), json.loads(result) if result else None,
+                                 lambda x: proofs.blob((a.port / x).read_bytes()) if (a.port / x).is_file() else None,
+                                 sets, tuple(sets['kinds']), part)['claims']
+        s = of_port(show, sets['coverage'], states, part)
+        if s is None:
+            raise SystemExit(f'{a.port}: not counted: no {path_of(part)}')
+        if s['faults']:
+            raise SystemExit('\n'.join(f'{path_of(part)}: {f}' for f in s['faults']))
+        return s
+    # A list at the root and others beside it are one library's; a repository of several libraries has none at the root.
+    more = sorted(p.stem for p in (a.port / 'coverage').glob('*.json')) if show(path_of(None)) and not a.part else []
+    s = figures(a.part)
+    text = block(s, whole(together([s, *map(figures, more)])) if more else None)
     print(text)
     if a.write:
         readme = a.port / 'README.md'

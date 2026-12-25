@@ -17,7 +17,9 @@ KEYS = {'name', 'repo', 'part', 'cases', 'library', 'competitors', 'url', 'statu
 PROOF_KINDS = ('parser', 'crypto', 'kernel', 'effects')
 # Optional: how a competitor is reached or what it lacks, or what the port leaves out, where the
 # names alone mislead.
-OPTIONAL = {'note'}
+# `lists`: the parts one library is counted in, `[{"name", "part", "proof_kinds"}]`, a line each under its
+# row; the part is null for the port's own coverage.json and claims, else as an entry's.
+OPTIONAL = {'note', 'lists'}
 # A port's conformance/result.json (README, "The registry"); `sections` is the suite's own
 # breakdown, and `port_commit` the $PORT_COMMIT the cases ran on.
 CONFORMANCE = {'suite', 'passed', 'total', 'date'}
@@ -28,6 +30,13 @@ def owns(name, prefix, others=()):
     """Whether a case or file named `name` counts for an entry whose `cases` is `prefix`: a part's are those
     under its prefix; with None, those under none of `others`, the prefixes of the repository's parts."""
     return name.startswith(prefix) if prefix is not None else not name.startswith(tuple(others))
+
+
+def lines(port):
+    """The parts entry `port` is counted in, each as an entry of its own; none where its library is one list."""
+    own = {k: v for k, v in port.items() if k != 'lists'}
+    return [{**own, 'name': f"{port['name']}: {x['name']}", 'part': x['part'], 'cases': x['part'] and f"{x['part']}/", 'proof_kinds': x['proof_kinds']}
+            for x in port.get('lists', [])]
 
 
 def faults(doc):
@@ -50,6 +59,12 @@ def faults(doc):
         seen.add(e.get('name'))
         if (e.get('part') is None) != (e.get('cases') is None):
             out.append(f'{where}: a part names the case prefix it owns (cases), and only a part does')
+        if 'lists' in e:
+            x = e['lists']
+            if (e.get('part') is not None or not isinstance(x, list) or len(x) < 2 or any(not isinstance(i, dict) or set(i) != {'name', 'part', 'proof_kinds'} for i in x)
+                    or len({i['part'] for i in x}) != len(x) or {k for i in x for k in i['proof_kinds']} != set(e.get('proof_kinds') or [])):
+                out.append(f'{where}: lists is two or more of {{"name", "part", "proof_kinds"}}, each part once, of an entry that is no part, '
+                           'their kinds together the entry\'s')
         if e.get('status') not in STATUS:
             out.append(f'{where}: status must be one of {STATUS}')
         c = e.get('competitors')

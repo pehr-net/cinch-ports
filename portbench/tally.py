@@ -95,6 +95,7 @@ class Entry:
     version: str | None = None       # the newest release its ref holds, from the repository's vX.Y.Z tags
     others: tuple = ()               # the `cases` prefixes of the repository's other entries
     problems: list = field(default_factory=list)
+    lines: list = field(default_factory=list)   # an Entry for each of the registry entry's `lists`; its own figures are of them all
 
     @property
     def name(self):
@@ -192,7 +193,7 @@ def citer(show, checkouts, ports, problems, chain):
             problems.append(f"cite {c}: {checkouts[repo]} has no commit {commit}; fetch it there")
             return "unchecked", commit, bool(pin)
         part, key = proofs.split(name)
-        dep = next((p for p in ports if p["repo"] == repo and p["part"] == part), None)
+        dep = next((p for e in ports for p in (e, *registry.lines(e)) if p["repo"] == repo and p["part"] == part), None)
         if dep is None:
             problems.append(f"cite {c}: no registry entry for {repo}" + (f" part {part}" if part else ""))
             return "unchecked", commit, bool(pin)
@@ -292,7 +293,23 @@ def read(port, local, refs, checkouts=None, ports=()):
     find_proofs(entry, checkouts or {}, ports)
     find_callable(entry)
     find_coverage(entry)
+    if parts := registry.lines(port):
+        entry.lines = [read(p, {p["name"]: where}, {p["name"]: entry.ref}, checkouts, ports) for p in parts]
+        counted = [e.coverage for e in entry.lines]
+        # Its own list alone would pass for the library's, so with one missing nothing is counted.
+        entry.coverage = coverage.together(counted) if all(counted) else None
+        entry.problems += [f"{e.name}: {p}" for e in entry.lines for p in e.problems if p not in entry.problems]
     return entry
+
+
+def by_line(entries):
+    """`entries`, one counted in several lists as its lines."""
+    return [x for e in entries for x in (e.lines or [e])]
+
+
+def each_line(e, cell):
+    """`cell` of an entry; of one counted in several lists, of each of them by its name."""
+    return "; ".join(f"{x.name.partition(': ')[2]}: {cell(x)}" for x in e.lines) if e.lines else cell(e)
 
 
 def headline(summary, case, role):
@@ -498,7 +515,7 @@ def checked_on(s):
 def proofs_section(entries, reference_name):
     """The Proofs section: a table of each entry's standing against its proof-set template, one
     number per cell, then each row's sentence and each claim's state (README, "Proofs")."""
-    seen = [e for e in entries if e.proofs is not None]
+    seen = [e for e in by_line(entries) if e.proofs is not None]
     if not seen:
         return ""
     cols = ("template", "proved", "via", "partial", "excluded", "failing", "stale", "unchecked", "unanswered", "false",
@@ -533,7 +550,7 @@ def proofs_section(entries, reference_name):
 def environment_section(entries):
     """The Environment section: for each entry that states one, its trusted base and its isolation,
     each with its own figures, and whether they are answered and closed (README, "Environment")."""
-    seen = [e for e in entries if e.environment is not None]
+    seen = [e for e in by_line(entries) if e.environment is not None]
     if not seen:
         return ""
 
@@ -554,23 +571,27 @@ def environment_section(entries):
 
 def coverage_section(entries):
     """The Feature coverage section: how much of each entry's reference library it has, and what is missing."""
-    def row(e):
+    def rows(e):
+        return [row(e, e.name), *(row(x, f"- {x.name.partition(': ')[2]}") for x in e.lines)]
+
+    def row(e, name):
         c = e.coverage
         if not c:
-            return f"| {e.name} | not counted |" + " |" * 6 + f" {test_set_cell(e.conformance)} |"
+            return f"| {name} | not counted |" + " |" * 6 + f" {each_line(e, lambda x: test_set_cell(x.conformance))} |"
         planned = NONE if c["planned"] == c["total"] else f"{coverage.cell(c['code'], c['planned'])}"
-        return (f"| {e.name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
-                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.SUMMARY) + f" | {planned} | {len(c['left_out'])} | {test_set_cell(e.conformance)} |")
+        return (f"| {name} | {c['total']} {coverage.COUNTED[c['counted_by']]}{', roughly' if c['counted_by'] == 'feature' else ''} | "
+                + " | ".join(coverage.cell(c[k], c["total"]) for k in coverage.SUMMARY) + f" | {planned} | {len(c['left_out'])} | {each_line(e, lambda x: test_set_cell(x.conformance))} |")
     return ("## Feature coverage\n\n**How much of the library each entry is measured against it has.** The percentages are "
             "computed from a list each port commits of that library's public functions, and from the port's results. "
             "A library too large for that is counted by feature, which is rougher. "
+            "One counted in several lists has the figures of all of them, and a line under it for each. "
             + coverage.BEGINS.replace("; what Rust and Python can call is said elsewhere on this page", "")
             + f"Proved safe in all three ways: one function is proved {coverage.THREE}; each port's README gives the three apart, "
             "and one proved in only some of them is not counted here. " + coverage.ENDS
             + " Each port's README names what is not written yet, and what is left out and why. "
             "The last column is the port's test set: a case it skips counts against it there.\n\n"
             f"| entry | counted | {' | '.join(coverage.HEADS[k] for k in coverage.SUMMARY)} | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |\n"
-            "|---|---|---|---|---|---|---|---|---|\n" + "\n".join(map(row, entries)) + "\n\n")
+            "|---|---|---|---|---|---|---|---|---|\n" + "\n".join(r for e in entries for r in rows(e)) + "\n\n")
 
 
 def sources_lines(entries, public):
@@ -614,8 +635,8 @@ def write(out, entries, public):
         for e in entries:
             m, ctx = sp.means.get(e.name), e.summary.context if e.summary else None
             run = f"{render.title(ctx)}, {short_compiler(ctx)}" if ctx else ""
-            keys = f"{e.proofs['proved']}" + (held(e.proofs) if e.proofs["proved"] else "") if e.proofs else NONE
-            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {conformance_cell(e)} | {upstream_cell(e)} | "
+            keys = each_line(e, lambda x: f"{x.proofs['proved']}" + (held(x.proofs) if x.proofs["proved"] else "") if x.proofs else NONE)
+            rows.append(f"| {e.name} | {e.port['library']} | {e.port['status']} | {e.version or NONE} | {each_line(e, conformance_cell)} | {upstream_cell(e)} | "
                         f"{keys} | {callable_cell(e)} | {run} | {g(m['rust']) if m else ''} | {g(m['python']) if m else ''} |")
         ports = ("Each entry of the registry, ports.json, with what its committed files say: conformance from "
                  "its conformance step's result, upstream tracking from its ledger (pending: upstream commits "
@@ -659,9 +680,6 @@ def write(out, entries, public):
     print(f"{out / 'results.md'}: {len(sp.case_rows)} cases from {len(timed)} of {len(entries)} entries")
 
 
-# The list's crate name where ports.json names the project.
-CRATES = {"arrow-ipc": "arrow-rs"}
-
 
 def beside(ports):
     """{name: {"checkout", "ref"}} of the ports checked out beside the kit; one with no remote is read at its own main."""
@@ -678,7 +696,7 @@ def wrong_marks(states, rows):
     """A line for each entry of `states`, {(repo, Rust crate): the state of its exports result, or None}, whose
     `callable` mark in `rows` disagrees: yes only with a committed result in which every export has a long case
     that succeeds (else `short`), and yes wherever that is current."""
-    marked = {(r["port"], CRATES.get(r["rust_crate"], r["rust_crate"])): r["callable"] for r in rows}
+    marked = {(r["port"], r["rust_crate"]): r["callable"] for r in rows}
     allowed = {"passed": ("yes",), "stale": ("yes", "no")}
     return [f"Port-Priority-List.csv: {repo} ({crate}) is marked callable: {marked.get((repo, crate))}, and its committed result is "
             f"{state or 'absent'}" for (repo, crate), state in states.items() if marked.get((repo, crate)) not in allowed.get(state, ("no",))]

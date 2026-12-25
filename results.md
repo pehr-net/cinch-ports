@@ -20,13 +20,12 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 
 | entry | library | status | release | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|---|---|---|
-| cinch-arrow | Apache Arrow IPC | conformant | - | 91 of 91 (arrow-testing's gold integration files, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 3 | unchecked | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
-| cinch-arrow/compute | Arrow compute kernels | started | - | - | 0 pending | 0 | - |  |  |  |
+| cinch-arrow | Apache Arrow (the file format and the calculations) | conformant | - | the file format: 91 of 91 (arrow-testing's gold integration files, 2026-12-25); the calculations: - | 3 pending (0 untriaged), oldest 1 days | the file format: 3; the calculations: 0 | unchecked | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
 | cinch-flatbuffers | FlatBuffers | conformant | 0.1.2 | 22013 of 22013 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | 15 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
-| cinch-protobuf | Protocol Buffers (binary wire format) | conformant | - | 2866 of 2866 run, with 3833 more skipped: 42% (2866 of 6699) of the set (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 80 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 9.77 | 3.62 |
+| cinch-protobuf | Protocol Buffers | conformant | - | 2866 of 2866 run, with 3833 more skipped: 42% (2866 of 6699) of the set (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 80 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 9.77 | 3.62 |
 | cinch-parquet | Apache Parquet | conformant | - | 418 of 418 (Apache's parquet-testing files at dd09f3582, read and written, judged by pyarrow, or by the Rust parquet crate or the file's own documentation where pyarrow cannot; its ALP columns, by the same values in PLAIN beside them; crafted files, by the Parquet specification, those meant to be read by pyarrow too where it reads them, 2026-12-25) | 0 pending | 6 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
 | cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | - | 21282 of 21282 (zlib 1.3.1, through Python's zlib module, 2026-12-25) | 7 pending (0 untriaged), oldest 2 days | 6 | 21 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 7.75 | 5.80 |
-| cinch-compression/lz4 | LZ4 | conformant | - | 33060 of 33060 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 7 | 26 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 4.27 | 3.98 |
+| cinch-compression/lz4 | LZ4 | conformant | - | 33105 of 33105 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 7 | 26 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 4.27 | 3.98 |
 | cinch-compression/snappy | Snappy | conformant | - | 23074 of 23074 (libsnappy, which this port follows, through python-snappy 0.5.3, 2026-12-25) | 8 pending (0 untriaged), oldest 1 days | 8 | 27 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 3.38 | 3.32 |
 | cinch-compression/zstd | Zstandard | conformant | - | 31380 of 31380 (libzstd 1.6.0, which this port follows, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 23 cases, 2026-12-25 | 2026-12-25 on chatg, `dd48b4847` | 2.95 | 9.88 |
 | cinch-compression/brotli | Brotli | conformant | - | 12224 of 12224 (google/brotli 1.2.1 and Mark Adler's yeast, which share no code; the port follows RFC 7932, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 8 | 13 cases, 2026-12-25 |  |  |  |
@@ -49,17 +48,18 @@ The all-ports row is the geometric mean of the entries' means, each entry counte
 
 ## Feature coverage
 
-**How much of the library each entry is measured against it has.** The percentages are computed from a list each port commits of that library's public functions, and from the port's results. A library too large for that is counted by feature, which is rougher. Code: we have it, for a program in Cinch. Tests: its answers were compared with the reference or an official test set. Proved safe in all three ways: one function is proved in bounds (every read and write by index stays inside its buffer), never to trap (running out of memory or stack is not counted as one), and always to end; each port's README gives the three apart, and one proved in only some of them is not counted here. Proved right: that it gives the right answer is proved. A proof is of the port's own code: what that calls in the standard library is outside it, unless the claim says otherwise. A function with no read by index, or nothing that can trap, is ticked only where a claim covers it, and a type or a constant has nothing to prove and is not. Computed from the committed list and results, never typed in. Each port's README names what is not written yet, and what is left out and why. The last column is the port's test set: a case it skips counts against it there.
+**How much of the library each entry is measured against it has.** The percentages are computed from a list each port commits of that library's public functions, and from the port's results. A library too large for that is counted by feature, which is rougher. One counted in several lists has the figures of all of them, and a line under it for each. Code: we have it, for a program in Cinch. Tests: its answers were compared with the reference or an official test set. Proved safe in all three ways: one function is proved in bounds (every read and write by index stays inside its buffer), never to trap (running out of memory or stack is not counted as one), and always to end; each port's README gives the three apart, and one proved in only some of them is not counted here. Proved right: that it gives the right answer is proved. A proof is of the port's own code: what that calls in the standard library is outside it, unless the claim says otherwise. A function with no read by index, or nothing that can trap, is ticked only where a claim covers it, and a type or a constant has nothing to prove and is not. Computed from the committed list and results, never typed in. Each port's README names what is not written yet, and what is left out and why. The last column is the port's test set: a case it skips counts against it there.
 
 | entry | counted | code | tests | proved safe in all three ways | proved right | code, of what is planned | left out on purpose | conformance cases passed, skipped ones counted |
 |---|---|---|---|---|---|---|---|---|
-| cinch-arrow | 91 features, roughly | 64% (59 of 91) | 60% (55 of 91) | 0% (0 of 91) | 0% (0 of 91) | 65% (59 of 90) | 1 | 100% (91 of 91) |
-| cinch-arrow/compute | 147 features, roughly | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 146) | 1 | - |
+| cinch-arrow | 238 features, roughly | 25% (60 of 238) | 23% (56 of 238) | 0% (0 of 238) | 0% (0 of 238) | 25% (60 of 236) | 2 | the file format: 100% (91 of 91); the calculations: - |
+| - the file format | 91 features, roughly | 65% (60 of 91) | 61% (56 of 91) | 0% (0 of 91) | 0% (0 of 91) | 66% (60 of 90) | 1 | 100% (91 of 91) |
+| - the calculations | 147 features, roughly | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 147) | 0% (0 of 146) | 1 | - |
 | cinch-flatbuffers | 164 functions | 35% (58 of 164) | 21% (36 of 164) | 0% (0 of 164) | 0% (0 of 164) | 51% (58 of 113) | 51 | 100% (22013 of 22013) |
 | cinch-protobuf | 71 features, roughly | 57% (41 of 71) | 46% (33 of 71) | 56% (40 of 71) | 0% (0 of 71) | 60% (41 of 68) | 3 | 42% (2866 of 6699) |
 | cinch-parquet | 150 features, roughly | 47% (71 of 150) | 40% (61 of 150) | 0% (0 of 150) | 0% (0 of 150) | - | 0 | 100% (418 of 418) |
 | cinch-compression/deflate | 62 functions | 11% (7 of 62) | 11% (7 of 62) | 11% (7 of 62) | 0% (0 of 62) | 11% (7 of 61) | 1 | 100% (21282 of 21282) |
-| cinch-compression/lz4 | 43 functions | 27% (12 of 43) | 27% (12 of 43) | 16% (7 of 43) | 0% (0 of 43) | 28% (12 of 42) | 1 | 100% (33060 of 33060) |
+| cinch-compression/lz4 | 43 functions | 27% (12 of 43) | 27% (12 of 43) | 16% (7 of 43) | 0% (0 of 43) | 28% (12 of 42) | 1 | 100% (33105 of 33105) |
 | cinch-compression/snappy | 25 functions | 24% (6 of 25) | 20% (5 of 25) | 24% (6 of 25) | 0% (0 of 25) | 25% (6 of 24) | 1 | 100% (23074 of 23074) |
 | cinch-compression/zstd | 43 functions | 6% (3 of 43) | 6% (3 of 43) | 6% (3 of 43) | 0% (0 of 43) | 7% (3 of 41) | 2 | 100% (31380 of 31380) |
 | cinch-compression/brotli | 60 functions | 6% (4 of 60) | 6% (4 of 60) | 5% (3 of 60) | 0% (0 of 60) | 7% (4 of 52) | 8 | 100% (12224 of 12224) |
@@ -177,8 +177,8 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 
 | entry | kinds | keys in template | keys proved | keys proved via dependencies | keys partial | keys excluded | claims failing | claims stale | claims unchecked | claims unanswered | false programs | false programs refused |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| cinch-arrow | parser, kernel, effects | 19 | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 22 | 22 |
-| cinch-arrow/compute | kernel, effects | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| cinch-arrow: the file format | parser, kernel, effects | 19 | 3 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 22 | 22 |
+| cinch-arrow: the calculations | kernel, effects | 10 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | cinch-flatbuffers | parser, effects | 14 | 4 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 11 | 11 |
 | cinch-protobuf | parser, effects | 14 | 6 | 0 | 2 | 5 | 0 | 0 | 0 | 0 | 26 | 26 |
 | cinch-parquet | parser, kernel, effects | 19 | 6 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 28 | 28 |
@@ -201,8 +201,8 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 | cinch-zenoh | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 10 | 10 |
 | cinch-safetensors | parser, effects | 14 | 6 | 0 | 1 | 7 | 0 | 0 | 0 | 0 | 15 | 15 |
 
-- cinch-arrow (parser, kernel, effects): 3 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
-- cinch-arrow/compute (kernel, effects): 0 of 10 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
+- cinch-arrow: the file format (parser, kernel, effects): 3 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 22 of 22 false programs refused; checked with plain upstream `dd48b4847`
+- cinch-arrow: the calculations (kernel, effects): 0 of 10 keys proved, 0 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 0 of 0 false programs refused
 - cinch-flatbuffers (parser, effects): 4 of 14 keys proved, 1 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 11 of 11 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-protobuf (parser, effects): 6 of 14 keys proved, 2 partial, 5 excluded, 0 failing, 0 stale, 0 unchecked; 26 of 26 false programs refused; checked with plain upstream `dd48b4847`
 - cinch-parquet (parser, kernel, effects): 6 of 19 keys proved, 3 partial, 0 excluded, 0 failing, 0 stale, 0 unchecked; 28 of 28 false programs refused; checked with plain upstream `dd48b4847`
@@ -227,7 +227,7 @@ Every difference is significant at p < 0.05 (Wilcoxon's signed-rank test on the 
 
 Each claim's state, by key; a partial claim says what is tested rather than proved:
 
-- cinch-arrow:
+- cinch-arrow: the file format:
   - `effects/pure-core`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/capability-only`: proved; rests on the soundness of Cinch's effect checker, under audit
   - `effects/foreign-listed`: proved; rests on the soundness of Cinch's effect checker, under audit
@@ -521,7 +521,7 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 
 | entry | rows stated | rows tested | rows nothing tests | routes excluded by a check | routes used | routes that cannot be excluded | answered | closed |
 |---|---|---|---|---|---|---|---|---|
-| cinch-arrow | 18 | 14 | 4 | 8 | 1 | 5 | yes | no |
+| cinch-arrow: the file format | 18 | 14 | 4 | 8 | 1 | 5 | yes | no |
 | cinch-flatbuffers | 10 | 7 | 3 | 9 | 1 | 4 | no | no |
 | cinch-protobuf | 14 | 12 | 2 | 9 | 0 | 5 | yes | no |
 | cinch-parquet | 19 | 14 | 5 | 8 | 0 | 6 | yes | no |
@@ -537,9 +537,9 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 | cinch-nats | 10 | 7 | 3 | 9 | 0 | 5 | no | no |
 | cinch-zenoh | 14 | 11 | 3 | 9 | 0 | 5 | no | no |
 
-- cinch-arrow, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
-- cinch-arrow, Isolation: 8 routes excluded by a check, 1 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
-- cinch-arrow, environment: answered, not closed: 14 of 18 rows tested, 8 of 14 routes excluded, 1 used
+- cinch-arrow: the file format, Trusted base: 18 rows stated, 14 tested, 4 with nothing testing them (declared-preconditions, foreign-code, length-of-its-address, memory-and-stack), 3 not relied on
+- cinch-arrow: the file format, Isolation: 8 routes excluded by a check, 1 used, 5 that cannot be excluded today (caller-buffers, input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
+- cinch-arrow: the file format, environment: answered, not closed: 14 of 18 rows tested, 8 of 14 routes excluded, 1 used
 - cinch-flatbuffers, Trusted base: 10 rows stated, 7 tested, 3 with nothing testing them (declared-preconditions, buffer-length, memory), 3 not relied on; not answered: source-meaning, termination-checker, new-buffer-is-zero
 - cinch-flatbuffers, Isolation: 9 routes excluded by a check, 1 used, 4 that cannot be excluded today (input-changed-by-task, input-changed-by-foreign-code, input-changed-by-another-process, memory-exhaustion)
 - cinch-flatbuffers, environment: not answered (Trusted base not complete), so not closed
@@ -586,7 +586,6 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 ## Sources
 
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-- [cinch-arrow/compute](https://github.com/pehr-net/cinch-arrow): no record committed at `origin/main` yet
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-protobuf](https://github.com/pehr-net/cinch-protobuf) at `20db7490c` (origin/kit/timing-plain): `bench/results/2026-12-25T1030-chatg.json`, 2026-12-25 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-parquet](https://github.com/pehr-net/cinch-parquet) at `cbe74121d` (origin/kit/coverage): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
