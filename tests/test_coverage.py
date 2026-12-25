@@ -93,8 +93,12 @@ class Page(unittest.TestCase):
             self.assertIn(said, text)
         once = coverage.put('# Port\n', text)
         self.assertEqual(coverage.put(once, text), once)
-        self.assertEqual(coverage.put(once + 'after\n', 'new').count(coverage.BEGIN), 1)
+        self.assertEqual(coverage.put(once + 'after\n', 'new').count('<!-- coverage:begin -->'), 1)
         self.assertTrue(coverage.put(once + 'after\n', 'new').endswith('after\n'))
+
+    def test_each_part_has_a_block_of_its_own(self):
+        both = coverage.put(coverage.put('# Port\n', 'one', 'lz4'), 'two', 'zstd')
+        self.assertEqual(coverage.put(both, 'three', 'lz4'), both.replace('one', 'three'))
 
 
 if __name__ == '__main__':

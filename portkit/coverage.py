@@ -20,7 +20,7 @@ that cover it, by key, in place of the file's own `claims`, which hold for every
     python3 portkit/coverage.py PORT [--part PART] [--write]
 
 prints the port's figures and what is not sound; --write puts the block in the README between
-`<!-- coverage:begin -->` and `<!-- coverage:end -->`, the first time at its end."""
+`<!-- coverage:begin -->` and `<!-- coverage:end -->` (a part's: `coverage:begin PART`), the first time at its end."""
 import json
 import re
 
@@ -33,7 +33,6 @@ MEANS = ('Code: we have it, for a program in Cinch; what Rust and Python can cal
          'staying in bounds, never trapping and always ending is proved of it. Proved right: that it gives the right answer is proved. '
          'A type or a constant has nothing to prove, and is not ticked. '
          'Computed from the committed list and results, never typed in.')
-BEGIN, END = '<!-- coverage:begin -->', '<!-- coverage:end -->'
 
 
 def path_of(part):
@@ -160,12 +159,17 @@ def block(s):
     return '\n'.join(out)
 
 
-def put(readme, text):
-    """`readme` with the block between its markers, or at its end where it has none."""
-    new = f'{BEGIN}\n{text}\n{END}'
-    if BEGIN in readme and END in readme:
-        return readme[:readme.index(BEGIN)] + new + readme[readme.index(END) + len(END):]
-    return readme.rstrip('\n') + f'\n\n## Feature coverage\n\n{new}\n'
+def markers(part):
+    return tuple(f'<!-- coverage:{x}{" " + part if part else ""} -->' for x in ('begin', 'end'))
+
+
+def put(readme, text, part=None):
+    """`readme` with the block between its part's markers, or at its end where it has none."""
+    begin, end = markers(part)
+    new = f'{begin}\n{text}\n{end}'
+    if begin in readme and end in readme:
+        return readme[:readme.index(begin)] + new + readme[readme.index(end) + len(end):]
+    return readme.rstrip('\n') + f'\n\n## Feature coverage{": " + part if part else ""}\n\n{new}\n'
 
 
 def passed_exports(asked, show):
@@ -223,7 +227,7 @@ def main():
     print(text)
     if a.write:
         readme = a.port / 'README.md'
-        readme.write_text(put(readme.read_text(), text))
+        readme.write_text(put(readme.read_text(), text, a.part))
 
 
 if __name__ == '__main__':
