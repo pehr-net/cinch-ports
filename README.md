@@ -476,6 +476,10 @@ as `result.json` beside the cases: commit it, and the tally's callable column is
 
 Done: `run.py exports` passes, its result is committed, and the README says what is left out.
 
+After any merge into a main that has exports, `run.py exports-check` compiles them there. Two
+branches that each passed can break the packages together, with no conflict in the text: one gives
+a function a more exact type, the other wraps it.
+
 ### A port is complete when
 
 - g1. `watch.py . --check` passes, the report has no `!` lines, and the ledger has nothing untriaged;
@@ -489,6 +493,11 @@ Done: `run.py exports` passes, its result is committed, and the README says what
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
   carrying the credits the port owes (m9); `exports` calls each from its own language with no Cinch
   compiler present, and every route case agrees, refusals included; the result is committed.
+
+A port may be complete with its speed measured and not yet improved. **A change made for speed**
+lands when it names the claim or the conformance section that would catch a mistake in it, and the
+full `prove` and `conformance` steps pass on the changed code. Where nothing would catch one, the
+claim is written first.
 
 ## Working with Cinch
 
