@@ -22,6 +22,9 @@ clang, python3). The sandboxes are the module README's two, as systemd propertie
   holds one of the machine's build slots while it runs, when `slots_file` is given (a file
   holding how many builds may run at once), so a wait for one is normal.
 
+A build step may instead run with another system's files as its root (`run.py --root NAME`; README,
+h7): `rooted` gives the properties it adds to the build sandbox's, all of which stay.
+
 Where things live, under `home`: work/PORT-tree-LANE and work/PORT-out-LANE (working state,
 replaced each run), target/PORT-LANE (the port's cache) and src/PORT (its fetched sources, keyed
 by their pins, shared by every checkout). The lane, which the driver derives from the port's
@@ -56,6 +59,11 @@ from portkit.runner import SSH_LOST, Runner
 
 PRIVATE = ('10.0.0.0/8', '100.64.0.0/10', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', 'fe80::/10')
 WINDOW_ID = re.compile(r'[A-Za-z0-9._-]{1,64}')
+ROOT_NAME = re.compile(r'(?!.*\.\.)[A-Za-z0-9][A-Za-z0-9._-]{0,63}')
+# A step in a root of its own runs in room its scheduler gave, or not at all: it sees no build slot to take.
+ROOM_ONLY = ('[ -n "${CINCH_ROOM:-}" ] || { echo "--root: this machine\'s scheduler gave no room" >&2; exit 75; }; exec "$@"')
+# Where a step that runs in a root of its own finds its tree and its output, the two places it may write.
+ROOT_PLACES = {'PORT_TREE': '/work/tree', 'PORT_OUT': '/work/out'}
 COMMON = (
     'NoNewPrivileges=yes', 'ProtectSystem=strict', 'ProtectHome=yes', 'PrivateTmp=yes', 'PrivateDevices=yes',
     'PrivatePIDs=yes', 'ProtectKernelTunables=yes', 'ProtectKernelModules=yes', 'ProtectControlGroups=yes',
@@ -113,20 +121,23 @@ class SystemdSsh(Runner):
     `room`: a function giving a read-only shell line by which placement asks a machine's
     scheduler: it prints `free N` when a build would start now, else `busy N`, N the jobs
     waiting for room, and nothing on a machine without one, whose build slots are asked instead.
+    `root_tools`: what a step in a root of its own is lent from the machine, read-only: {a name in
+    `env` holding a directory: the path it is seen at there}, Rust's two homes for one; `root_path`:
+    the directories of programs among them, ahead of the root's own on PATH.
     `absent`, an attribute a site may set: a function (target, paths lacking) giving what more a
     refusal says, such as what is there and the command that makes the rest."""
 
     def __init__(self, machines, default, home, user, cinch, env=None, unit_slice=None, slots_file=None,
                  window_file=None, fetch_writable=(), build_writable=(), stale_minutes=1440,
                  needs=('CINCH', 'CINCH_STAGE3', 'CINCH_PROJECT'), queue=None, unqueue=None,
-                 room=None, follow=None):
+                 room=None, follow=None, root_tools=None, root_path=()):
         if (queue is None) != (unqueue is None):
             raise ValueError('queue and unqueue go together: a queued step must be stoppable')
         self.queue, self.unqueue, self.room, self.follow = queue, unqueue, room, follow
         self.machines, self.default, self.home, self.user = machines, default, home, user
         self.cinch, self.env = cinch, env or {}
         self.unit_slice, self.slots_file, self.window_file = unit_slice, slots_file, window_file
-        self.needs = needs
+        self.needs, self.root_tools, self.root_path = needs, root_tools or {}, tuple(root_path)
         self.fetch_writable, self.build_writable = tuple(fetch_writable), tuple(build_writable)
         self.target_dir, self.stale_minutes = f'{home}/target', stale_minutes
         self.absent = None
@@ -265,6 +276,29 @@ class SystemdSsh(Runner):
         rw = [p['PORT_TREE'], p['PORT_OUT'], p['PORT_CACHE'], *self.build_writable]
         return [*props, 'ReadWritePaths=' + ' '.join(rw), 'PrivateNetwork=yes']
 
+    def root_dir(self, target, port, lane, root):
+        """Where the root NAME is: a directory of that name in the lane's cache, nowhere else."""
+        if not ROOT_NAME.fullmatch(root):
+            sys.exit(f'--root {root}: a root is named by a directory in this checkout\'s PORT_CACHE: letters, digits, . _ and -, no path')
+        return f"{self.places(target, port, lane)['PORT_CACHE']}/{root}"
+
+    def rooted(self, target, port, lane, root, run=''):
+        """(properties, environment) of a build step whose whole file system is `root`: added to the
+        build sandbox's, never in place of any. ProtectSystem=strict makes that root read-only; the
+        step's tree and output are bound into it to be written, and `root_tools` read-only. The
+        build sandbox's own ReadWritePaths names the machine's paths, which are not in it. The
+        environment is this one alone: no path of the machine's is worth telling it."""
+        p = self.places(target, port, lane, run)
+        at = self.root_dir(target, port, lane, root)
+        props = [f'RootDirectory={at}',
+                 'BindPaths=' + ' '.join(f'{p[k]}:{v}' for k, v in ROOT_PLACES.items()),
+                 'ReadWritePaths=' + ' '.join(f'+{v}' for v in ROOT_PLACES.values())]
+        tools = {k: v for k, v in self.root_tools.items() if k in self.env}
+        if tools:
+            props.append('BindReadOnlyPaths=' + ' '.join(f'{self.env[k]}:{v}' for k, v in tools.items()))
+        path = ':'.join([*self.root_path, '/usr/local/bin', '/usr/bin', '/bin'])
+        return props, {**ROOT_PLACES, **tools, 'HOME': '/tmp', 'PATH': path}
+
     def unit_name(self, port, lane, run=''):
         return f'cinch-ports-{port}{lane}-{run or os.getpid()}'
 
@@ -283,7 +317,12 @@ class SystemdSsh(Runner):
         got = self.ssh(target, line, capture_output=True, text=True)
         return got.returncode, got.stdout
 
-    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run=''):
+    def run(self, target, port, lane, sandbox, script, env, timing=False, capture=False, window=None, run='', root=None):
+        if root is not None and (sandbox != 'build' or timing):
+            sys.exit('--root is for a build step, and not for a timing one')
+        if root is not None and not self.holds(target, sandbox):
+            sys.exit(f'--root needs a machine whose scheduler gives builds their room, and {self.machine(target)} is not marked as one: '
+                     'a build slot is a file of the machine\'s, not seen from there')
         p = self.places(target, port, lane, run)
         u, unit = self.user, self.unit_name(port, lane, run)
         dirs = ' '.join(shlex.quote(p[k]) for k in ('PORT_TREE', 'PORT_OUT', 'PORT_CACHE', 'PORT_SRC'))
@@ -304,11 +343,21 @@ class SystemdSsh(Runner):
                 prep += (f'{{ ! sudo -u {u} test -e {w} || echo "a timing window is open: this build waits for it to close" >&2; '
                          f'while sudo -u {u} test -e {w}; do sleep 20; done; }} && ')
         full = {**self.env, **self.machines[target].get('env', {}), **p, **env}
+        props, cwd = self.properties(target, port, lane, sandbox, run), p['PORT_TREE']
+        if root is not None:
+            more, places = self.rooted(target, port, lane, root, run)
+            props, cwd = [*props, *more], ROOT_PLACES['PORT_TREE']
+            full = {**self.machines[target].get('env', {}), **env, **places}
+            at = shlex.quote(self.root_dir(target, port, lane, root))
+            prep += (f'{{ [ "$(sudo realpath -e -- {at})" = {at} ] && sudo test -d {at} || '
+                     f'{{ echo {at}": no such directory, or reached through a symbolic link" >&2; exit 64; }}; }} && ')
         words = ['sudo', 'systemd-run', '--wait', '--pipe', '--collect', '--quiet', f'--uid={u}', f'--gid={u}',
-                 f'--unit={unit}', f'--working-directory={p["PORT_TREE"]}']
+                 f'--unit={unit}', f'--working-directory={cwd}']
         words += [f'--setenv={k}={v}' for k, v in full.items()]
-        words += [f'--property={x}' for x in self.properties(target, port, lane, sandbox, run)]
+        words += [f'--property={x}' for x in props]
         lock = ['bash', '-c', self.slot, 'slot'] if self.slot and sandbox == 'build' else []
+        if root is not None:
+            lock = ['bash', '-c', ROOM_ONLY, 'room']
         start = shlex.join([*words, *lock, 'bash', '-c', script])
         if self.queue and sandbox == 'build':
             start = self.queue(start, unit, f'{port}{lane}', timing)
