@@ -55,7 +55,7 @@ library ranks by the crate's.
 | 25 | YAML | `yaml-rust2` | `PyYAML` (Python, libyaml in C) | 9.8 | 1509 | yes | not started |
 | 26 | Zstandard | `ruzstd` | `zstandard` (libzstd, C) | 9.7 | 202 | yes | cinch-compression |
 | 27 | Avro | `apache-avro` | `fastavro` (Cython) | 3 | 33 | no | not started |
-| 28 | ML-DSA | `ml-dsa` | `cryptography` (its ML-DSA is C) | 2.8 | 1506 | no | cinch-ml-dsa |
+| 28 | ML-DSA | `ml-dsa` | `cryptography` (its ML-DSA is C) | 2.8 | 1506 | yes | cinch-ml-dsa |
 | 29 | SLH-DSA | `slh-dsa` | `pqcrypto` (C) | 0.5 | 0.2 | no | cinch-slh-dsa |
 
 Notes:
