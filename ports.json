@@ -61,7 +61,8 @@
    "proof_kinds": ["crypto", "effects"]},
   {"name": "cinch-semver", "repo": "cinch-semver", "part": null, "cases": null,
    "library": "SemVer", "competitors": {"rust": "semver", "python": "semver"},
-   "url": null, "status": "started",
+   "note": "version requirements are judged by the crate alone, which the port also follows",
+   "url": null, "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-unicode", "repo": "cinch-unicode", "part": null, "cases": null,
    "library": "Unicode normalization", "competitors": {"rust": "unicode-normalization", "python": "unicodedata"},
@@ -93,6 +94,10 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-zenoh", "repo": "cinch-zenoh", "part": null, "cases": null,
    "library": "Zenoh wire protocol", "competitors": {"rust": "zenoh", "python": "eclipse-zenoh"},
+   "url": null, "status": "started",
+   "proof_kinds": ["parser", "effects"]},
+  {"name": "cinch-safetensors", "repo": "cinch-safetensors", "part": null, "cases": null,
+   "library": "Safetensors", "competitors": {"rust": "safetensors", "python": "safetensors"},
    "url": null, "status": "started",
    "proof_kinds": ["parser", "effects"]}
  ]
