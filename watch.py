@@ -242,8 +242,9 @@ def run(r, target, script):
 
 
 def version(pattern, tag):
+    """`tag`'s numbers, to order it by, or None where `pattern` does not match it; an optional group it lacks is 0."""
     m = re.fullmatch(pattern, tag)
-    return tuple(int(g) for g in m.groups()) if m else None
+    return tuple(int(g or 0) for g in m.groups()) if m else None
 
 
 def blocks(text):

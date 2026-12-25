@@ -913,7 +913,7 @@ One object, `upstreams`, an entry per upstream repository:
 | `tag` | the release tag naming that commit, a label; `null` for a repository with no releases |
 | `licence`, `licence_file` | the licence at that commit and the file it was read from |
 | `roles` | one or more of: `ported-from` (we port its code), `format-spec` (we implement what it specifies), `reference` (we follow an interface or read its code for technique, without porting it), `conformance-suite` (its tests judge us), `test-data` (we read its files) |
-| `stable` | a regular expression matching exactly its stable release tags, a group per version number, so pre-releases and release candidates never match |
+| `stable` | a regular expression matching exactly its stable release tags, a group per version number (one a tag lacks counts as 0), so pre-releases and release candidates never match |
 | `branch` | instead of `stable`, for a repository with no releases: the branch whose head is its newest state |
 | `note` | how the pin was chosen, where that is not obvious |
 | `modules` | our file to the upstream paths it follows, for any role whose content we follow |
