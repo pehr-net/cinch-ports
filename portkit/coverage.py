@@ -11,7 +11,8 @@
 
 A row is a public function of the reference (or a feature, where `counted_by` says so): `{}` is not
 written yet; `left_out` gives the reason it will not be; `ours` names what we have, each
-FILE.cinch:NAME as that module exports it; `partly` says what is missing of it, and then it counts
+FILE.cinch:NAME as that module exports it (a library that lives upstream, as Cinch's own does: the upstream's path,
+and a name one of the port's programs uses); `partly` says what is missing of it, and then it counts
 as not written. `tests` names what compares its answers with the reference or an official test set:
 conformance/SECTION, a section of the committed conformance result, or `conformance` where that has
 no sections, and cases/EXPORT, the route cases of one export. `claims` names the claims in port.json
@@ -46,17 +47,37 @@ def exported(text):
 
 
 
+def used(show, upstreams):
+    """{a file of an upstream: the names of it that the port's programs use}, where the port reviews a library that
+    lives upstream, as Cinch's own does: upstream.json maps each program to the file it follows, and what a program
+    imports from that module, or writes as ALIAS/NAME, the compiler has found there."""
+    out = {}
+    for u in upstreams.values():
+        for ours, theirs in (u.get('modules') or {}).items():
+            text = re.sub(r'--.*', '', show(ours) or '') if ours.endswith('.cinch') else ''
+            for path in theirs:
+                module = next((m for m in re.findall(r'^import\s+([\w/-]+)', text, re.M) if path.endswith(f'/{m}.cinch')), None)
+                if not module:
+                    continue
+                names = out.setdefault(path, set())
+                for given in re.findall(rf'^import\s+{re.escape(module)}\s*\(([^)]*)\)', text, re.M):
+                    names |= set(re.findall(r"[A-Za-z_][\w'-]*", given))
+                for alias in re.findall(rf'^import\s+{re.escape(module)}\s+as\s+([\w-]+)', text, re.M):
+                    names |= set(re.findall(rf"(?<![\w/-]){re.escape(alias)}/([A-Za-z_][\w'-]*)", text))
+    return out
+
+
 def computes(text, name):
     """Whether `name` of a module's source is a function: a type, or a value that takes nothing, has nothing to prove."""
     signature = re.search(rf'^{re.escape(name)}[ \t]*:((?:.*\n)(?:[ \t]+.*\n)*)', re.sub(r'--.*', '', text) + '\n', re.M)
     return bool(signature) and '->' in signature.group(1)
 
 
-def standing(doc, show, claims, states, sets, part=None, conformance=None, exports=()):
+def standing(doc, show, claims, states, sets, part=None, conformance=None, exports=(), library=None):
     """The figures of coverage file `doc`: total, planned, and for each column the rows done; the rows
     missing, partly written and left out; and `faults`, with which nothing is counted. `show` reads a file of
     the port, `claims` is port.json's proofs, `states` each claim's state by its key, `conformance` the committed
-    result, `exports` the exports whose committed route cases passed."""
+    result, `exports` the exports whose committed route cases passed, `library` what used() gives."""
     out = {'faults': [], 'total': 0, 'planned': 0, 'missing': [], 'partly': {}, 'left_out': {}, **{c: 0 for c in COLUMNS}}
     if not isinstance(doc, dict) or set(doc) - {'claims'} != TOP or doc['counted_by'] not in COUNTED or not isinstance(doc['functions'], dict) or not doc['functions']:
         out['faults'].append(f'is not {{reference, counted_by ({" or ".join(COUNTED)}), functions}}, with or without claims')
@@ -87,10 +108,10 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
         file, _, name = x.partition(':')
         if file not in modules:
             text = show(file)
-            modules[file] = None if text is None else exported(text)
+            modules[file] = (library or {}).get(file) if text is None else exported(text)
         if modules[file] is None:
             return f'{file} does not exist'
-        return None if name in modules[file] else f'{file} exports no {name!r}'
+        return None if name in modules[file] else (f'{file} exports no {name!r}' if show(file) is not None else f'no program here uses {name!r} of {file}')
 
     out['faults'] += [f'claims: {f}' for k in doc.get('claims', []) if (f := claim_fault(k))]
     for fn, row in doc['functions'].items():
@@ -120,7 +141,7 @@ def standing(doc, show, claims, states, sets, part=None, conformance=None, expor
                   or all_pass(sections[t.partition('/')[2]] if '/' in t else conformance)]
         out['tests'] += bool(passed)
         proved = {k for k in row.get('claims', doc.get('claims', [])) if k in named and reaches(k) and states.get(k) == 'proved'}
-        proved &= {k for k in proved if any(computes(show(f), n) for f, _, n in (x.partition(':') for x in row['ours']))}
+        proved &= {k for k in proved if any(computes(show(f) or '', n) for f, _, n in (x.partition(':') for x in row['ours']))}
         for column in ('safe', 'right'):
             out[column] += bool(proved & set(sets[column]))
     return out
@@ -201,7 +222,8 @@ def of_port(show, sets, states, part=None):
     except ValueError as e:
         return {'faults': [str(e)]}
     return standing(doc, show, port.get('proofs') or {}, states, sets, part, strictjson.loads(result) if result else None,
-                    passed_exports(port.get('exports'), show))
+                    passed_exports(port.get('exports'), show),
+                    used(show, strictjson.loads(show('upstream.json') or '{}', 'upstream.json').get('upstreams') or {}))
 
 
 def main():
