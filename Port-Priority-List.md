@@ -23,11 +23,14 @@ Downloads in millions a month, read on 2026-12-23 and 2026-12-24: crates.io's la
 by three, and pypistats.org's last month. A library ranks by its Rust crate's figure. The Python
 figure is there to read beside it; a module of Python's standard library has none.
 
+A library joins at ten million Rust downloads a month or more. The few below that have a port, were
+on the first list, or were asked for by name (tokenizers).
+
 ## The list
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-32 libraries: 18 in the standard library, 11 with a port started, 0 with a port completed.
+89 libraries: 49 in the standard library, 11 with a port started, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
@@ -35,15 +38,19 @@ figure is there to read beside it; a module of Python's standard library has non
 | `rust_crate`, `rust_version`, `rust_licence` | the crate it is ranked by, and the licence that version declares on crates.io, read on 2026-12-24 |
 | `rust_downloads_m`, `python_downloads_m` | millions a month; empty for a module of Python's standard library |
 | `python_package`, `python_runs_on` | the Python version, and what does its work underneath |
-| `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name; it need not cover the whole format |
+| `checked_by` | what can check our answers without sharing the crate's code: a conformance suite, or a second implementation. For a library with no port it is a plan: nothing has been run, and its licence is read when the port starts |
+| `in_stdlib` | Cinch's standard library has a module for it, at upstream `970e0380b` (2026-12-25), found by the module's name, and by its opening comment for a library added on 2026-12-24; it need not cover the whole format |
 | `port`, `started` | the repository of the port that has begun |
 | `passes_format_tests` | the port passes its format's own tests: `conformant` or `complete` in [ports.json](ports.json) |
 | `completed` | the port meets every point of "A port is complete when" in the [README](README.md#a-port-is-complete-when) |
 
 Notes:
-- **What checks BLAKE3, Snappy and URL**, whose Python version is Rust or not Python's usual one:
-  BLAKE3 has its project's test vectors and C code, Snappy has Google's C++ library, and URL has
-  the web platform tests that go with the WHATWG standard it follows.
+- **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and
+  `serde_urlencoded` (83), Base64 covers `data-encoding` (70), dates cover `time` (106) and `jiff`
+  (65), and AES covers `aes-gcm` (36). Tokenizers cover `tiktoken-rs` (4.5).
+- **Near misses in the standard library.** It has Punycode, without the Unicode mapping and
+  validity rules IDNA adds. It uses SipHash inside one table and a rapidhash-style mix inside
+  another, and offers neither to a caller.
 - **Whole-package figures.** `pyarrow` counts all of Arrow, and `cryptography` all of its uses,
   not Parquet or ML-DSA alone.
 - **Translations.** The `brotli` crate began as a translation of Google's C, and `bzip2`'s Rust
@@ -59,18 +66,25 @@ Notes:
 
 ## Licences
 
-`rust_licence` is the crate's. All on the list are permissive; most offer Apache-2.0, alone or as
-a choice, and the rest are MIT or BSD-3-Clause. A port may follow another source than the crate, C
-code for instance: its licence is read at the pin. What a port owes the source it follows is in the
+`rust_licence` is the crate's. All but one on the list are permissive; most offer Apache-2.0,
+alone or as a choice, and the rest are MIT, ISC or BSD-3-Clause. The exception is `cssparser`,
+MPL-2.0: a file that follows its source stays under that licence, so a CSS port is better written
+from the specification. A port may follow another source than the crate, C code for instance: its
+licence is read at the pin. What a port owes the source it follows is in the
 [README](README.md#m9-readme-notice-and-licence).
 
 ## Left out, and why
 
 | Library | Why |
 | --- | --- |
-| `memchr` | a byte search other code is built from, not a format: a faster search belongs in Cinch itself |
-| `bincode` | a Rust-only format; we know of nothing independent to check it against |
-| `orjson`, `polars`, `pydantic-core`, `tokenizers`, `tiktoken`, `pendulum`, `chrono` | left out while a Python version in another language was required; not yet read against a and b |
+| `memchr`, `aho-corasick`, `strsim`, `ryu`, `lexical-core`, `simdutf8`, `num-bigint`, `half` | search, comparison, conversion and arithmetic other code is built from, not a format: a faster one belongs in Cinch itself |
+| `foldhash`, `ahash`, `fxhash` | hashes for one program's own tables, whose values nobody else defines |
+| `bincode`, `postcard`, `rkyv` | Rust-only formats; we know of nothing independent to check them against |
+| `globset`, `unicode-width` | other versions differ by design, so none can say which answer is right |
+| `rustls` (123), `quinn-proto` (QUIC, 69) | whole protocols, too large for one port; Cinch has its own TLS and QUIC |
+| `polars` (1.5) | a data-frame engine, not a format |
+| `orjson`, `pydantic-core`, `pendulum` | Python packages whose Rust is not on crates.io; `orjson`'s format is JSON, on the list |
+| ML-KEM (`ml-kem`, 6.1), XZ (`lzma-rust2`, 7.3), JSON5 (`json5`, 7.5), Bech32 (`bech32`, 7.7), Thrift (`thrift`, 5.8), RIPEMD (`ripemd`, 6.4), BSON (`bson`, 2.6) | below ten million a month |
 
 ## Keeping it
 
