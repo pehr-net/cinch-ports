@@ -73,8 +73,9 @@ def patch_numbers(patches):
     return ", ".join(runs) or "none"
 
 
-def patched_note(ctxs):
-    """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any."""
+def patched_note(ctxs, names=()):
+    """What a figure from a compiler with patches of ours means for a reader's own build; '' when none had any.
+    `names`, one for each of `ctxs`, says whose figures those are where the others' compiler had none."""
     files = [p["file"] for ctx in ctxs for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx["implementations"].values())]
              for p in (c or {}).get("patches") or []]
     driver = ("These programs were built with an option of our driver, `cinch-project --scalar-imports`, which "
@@ -82,8 +83,11 @@ def patched_note(ctxs):
               if any((ctx.get("build") or {}).get("scalar_imports") for ctx in ctxs) else "")
     if not files:
         return driver
-    return ("Cinch was built here with patches of ours that Cinch does not have yet, so a program you build with "
-            "Cinch's own `cinch build` may be slower than these figures."
+    whose = [n for n, ctx in zip(names, ctxs, strict=False) if patched_note([{**ctx, "build": {}}])]
+    where, figures = (("For " + " and ".join([", ".join(whose[:-1])] * (len(whose) > 1) + whose[-1:]) + ", Cinch was built", "those figures; every other figure is of Cinch "
+                       "without patches") if 0 < len(whose) < len(ctxs) else ("Cinch was built here", "these figures"))
+    return (f"{where} with patches of ours that Cinch does not have yet, so a program you build with "
+            f"Cinch's own `cinch build` may be slower than {figures}."
             + (" Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it."
                if any(patch_number(f) == "0011" for f in files) else "")) + (" " + driver if driver else "")
 

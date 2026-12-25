@@ -595,7 +595,7 @@ def write(out, entries, public):
     out.mkdir(parents=True, exist_ok=True)
     chart(sp, timed, out / "results.svg", edit)
     unreviewed = [e.name for e in timed if render.preliminary(e.summary.context)]
-    patched = render.patched_note([e.summary.context for e in timed])
+    patched = render.patched_note([e.summary.context for e in timed], [e.name for e in timed])
     note = ("Not like for like: " + "; ".join(f"{n}, {x}" for n, xs in sp.notes.items() for x in xs) + "."
             if any(sp.notes.values()) else "")
     if public:
