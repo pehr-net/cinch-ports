@@ -200,11 +200,21 @@ def words(summary, port_doc):
 
 
 def checks(summaries, text):
-    """Give a port's `summaries` its bench/checks.json (the text, or None), where none of their records holds a table: once
-    one does, the file describes that record's program, not an older one's."""
-    table = portbench_record.stated(json.loads(text)) if text and not any(s.context.get("checks") for s in summaries) else {}
+    """Give a port's `summaries` its bench/checks.json (the text, or None), each case's row to the newest record that times
+    it, unless that one holds a table of its own: the file describes the newest program, and no older one's."""
+    table, newest = portbench_record.stated(json.loads(text)) if text else {}, {}
     for s in summaries:
-        s.context["checks"] = s.context.get("checks") or table
+        for c in s.cases:
+            held = newest.get((s.bench, c.name))
+            if held is None or s.context["date"] > held.context["date"]:
+                newest[s.bench, c.name] = s
+    for s in summaries:
+        rows = {}
+        for key, said in table.items():   # the file's own key where it stands for newest cases alone, else a row for each such case
+            of = [c.name for c in s.cases if portbench_record.checks_of(table, c.name) is said]
+            mine = [name for name in of if newest[s.bench, name] is s]
+            rows |= {key: said} if mine and mine == of else dict.fromkeys(mine, said)
+        s.context["checks"] = s.context.get("checks") or rows
     return summaries
 
 

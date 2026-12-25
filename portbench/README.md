@@ -138,8 +138,8 @@ means it), `time_unit` (`ns`, as the clock reads). Ours:
 - `read` says where in the source it was read, and at which version. The reports show it as "read in the source,
   arrow-data 60.2.0". Leave out an implementation whose source nobody has read: the reports then say that the
   checks were not compared, which is true, where a guess might not be.
-- For records made before they held `checks`, the reports take the port's file, until one record holds its own: from
-  then on the file describes that one's program, and an older record's report says that it doesn't state its checks.
+- For a record made before it held `checks`, the reports take the port's file, and only for the cases it is the newest
+  record of: the file describes the newest program. An older record's report says that it doesn't state its checks.
 - The driver ships the file with `bench/record.py`; port.json needs no line for it.
 
 The three times come from `clocks.rs` ("Clocks"). A record written before it has `real_time`

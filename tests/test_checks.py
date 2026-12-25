@@ -87,11 +87,11 @@ class Copy(unittest.TestCase):
 
 @unittest.skipUnless(render, "needs the results page's libraries: README, `tests/`")
 class Reports(unittest.TestCase):
-    def summary(self, table, case='read'):
+    def summary(self, table, case='read', date='2026-12-25'):
         impls = {'cinch-x': {'role': 'cinch'}, 'x-rs': {'role': 'rust'}}
         entries = [{'case': case, 'implementation': i, 'repetition_index': n, 'real_time': 100 + n, 'time_unit': 'ns', 'answer': 1, 'input': 'verified'}
                    for i in impls for n in range(3)]
-        return analysis.checks([analysis.summarise({'context': {'implementations': impls, 'date': '2026-12-25', 'port': 'cinch-x', 'machine': 'm'}, 'benchmarks': entries})],
+        return analysis.checks([analysis.summarise({'context': {'implementations': impls, 'date': date, 'port': 'cinch-x', 'machine': 'm'}, 'benchmarks': entries})],
                                json.dumps(table) if table else None)[0]
 
     def test_a_difference_is_named_in_either_direction(self):
@@ -108,9 +108,15 @@ class Reports(unittest.TestCase):
 
     def test_a_record_that_holds_its_checks_keeps_them(self):
         s = self.summary({'*': {'cinch-x': OURS, 'x-rs': THEIRS}})
-        old = self.summary(None)
-        analysis.checks([s, old], json.dumps({'*': {'x-rs': OURS}}))
+        old, only = self.summary(None, date='2026-12-24'), self.summary(None, case='write', date='2026-12-23')
+        analysis.checks([only, s, old], json.dumps({'*': {'x-rs': OURS}}))
         self.assertEqual((s.context['checks']['*']['x-rs'], old.context['checks']), (THEIRS, {}), 'the file is of the newer program')
+        self.assertEqual(only.context['checks'], {'*': {'x-rs': OURS}}, 'the newest record of its case')
+
+    def test_the_file_describes_only_the_newest_record_of_a_case(self):
+        new, old = self.summary(None), self.summary(None, date='2026-12-24')
+        analysis.checks([new, old], json.dumps({'*': {'x-rs': OURS}}))
+        self.assertEqual((new.context['checks'], old.context['checks']), ({'*': {'x-rs': OURS}}, {}))
 
 
 if __name__ == '__main__':
