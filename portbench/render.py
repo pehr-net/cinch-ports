@@ -84,8 +84,10 @@ def patched_note(ctxs, names=()):
     if not files:
         return driver
     whose = [n for n, ctx in zip(names, ctxs, strict=False) if patched_note([{**ctx, "build": {}}])]
-    where, figures = (("For " + " and ".join([", ".join(whose[:-1])] * (len(whose) > 1) + whose[-1:]) + ", Cinch was built", "those figures; every other figure is of Cinch "
-                       "without patches") if 0 < len(whose) < len(ctxs) else ("Cinch was built here", "these figures"))
+    where, figures = "Cinch was built here", "these figures"
+    if 0 < len(whose) < len(ctxs):
+        where = f"For {', '.join(whose[:-1])}{' and ' if len(whose) > 1 else ''}{whose[-1]}, Cinch was built"
+        figures = "those figures; every other figure is of Cinch without patches"
     return (f"{where} with patches of ours that Cinch does not have yet, so a program you build with "
             f"Cinch's own `cinch build` may be slower than {figures}."
             + (" Patch 0011 reaches a program only through our driver, `cinch-project`, whichever compiler has it."

@@ -608,28 +608,6 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - [cinch-nats](https://github.com/pehr-net/cinch-nats): no record committed at `kit/coverage` yet
 - [cinch-zenoh](https://github.com/pehr-net/cinch-zenoh): no record committed at `main` yet
 - [cinch-safetensors](https://github.com/pehr-net/cinch-safetensors): no record committed at `main` yet
-  - coverage.json, so nothing is counted: serialize: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: SafeTensors::read_metadata: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: SafeTensors::deserialize: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: SafeTensors::deserialize: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: SafeTensors::tensors and iter: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: SafeTensors::tensors and iter: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Metadata::tensors: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Metadata::metadata: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Metadata: Deserialize: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: TensorInfo: its fields: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: View: dtype, shape, data and data_len: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: TensorView::dtype and shape: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: TensorView::dtype and shape: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: TensorView::data: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: the element types: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: the element types: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype::bitsize: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype::bitsize: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: Display: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: Display: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: Serialize and Deserialize: section 'read: the crate, the files it passes over aside' of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: Serialize and Deserialize: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
-  - coverage.json, so nothing is counted: Dtype: ordering: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers
+  - coverage.json has faults, so nothing is counted: serialize: section "written again: the crate's bytes, with one note or none" of the conformance result lacks passed and total, as whole numbers; and 22 more, which `portkit/coverage.py` lists
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").

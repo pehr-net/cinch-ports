@@ -246,7 +246,9 @@ def find_coverage(entry):
     show, _ = at(entry.repo, entry.ref)
     found = coverage.of_port(show, PROOF_SETS["coverage"], entry.proofs["claims"], entry.port["part"])
     if found and found["faults"]:
-        entry.problems += [f"{coverage.path_of(entry.port['part'])}, so nothing is counted: {f}" for f in found["faults"]]
+        first, *more = found["faults"]
+        entry.problems.append(f"{coverage.path_of(entry.port['part'])} has {'faults' if more else 'a fault'}, so nothing is counted: {first}"
+                              + (f"; and {len(more)} more, which `portkit/coverage.py` lists" if more else ""))
     elif found:
         entry.coverage = found
 
