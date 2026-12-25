@@ -29,6 +29,12 @@ class PatchedNote(unittest.TestCase):
         for c in (ctx('0011-x.patch'), ctx(own=['0011-x.patch'])):
             self.assertIn('`cinch-project`', render.patched_note([c]))
 
+    def test_a_build_with_scalar_imports_names_the_option(self):
+        with_it = {**ctx(), 'build': {'scalar_imports': True}}
+        self.assertIn('`cinch-project --scalar-imports`', render.patched_note([ctx(), with_it]))
+        self.assertIn('`cinch-project --scalar-imports`', render.patched_note([ctx('0074-x.patch'), with_it]))
+        self.assertEqual(render.patched_note([{**ctx(), 'build': {'scalar_imports': None}}]), '')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -195,6 +195,18 @@ def place(host=None):
     }
 
 
+def scalar_imports(program):
+    """Whether cinch-project gave `program` the standard library's arithmetic at each call site
+    (`--scalar-imports`), from the note it writes beside a program, PROGRAM.build.json; None where
+    there is no note, or the note is another build's."""
+    try:
+        note = json.loads(Path(f"{program}.build.json").read_text())
+        mine = note["sha256"] == hashlib.sha256(Path(program).read_bytes()).hexdigest()
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return note.get("scalar_imports") if mine else None
+
+
 def context(port, machine, executable, compiler_info, build, implementations, warmup_rounds, clock, notes="",
             port_commit=None, sources=None, upstreams=None, host=None, subject=None, cases=None):
     """The record's `context`: Google Benchmark's keys first, then ours (portbench/README.md).
@@ -202,6 +214,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
     appended when the shipped tree held uncommitted changes. `sources` maps each other
     repository the build read (the bindings, the patch series) to its commit, read the same way.
     `upstreams` is the port's pins, as `upstreams(path)` reads them from its upstream.json.
+    `build` gains `scalar_imports`, read from beside `executable`, a path the program is still at.
     `subject` says what the bench measures, in words a reader without the port's README follows
     ("verify and read an Arrow file footer"), and `cases` maps each case's name to a line saying
     what it times ("sum of 1 M int64 values"); a report's titles and rows are made from them.
@@ -234,7 +247,7 @@ def context(port, machine, executable, compiler_info, build, implementations, wa
         "kernel": platform.release(),
         "python": platform.python_version(),
         "compiler": compiler_info,
-        "build": build,
+        "build": {**build, "scalar_imports": scalar_imports(executable)},
         "implementations": implementations,
         "warmup_rounds": warmup_rounds,
         "clock": clock,
