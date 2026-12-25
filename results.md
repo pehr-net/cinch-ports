@@ -21,13 +21,14 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | entry | library | status | conformance | upstream | proof-set keys proved | callable from Rust and Python | newest run | Cinch / Rust, geometric mean time ratio, lower is faster | Cinch / Python, geometric mean time ratio, lower is faster |
 |---|---|---|---|---|---|---|---|---|---|
 | cinch-arrow | Apache Arrow IPC | conformant | - | 3 pending (0 untriaged), oldest 1 days | 0 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 0.415 | 0.427 |
-| cinch-flatbuffers | FlatBuffers | started | - | 0 pending | 4 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
+| cinch-flatbuffers | FlatBuffers | started | 22012 of 22012 (Google's Rust runtime, both ways, on google/flatbuffers' Monster, 2026-12-25) | 0 pending | 4 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 1.05 | 0.00797 |
 | cinch-protobuf | Protocol Buffers (binary wire format) | conformant | 2866 of 2866 (protobuf v37.1's conformance_test_runner, its binary cases; the cases in JSON or text format are skipped, 2026-12-25) | 1 pending (0 untriaged), oldest 1 days | 6 | 60 cases, 2026-12-25 | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.3 | 4.87 |
 | cinch-parquet | Apache Parquet | conformant | - | 0 pending | 6 | - | 2026-12-23 on chatg, `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | 13.6 | 6.99 |
 | cinch-compression/deflate | DEFLATE (zlib, gzip) | conformant | 18929 of 18929 (deflate, 2026-12-24) | 6 pending (0 untriaged), oldest 2 days | 6 | 18 cases, 2026-12-25 |  |  |  |
 | cinch-compression/lz4 | LZ4 | conformant | 32924 of 32924 (liblz4 1.11.1 and lz4_flex 0.14.2, 2026-12-25) | 6 pending (0 untriaged), oldest 1 days | 7 | 22 cases, 2026-12-25 |  |  |  |
 | cinch-compression/snappy | Snappy | conformant | 22762 of 22762 (snappy, 2026-12-25) | 7 pending (0 untriaged), oldest 1 days | 8 | 23 cases, 2026-12-25 |  |  |  |
 | cinch-compression/zstd | Zstandard | conformant | 29442 of 29442 (zstd, 2026-12-25) | 5 pending (0 untriaged), oldest 1 days | 7 | 20 cases, 2026-12-25 |  |  |  |
+| cinch-compression/brotli | Brotli | started | - | - | - | - |  |  |  |
 | cinch-compression/bzip2 | bzip2 | conformant | 10299 of 10299 (bzip2, 2026-12-25) | 3 pending (0 untriaged), oldest 1 days | 8 | 11 cases, 2026-12-25 |  |  |  |
 | cinch-ml-dsa | ML-DSA (FIPS 204) | conformant | - | 0 pending | 0 | 73 cases, 2026-12-25 |  |  |  |
 | cinch-slh-dsa | SLH-DSA (FIPS 205) | conformant | - | 0 pending | 5 | - |  |  |  |
@@ -37,6 +38,7 @@ Each entry of the registry, ports.json, with what its committed files say: confo
 | cinch-dwarf | DWARF debugging data | started | - | 0 pending | 0 | unchecked |  |  |  |
 | cinch-wasm | WebAssembly binary format | started | - | - | 0 | unchecked |  |  |  |
 | cinch-siphash | SipHash | started | - | 0 pending | 0 | - |  |  |  |
+| cinch-encoding | Character encodings | started | - | - | - | - |  |  |  |
 | **all ports** |  | | | | | | chatg; `e5cec2255` + 0001 to 0004, 0006 to 0009, 0011 to 0013, 0015, 0036 | **2.98** | **0.583** |
 
 The all-ports row is the geometric mean of the entries' means, each entry counted once. Not like for like: cinch-flatbuffers, read: Cinch reads verified input, flatbuffers-py trusted.
@@ -336,13 +338,13 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 
 - [cinch-arrow](https://github.com/pehr-net/cinch-arrow) at `28887bdff` (origin/main): `bench/results/2026-12-23T2014-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - [cinch-flatbuffers](https://github.com/pehr-net/cinch-flatbuffers) at `187216571` (origin/main): `bench/results/2026-12-23T1650-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
-  - conformance/result.json is not {suite, passed, total, date}, with or without sections
 - cinch-protobuf at `f526d737f` (origin/main): `bench/results/2026-12-23T1742-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-parquet at `cbe74121d` (origin/main): `bench/results/2026-12-23T1939-chatg.json`, 2026-12-23 on chatg; its full report is the repository's bench/report/README.md
 - cinch-compression/deflate: no record committed at `origin/main` yet
 - cinch-compression/lz4: no record committed at `origin/main` yet
 - cinch-compression/snappy: no record committed at `origin/main` yet
 - cinch-compression/zstd: no record committed at `origin/main` yet
+- cinch-compression/brotli: no checkout given
 - cinch-compression/bzip2: no record committed at `origin/main` yet
 - cinch-ml-dsa: no record committed at `origin/main` yet
 - cinch-slh-dsa: no record committed at `origin/main` yet
@@ -352,5 +354,6 @@ Each claim's state, by key; a partial claim says what is tested rather than prov
 - cinch-dwarf: no record committed at `main` yet
 - cinch-wasm: no record committed at `main` yet
 - cinch-siphash: no record committed at `main` yet
+- cinch-encoding: no checkout given
 
 How a record is made and what it holds: portbench/README.md. Regenerate: `uv run portbench/tally.py --local LOCAL.json .` in this checkout, LOCAL.json saying where each port is checked out (README, "The registry").
