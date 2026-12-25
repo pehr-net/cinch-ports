@@ -100,8 +100,12 @@ class Port:
             self.steps = {'exports-check': EXPORTS_CHECK, 'package': PACKAGE,
                           'exports': {**EXPORTS, 'bring_back': [{'from': exports.RESULT_NAME, 'to': result, 'as': 'file'}]},
                           **self.steps}
-        self.results = [*self.doc.get('results', RESULTS),
-                        *([result] if 'exports' in self.doc else [])]
+        # What a step brings back as a result.json is a result too; any other file it brings back, a lock
+        # file for one, is what the next run is made of, and changes the commit.
+        back = [b for s in self.steps.values() if isinstance(s, dict) for b in s.get('bring_back') or [] if isinstance(b, dict)]
+        places = [b['to'] + (b['from'] if b['to'].endswith('/') else '') for b in back
+                  if isinstance(b.get('to'), str) and isinstance(b.get('from'), str)]
+        self.results = [*self.doc.get('results', RESULTS), *sorted({p for p in places if p.endswith('/result.json')})]
         self.source_paths = {n: Path(p).resolve() for n, p in (source_paths or {}).items()}
 
     def faults(self):
