@@ -1,0 +1,116 @@
+"""boundary.py against a small C library: one that keeps the rules passes, and each planted fault
+is found. Needs a C compiler, and is skipped without one.
+
+    python3 -m unittest discover -s tests
+"""
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+BOUNDARY = Path(__file__).resolve().parent.parent / 'portkit' / 'boundary.py'
+CC = shutil.which('cc')
+
+# `twice` gives its input twice over, refusing (code 7) one that starts with '!'. Each macro plants a fault.
+SOURCE = r"""
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+int64_t twice(const uint8_t *in, int64_t len, uint8_t *out, int64_t cap) {
+#ifdef TRUSTS_NULL
+  if (!in && len > 0) return -9;
+#endif
+#ifdef TRUSTS_LENGTH
+  if (len < 0) return -8;
+#endif
+  if (!in || len < 0) len = 0;
+  uint8_t *own = malloc(len + 1);
+  memcpy(own, in ? in : (const uint8_t *)"", len);
+#ifdef READS_TWICE
+  usleep(200); memcpy(own, in, len / 2);
+#endif
+  if (len && own[0] == '!') { free(own); return -7; }
+  int64_t n = 2 * len;
+#ifdef WRITES_ANYWAY
+  if (out && cap > 0) out[0] = 1;
+#endif
+#ifdef PAST_THE_END
+  if (n <= cap && out) out[n] = 0;
+#endif
+#ifdef NO_COPY
+  if (n <= (out ? cap : 0)) for (int64_t i = 0; i < n; i++) out[i] = in[i % len];
+#else
+  if (n <= (out ? cap : 0)) { memcpy(out, own, len); memcpy(out + len, own, len); }
+#endif
+#ifdef WRITES_INPUT
+  if (len) ((uint8_t *)in)[len - 1] ^= 1;
+#endif
+  free(own);
+  return n;
+}
+"""
+MODULE = r"""
+import ctypes, pathlib
+class CinchError(Exception):
+    def __init__(self, code): self.code = code
+f = ctypes.CDLL(str(pathlib.Path(__file__).parent / 'lib.so')).twice
+f.restype, f.argtypes = ctypes.c_int64, [ctypes.c_void_p, ctypes.c_int64, ctypes.c_void_p, ctypes.c_int64]
+def twice(value):
+    own = COPY
+    held = ctypes.create_string_buffer(2 * len(value) + 1)
+    n = f(ctypes.addressof(own), len(value), held, 2 * len(value))
+    if n < 0: raise CinchError(-n)
+    return held.raw[:n]
+"""
+COPIES = '(ctypes.c_char * len(value)).from_buffer_copy(bytes(value))'
+LENDS = '(ctypes.c_char * len(value)).from_buffer(value if isinstance(value, bytearray) else bytearray(value))'
+
+
+@unittest.skipUnless(CC, 'no C compiler')
+class Boundary(unittest.TestCase):
+    def tried(self, *plant, own=COPIES):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / 'site' / 'demo'
+            home.mkdir(parents=True)
+            (home / 'lib.c').write_text(SOURCE)
+            subprocess.run([CC, '-shared', '-fPIC', '-o', home / 'lib.so', home / 'lib.c', *(f'-D{p}' for p in plant)], check=True)
+            (home / '__init__.py').write_text(MODULE.replace('COPY', own))
+            args = [{'name': 'input', 'kind': 'bytes', 'params': [0, 1]}, {'name': 'out', 'kind': 'out', 'params': [2, 3]}]
+            (home / 'exports.json').write_text(json.dumps({'shared': 'lib.so', 'exports': [{
+                'name': 'twice', 'symbol': 'twice', 'args': args, 'params': [{'c': c} for c in ('ptr', 'i64', 'ptr', 'i64')],
+                'result': {'c': 'i64'}}]}))
+            (Path(tmp) / 'cases.json').write_text(json.dumps({'cases': [
+                {'name': 'text', 'export': 'twice', 'args': [{'hex': bytes(range(1, 65)).hex()}]},
+                {'name': 'refused', 'export': 'twice', 'args': [{'hex': '2101'}], 'error': 7}]}))
+            r = subprocess.run([sys.executable, '-I', '-c',
+                                ('import runpy, sys; sys.path.insert(0, sys.argv[1]); script = sys.argv[2]; sys.argv = sys.argv[2:]; '
+                                 'runpy.run_path(script, run_name="__main__")'),
+                                Path(tmp) / 'site', BOUNDARY, 'demo', tmp], capture_output=True, text=True, check=False)
+            return r.returncode, r.stdout + r.stderr
+
+    def test_a_library_that_keeps_the_rules_passes(self):
+        code, said = self.tried()
+        self.assertEqual(code, 0, said)
+        self.assertIn('0 faults', said)
+
+    def test_each_planted_fault_is_found(self):
+        for plant, words in (('TRUSTS_NULL', 'null with length 1'), ('TRUSTS_LENGTH', 'with length -1'),
+                             ('WRITES_ANYWAY', 'the buffer after room for'), ('PAST_THE_END', 'after room for exactly'),
+                             ('NO_COPY', 'written over input'), ('WRITES_INPUT', 'input after the calls')):
+            with self.subTest(plant):
+                code, said = self.tried(plant)
+                self.assertEqual(code, 1, said)
+                self.assertIn(words, said)
+
+    def test_a_loader_that_does_not_copy_is_found(self):
+        code, said = self.tried('READS_TWICE', own=LENDS)
+        self.assertEqual(code, 1, said)
+        self.assertIn('rewritten by a thread', said)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -14,8 +14,10 @@ tally reads of them. Shipped as .portkit/exports.py and run in the build sandbox
 `exports` installs the wheel into a new virtual environment that sees no other package, and
 builds a crate of its own that depends on the packed .crate files, with nothing of Cinch in its
 environment. Each side runs every case with cinch-bindings' fixed harness (project/cases/),
-under the runtime's leak check. It fails when an answer is wrong, the two languages disagree or
-either leaks, and otherwise writes PORT_OUT/exports-result.json, which run.py brings back to
+under the runtime's leak check. Then boundary.py calls each export as a C program would, with null
+pointers, false lengths, too little room, overlapping buffers and memory rewritten by a thread.
+It fails when an answer is wrong, the two languages disagree, either leaks or a boundary check
+does not hold, and otherwise writes PORT_OUT/exports-result.json, which run.py brings back to
 CASES/result.json: a product, committed, that the tally's callable column is computed from.
 
 Standard library only: this runs with `python3 -I`.
@@ -234,6 +236,19 @@ def run_cases(side, argv, out, count):
     return got, well
 
 
+def boundary(python, imported, cases, away):
+    """boundary.py on the installed wheel: its line for each export, or a failure."""
+    print('== the memory lent, at its edges', flush=True)
+    r = subprocess.run([str(python), '-I', str(HERE / 'boundary.py'), imported, str(cases)], cwd=away,
+                       env=user_env(CINCH_LEAK_CHECK='1'), capture_output=True, text=True, check=False)
+    print(r.stdout, end='', flush=True)
+    leak = [line for line in r.stderr.splitlines() if line.startswith('cinch-leak:')]
+    if r.returncode != 0 or len(leak) != 1 or 'leaked=0' not in leak[0].split():
+        print(*r.stderr.splitlines()[-30:], sep='\n')
+        fail(f'the memory a caller lends: exit {r.returncode}; {leak[0] if leak else "no cinch-leak line"}')
+    return dict(line.split(': ', 1) for line in r.stdout.splitlines() if not line.startswith((' ', 'boundary:')))
+
+
 def reached(module):
     """The port's own modules that `module` imports, itself first, by path."""
     seen, todo = [], [module]
@@ -278,6 +293,7 @@ def test(entry, out, made):
         print(f'{n}: rust {by_rust.get(n)}, python {by_python.get(n)}')
     if differ or not rust or not py:
         fail('not every case holds from both languages')
+    edges = boundary(python, imported, cases, away)
     inputs = [*reached(entry['module']), 'package.toml',
               *(f'{entry["cases"]}/{p.name}' for p in sorted(cases.iterdir()) if p.is_file() and p.name != 'result.json')]
     # A source's file (route/lent) is pinned by that source's commit, in `sources`.
@@ -291,6 +307,7 @@ def test(entry, out, made):
               'exports': {e['name']: e['type'] for e in manifest['exports']},
               'packages': {p.name: {'bytes': p.stat().st_size, 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()} for p in made},
               'cases': by_rust,
+              'boundary': edges,
               'files': {p: blob(Path(p).read_bytes()) for p in own}}
     (Path(os.environ['PORT_OUT']) / RESULT_NAME).write_text(json.dumps(result, indent=1) + '\n')
     print(f'exports: {len(listed)} cases, the same right answers from Rust and Python, nothing leaked')

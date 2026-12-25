@@ -471,7 +471,11 @@ only its own (`notices` in `[publish]`). A repository without a licence file is 
 The kit offers both steps to a port with `exports`, as it offers `prove`. `exports` tests what a
 user would install: the wheel in a new virtual environment that holds nothing else, and a crate
 that depends on the packed `.crate` files, built with nothing of Cinch in its environment. It
-fails when an answer is wrong, the two languages disagree, or either leaks. The result comes back
+fails when an answer is wrong, the two languages disagree, or either leaks. After the cases it calls
+each export as a C program could, with null pointers, false lengths, too little room, buffers that
+overlap and memory another thread rewrites (portkit/boundary.py, which needs nothing from the
+port). The one thing it can't show is a length longer than the memory lent: no library can see
+that, so it stays the caller's promise. The result comes back
 as `result.json` beside the cases: commit it, and the tally's callable column is computed from it.
 
 Done: `run.py exports` passes, its result is committed, and the README says what is left out.
