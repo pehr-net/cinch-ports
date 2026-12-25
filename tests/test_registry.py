@@ -17,9 +17,6 @@ try:
 except ImportError:
     tally = None
 
-# The list's crate name where ports.json names the project.
-CRATES = {'arrow-ipc': 'arrow-rs'}
-
 GOOD = {'suite': 'zstd', 'passed': 2, 'total': 3, 'date': '2026-12-25'}
 
 
@@ -58,6 +55,32 @@ class Registry(unittest.TestCase):
             self.assertEqual(ledger.figures(doc, prefix='compute/')['pending'], 1)
             self.assertEqual(ledger.figures(doc)['pending'], 2)
 
+    def test_a_library_counted_in_several_lists_has_a_line_for_each(self):
+        entry = {'name': 'x', 'repo': 'x', 'part': None, 'cases': None, 'library': 'X', 'competitors': {}, 'url': None, 'status': 'started', 'proof_kinds': ['parser', 'kernel'],
+                 'lists': [{'name': 'the file format', 'part': None, 'proof_kinds': ['parser']}, {'name': 'the calculations', 'part': 'compute', 'proof_kinds': ['kernel']}]}
+        self.assertEqual(registry.faults({'ports': [entry]}), [])
+        self.assertEqual([(p['name'], p['part'], p['cases']) for p in registry.lines(entry)],
+                         [('x: the file format', None, None), ('x: the calculations', 'compute', 'compute/')])
+        self.assertEqual(registry.lines({**entry, 'lists': []}), [])
+        self.assertEqual([registry.lines(p) for p in registry.lines(entry)], [[], []], 'a line has no lines of its own')
+        for bad in ({'lists': entry['lists'][:1]}, {'lists': entry['lists'][:1] * 2}, {'lists': ['compute', 'ipc']}, {'part': 'y', 'cases': 'y/'}, {'proof_kinds': ['parser']}):
+            self.assertEqual(len(registry.faults({'ports': [{**entry, **bad}]})), 1, bad)
+
+    @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")
+    def test_the_row_of_such_a_library_is_of_all_its_lists(self):
+        def entry(name, code, status='conformant', lines=()):
+            c = {'total': 10, 'planned': 10, 'counted_by': 'feature', 'reference': name, 'missing': [], 'partly': {}, 'left_out': {},
+                 'faults': [], 'code': code, 'tests': code, 'bounds': 0, 'traps': 0, 'ends': 0, 'right': 0, 'safe': 0}
+            return tally.Entry({'name': name, 'status': status}, 'main', coverage=c, lines=list(lines))
+        parts = [entry('x: the file format', 10), entry('x: the calculations', 0)]
+        e = entry('x', 0, 'complete', parts)
+        e.coverage = tally.coverage.together([p.coverage for p in parts])
+        rows = [r for r in tally.coverage_section([e]).splitlines() if '10 of' in r or '0 of' in r]
+        self.assertEqual([r.split(' | ')[0:3] for r in rows], [['| x', '20 features, roughly', '50% (10 of 20)'], ['| - the file format', '10 features, roughly', '100% (10 of 10)'],
+                                                             ['| - the calculations', '10 features, roughly', '0% (0 of 10)']])
+        self.assertEqual(len(tally.unfinished([e])), 1, 'complete needs every list')
+        self.assertIn('**Of the whole library, 50% (10 of 20) of the planned features are written**', tally.coverage.block(parts[0].coverage, tally.coverage.whole(e.coverage)))
+
     def test_the_priority_list_marks_what_the_registry_says(self):
         with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
             rows = list(csv.DictReader(f, strict=True))
@@ -77,7 +100,7 @@ class Registry(unittest.TestCase):
             if not r['port']:
                 self.assertEqual((*mark, r['callable']), ('no',) * 4, r['library'])
                 continue
-            key = (r['port'], CRATES.get(r['rust_crate'], r['rust_crate']))
+            key = (r['port'], r['rust_crate'])
             self.assertEqual(mark, marks[ports[key]], r['library'])
             if r['completed'] == 'yes':
                 self.assertEqual(r['callable'], 'yes', f"{r['library']} is complete, which g6 asks a callable port of")
@@ -89,9 +112,9 @@ class Registry(unittest.TestCase):
 
     @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")
     def test_a_callable_mark_agrees_with_its_result(self):
-        rows = [{'port': 'cinch-x', 'rust_crate': 'x', 'callable': 'no'}, {'port': 'cinch-arrow', 'rust_crate': 'arrow-ipc', 'callable': 'yes'}]
+        rows = [{'port': 'cinch-x', 'rust_crate': 'x', 'callable': 'no'}, {'port': 'cinch-arrow', 'rust_crate': 'arrow', 'callable': 'yes'}]
         for x, arrow, wrong in ((None, 'passed', 0), ('stale', 'stale', 0), ('passed', 'passed', 1), ('failed', 'failed', 1), (None, None, 1)):
-            got = tally.wrong_marks({('cinch-x', 'x'): x, ('cinch-arrow', 'arrow-rs'): arrow}, rows)
+            got = tally.wrong_marks({('cinch-x', 'x'): x, ('cinch-arrow', 'arrow'): arrow}, rows)
             self.assertEqual(len(got), wrong, got)
 
     @unittest.skipUnless(tally, "needs the results page's libraries: README, `tests/`")

@@ -33,7 +33,8 @@ This one, run in the port's checkout, rewrites `bench/report/` (a README.md with
 newest first, and one SVG chart per record) and the README's speed section between
 `<!-- portbench:begin -->` and `<!-- portbench:end -->`. A port with more than one bench
 (a record's `bench`) gives each other bench its own pair, `<!-- portbench:begin NAME -->` and
-`<!-- portbench:end NAME -->`, filled from that bench's newest record. It reads nothing but
+`<!-- portbench:end NAME -->`, filled from that bench's newest record. The speed section takes the newest
+record of Cinch without patches; the newest one made with patches of ours fills the pair named `patched`. It reads nothing but
 the records, so a rerun writes the same bytes.
 
 ```bash
@@ -96,13 +97,14 @@ Ours:
 | `timing` | true when the runner ran the step as timing, on a machine the user gave the timing role, inside a timing window (`$PORT_TIMING`); the method reviews nothing else. Records written before it lack the key |
 | `cpu_model`, `kernel`, `python` | from /proc/cpuinfo, uname and the interpreter |
 | `compiler` | `name`, `upstream_rev` (full hash), `upstream_date`, `patches` (each patch file of ours applied, with its SHA-256), `tree_diff_sha256` (of the tree's whole diff from its revision, so two runs claiming one series can be checked to have built one compiler). The compiler is named by these hashes, never by where its tree sits on a machine; records written before carry that path as `tree`, which nothing reads |
-| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver`, `scalar_imports` (whether the driver inlined the standard library's arithmetic, read from the note it leaves beside the program; null where it left none). Figures with it and without it never share a table: the port's README and the results page show the newest record without it, and the port's report shows both |
+| `build` | `opt` (cinch-project's `--opt`), `lto` (`thin`: cinch-project links the modules with ThinLTO), `driver`, `driver_key` (the key of the driver's sources, from the path the runner gives) and `driver_sha256` (of the program itself), `scalar_imports` (whether the driver inlined the standard library's arithmetic, read from the note it leaves beside the program; null where it left none). Figures with it and without it never share a table: the port's README and the results page show the newest record without it, and the port's report shows both |
 | `implementations` | per name: `role` (`cinch`, `rust` or `python`), `package`, `version` (from the Cargo.lock or the installed distribution), `via` (how the bench reaches it), `variant` for a second way to the same library (a hand-written C-ABI shim beside a route, or the same Cinch code built by another compiler), which the tally leaves out, and `build`: how it was compiled, `opt_level`, `lto` (`off`, `thin-local`, `thin` or `fat`) and `codegen_units`, each optional and left out where unknown (a PyPI wheel); `record.cargo_profile(manifest)` reads a Rust crate's; where the implementations were built by different compilers, each Cinch one carries its own `compiler`, shaped as the context's, which the report lists per implementation; one that did not build has `built: false` and `reason`, its build's error, and no samples: the times table shows it as "does not build" |
 | `warmup_rounds` | rounds run and dropped before the measured ones |
 | `clock` | what was timed, and with which clock |
 | `notes` | the cases' workload, in a sentence or two |
 | `subject` | optional: what the bench measures, its key operation and input, where this run's words differ from port.json's `benches` |
-| `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's |
+| `cases` | optional: per case name, one line saying what it times, where this run's words differ from port.json's. A number that can change from run to run, such as how many times a case repeats its call, belongs here, or in `notes`, and not in port.json: an older record is drawn with port.json's words |
+| `checks` | what each implementation checks of the input it is given, and where in its source that was read: a copy of the port's `bench/checks.json` ("What each side checks"); `{}` from a port without the file |
 
 **`benchmarks`**, Google Benchmark's keys: `name` and `run_name` (`CASE/IMPLEMENTATION`),
 `run_type` (always `iteration`), `repetitions`, `repetition_index` (the round, from 0, counted
@@ -118,7 +120,27 @@ means it), `time_unit` (`ns`, as the clock reads). Ours:
 | `process_cpu_time` | the whole process's CPU time over the call, every thread of it: above `real_time` when a library worked on several threads |
 | `cpus` | the CPU the call started and ended on, as the guest numbers them |
 | `launch`, `round` | which launch of the program the sample came from, and its round within it |
-| `input` | where the case reads input: `verified` if the implementation checks it before trusting it (or, as Cinch's readers do, proves every read in bounds), `trusted` if it reads it as known good (unchecked reads, as generated code does once a buffer is trusted). Absent where the case reads none |
+| `input` | where the case reads input: `verified` if the implementation checks it before trusting it (or, as Cinch's readers do, proves every read in bounds), `trusted` if it reads it as known good (unchecked reads, as generated code does once a buffer is trusted). Absent where the case reads none. It is one word for each side, so two sides that say `verified` may still check different things; a report goes by `checks` where it has them |
+
+### What each side checks
+
+`bench/checks.json` in the port, which `record.context` copies into the record:
+
+```json
+{"*": {"cinch-arrow": {"checks": ["lengths", "offsets"], "read": "arrow/ipc.cinch at 469dc13"},
+       "arrow-rs": {"checks": ["lengths", "offsets", "null counts"], "read": "arrow-data 60.2.0, ArrayDataBuilder::build"}}}
+```
+
+- A key is a case's name, a prefix of names ending in `/`, or `*` for every other case; the longest that fits
+  holds, for all the implementations of the case.
+- `checks` lists what the timed calls check, `[]` where they check nothing. The same check has the same words on
+  every side: the reports compare the lists, and name what one side has and another lacks.
+- `read` says where in the source it was read, and at which version. The reports show it as "read in the source,
+  arrow-data 60.2.0". Leave out an implementation whose source nobody has read: the reports then say that the
+  checks were not compared, which is true, where a guess might not be.
+- For a record made before it held `checks`, the reports take the port's file, and only for the cases it is the newest
+  record of: the file describes the newest program. An older record's report says that it doesn't state its checks.
+- The driver ships the file with `bench/record.py`; port.json needs no line for it.
 
 The three times come from `clocks.rs` ("Clocks"). A record written before it has `real_time`
 alone, and Google Benchmark's `tools/compare.py`, which needs `cpu_time`, reads only the newer.
@@ -158,9 +180,8 @@ Computed by scipy, never by our own code:
 - **the tally**: per port, the geometric mean of its cases' ratios (`scipy.stats.gmean`).
   Overall, the geometric mean of the ports' means, so a port with many cases counts once.
 
-A ratio is Cinch's time over the competitor's: below 1, Cinch is faster. Where Cinch reads
-verified input and the competitor trusted, the report and the tally say so in a line under the
-table.
+A ratio is Cinch's time over the competitor's: below 1, Cinch is faster. Where the two check different things of their
+input, or nobody has read what they check, the report says so under the table, and the results page beside the ratio.
 Proved code that is slower is not a win, and a comparison has to say which kind of read it
 measured.
 
@@ -211,7 +232,7 @@ meets the reviewed method ("Integrity"). Where it does not:
   record's section in it, at the top of the README's speed section, and in every chart's
   subtitle. The label names the record's machine, its `load_avg` at the start of the run and its
   `clock`, and says the figures have not been reviewed for integrity.
-- tally.py does the same at the top of results.md, naming each entry whose newest record is
+- tally.py does the same at the top of results.md, naming each entry whose newest record without patches is
   unreviewed, and in the subtitle of results.svg.
 
 The label is driven by the records alone. record.py checks the record against the method as it
@@ -350,9 +371,9 @@ Check: the answers, the reads, and how each side is compiled.
 Result:
 
 - Every implementation of a case gives the same answer, or record.py writes nothing.
-- All three read checked input on this workload: cinch-arrow proves every read in bounds,
-  arrow-rs's FileDecoder validates each batch (its `skip_validation` stays off) and pyarrow's
-  reader validates, so every implementation records `input` as `verified`.
+- What each side checks of its input is not alike on this workload: arrow-rs's FileDecoder counts each
+  column's nulls (its `skip_validation` stays off) and cinch-arrow's `ipc-read-buf` does not; pyarrow's reader
+  was not asked for its full validation. The time that accounts for has not been measured ("What each side checks").
 - Cinch builds at opt 2 with ThinLTO and an inline threshold of 2000; the Rust competitors were
   at cargo's release default, opt 3 with thin-local LTO in 16 codegen units. Neither side
   targets a CPU (no `-march` or `target-cpu`). Built with fat LTO in one codegen unit, the

@@ -54,13 +54,13 @@ class Windows(unittest.TestCase):
     def window(self, action, owner=None):
         return self.r.ssh('vm', self._line(action, owner))
 
-    def step(self, timing, window=None):
-        """Run a build step's prep and unit; the CompletedProcess, or None when it waited past 2 s."""
+    def step(self, timing, window=None, sandbox='build'):
+        """Run a step's prep and unit; the CompletedProcess, or None when it waited past 2 s."""
         lines = []
         keep = self.r.ssh
         self.r.ssh = lambda t, line, **k: lines.append(line) or subprocess.CompletedProcess('', 0)
         try:
-            self.r.run('vm', 'p', '', 'build', 'true', {}, timing=timing, window=window)
+            self.r.run('vm', 'p', '', sandbox, 'true', {}, timing=timing, window=window)
         finally:
             self.r.ssh = keep
         try:
@@ -91,6 +91,14 @@ class Windows(unittest.TestCase):
         self.assertIsNone(self.step(timing=False))
         self.window('close', 'review')
         self.assertEqual(self.step(timing=False).stdout.strip(), 'admitted')
+
+    def test_a_fetch_waits_too_but_for_the_window_it_is_part_of(self):
+        self.window('open', 'review')
+        self.assertEqual(self.step(timing=False, window='review', sandbox='fetch').stdout.strip(), 'admitted')
+        for window in (None, 'other'):
+            self.assertIsNone(self.step(timing=False, window=window, sandbox='fetch'), window)
+        self.window('close', 'review')
+        self.assertEqual(self.step(timing=False, sandbox='fetch').stdout.strip(), 'admitted')
 
     def test_open_and_close_refuse_another_owner(self):
         self.window('open', 'review')

@@ -1,19 +1,18 @@
 {
  "ports": [
   {"name": "cinch-arrow", "repo": "cinch-arrow", "part": null, "cases": null,
-   "library": "Apache Arrow IPC", "competitors": {"rust": "arrow-rs", "python": "pyarrow"},
+   "library": "Apache Arrow (the file format and the calculations)", "competitors": {"rust": "arrow", "python": "pyarrow"},
+   "lists": [{"name": "the file format", "part": null, "proof_kinds": ["parser", "kernel", "effects"]},
+             {"name": "the calculations", "part": "compute", "proof_kinds": ["kernel", "effects"]}],
+   "note": "arrow is the crate over arrow-rs's others; its CSV and JSON readers, array builders and C interface are not counted yet; `conformant` is of the file format, and the calculations have no test set run yet; Parquet is a crate and an entry of its own",
    "url": "https://github.com/pehr-net/cinch-arrow", "status": "conformant",
    "proof_kinds": ["parser", "kernel", "effects"]},
-  {"name": "cinch-arrow/compute", "repo": "cinch-arrow", "part": "compute", "cases": "compute/",
-   "library": "Arrow compute kernels", "competitors": {"rust": "arrow-select", "python": "pyarrow"},
-   "url": "https://github.com/pehr-net/cinch-arrow", "status": "started",
-   "proof_kinds": ["kernel", "effects"]},
   {"name": "cinch-flatbuffers", "repo": "cinch-flatbuffers", "part": null, "cases": null,
    "library": "FlatBuffers", "competitors": {"rust": "flatbuffers", "python": "flatbuffers"},
    "url": "https://github.com/pehr-net/cinch-flatbuffers", "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-protobuf", "repo": "cinch-protobuf", "part": null, "cases": null,
-   "library": "Protocol Buffers (binary wire format)", "competitors": {"rust": "prost", "python": "protobuf"},
+   "library": "Protocol Buffers", "competitors": {"rust": "prost", "python": "protobuf"},
    "url": "https://github.com/pehr-net/cinch-protobuf", "status": "conformant",
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-parquet", "repo": "cinch-parquet", "part": null, "cases": null,
@@ -83,7 +82,7 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-siphash", "repo": "cinch-siphash", "part": null, "cases": null,
    "library": "SipHash", "competitors": {"rust": "siphasher", "python": "siphash24"},
-   "url": "https://github.com/pehr-net/cinch-siphash", "status": "started",
+   "url": "https://github.com/pehr-net/cinch-siphash", "status": "conformant",
    "proof_kinds": ["crypto", "effects"]},
   {"name": "cinch-encoding", "repo": "cinch-encoding", "part": null, "cases": null,
    "library": "Character encodings", "competitors": {"rust": "encoding_rs", "python": "codecs"},
@@ -99,7 +98,7 @@
    "proof_kinds": ["parser", "effects"]},
   {"name": "cinch-safetensors", "repo": "cinch-safetensors", "part": null, "cases": null,
    "library": "Safetensors", "competitors": {"rust": "safetensors", "python": "safetensors"},
-   "url": "https://github.com/pehr-net/cinch-safetensors", "status": "started",
+   "url": "https://github.com/pehr-net/cinch-safetensors", "status": "conformant",
    "proof_kinds": ["parser", "effects"]}
  ]
 }

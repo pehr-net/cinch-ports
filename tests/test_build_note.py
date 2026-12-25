@@ -36,7 +36,7 @@ class BuildNote(unittest.TestCase):
     def test_the_context_carries_it(self):
         self.note()
         ctx = record.context('p', 'm', str(self.program), {}, {'opt': 2}, {}, 0, 'c')
-        self.assertEqual(ctx['build'], {'opt': 2, 'scalar_imports': True})
+        self.assertEqual(ctx['build'], {'opt': 2, **record.driver(), 'scalar_imports': True})
 
 
 if __name__ == '__main__':

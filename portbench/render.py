@@ -43,6 +43,7 @@ import record  # this directory's record.py: the method's checks
 HERE = Path(__file__).resolve().parent
 SOURCE = "portbench render.py"
 BEGIN, END = "<!-- portbench:begin -->", "<!-- portbench:end -->"
+PATCHED = "patched"   # the README section of the comparison made with patches of ours
 
 
 def markers(bench):
@@ -88,9 +89,15 @@ def patched_note(ctxs):
                if any(patch_number(f) == "0011" for f in files) else "")) + (" " + driver if driver else "")
 
 
+def patched(ctx):
+    """Whether Cinch had changes of ours in a record: patches, a tree that differs, or patches nobody recorded."""
+    compilers = [c for c in [ctx.get("compiler"), *(i.get("compiler") for i in ctx.get("implementations", {}).values())] if c]
+    return any(c.get("patches", ()) is None or c.get("patches") or c.get("tree_diff_sha256") for c in compilers)
+
+
 def as_users_build(ctx):
-    """Whether a record's program was built as `cinch build` builds one: without the driver's `--scalar-imports`."""
-    return not (ctx.get("build") or {}).get("scalar_imports")
+    """Whether a record's program was built as `cinch build` builds one: by Cinch as it is, without the driver's `--scalar-imports`."""
+    return not (ctx.get("build") or {}).get("scalar_imports") and not patched(ctx)
 
 
 def compiler_text(c):
@@ -105,7 +112,8 @@ def compiler_line(ctx):
     if per_impl_compilers(ctx):
         return f"each Cinch implementation's own compiler, listed below; `--opt {b['opt']}`"
     return (f"{compiler_text(ctx['compiler'])}; `--opt {b['opt']}`, LTO {b['lto']}"
-            + (", the standard library's arithmetic inlined by our driver (`--scalar-imports`)" if b.get("scalar_imports") else ""))
+            + (", the standard library's arithmetic inlined by our driver (`--scalar-imports`)" if b.get("scalar_imports") else "")
+            + (f"; driver `{b['driver_key'][:12]}`" if b.get("driver_key") else ""))
 
 
 def per_impl_compilers(ctx):
@@ -303,12 +311,33 @@ def impl_label(name, impl):
     return f"{name} ({', '.join(bits)})"
 
 
+def both_checks(summary, case, other):
+    """What Cinch and `other` each check of the case's input, or None where the port has not stated it of both."""
+    said = record.checks_of(summary.context.get("checks") or {}, case.name)
+    ours, theirs = said.get(summary.cinch()), said.get(other)
+    return (ours["checks"], theirs["checks"]) if ours and theirs else None
+
+
 def input_note(summary, case, other):
-    """Where Cinch and `other` read the case's input differently, the sentence that says so."""
+    """Where Cinch and `other` check different things of the case's input, the sentence that says so."""
+    if both := both_checks(summary, case, other):
+        ours, theirs = ([c for c in a if c not in b] for a, b in (both, both[::-1]))
+        said = [f"{who} checks {an.listed(what)}, which {whom} does not" for who, what, whom in ((other, theirs, "Cinch"), ("Cinch", ours, other)) if what]
+        return ", and ".join(said)
     a, b = case.inputs.get(summary.cinch()), case.inputs.get(other)
     if a and b and a != b:
-        return f"in {case.name}, Cinch reads {a} input and {other} {b}"
+        return f"Cinch reads {a} input and {other} {b}"
     return ""
+
+
+def where(names, every):
+    """Which of the cases `every` the cases `names` are, for the end of a sentence: nothing when they are all of them, a
+    group by the start its names share ("verify/") when the whole group is there, any other by its name."""
+    if len(names) == len(every):
+        return ""
+    start = lambda name: name[:name.rfind("/") + 1]
+    whole = {p for p in map(start, names) if p and sum(start(n) == p for n in every) == sum(start(n) == p for n in names)}
+    return f" (in {', '.join(dict.fromkeys(start(n) if start(n) in whole else n for n in names))})"
 
 
 
@@ -384,7 +413,7 @@ def results_table(summary):
             heads.append(f"{quoted(main)} / {quoted(n)}, time ratio, below 1 = {quoted(main)} faster")
             cols.append(("ratio", n))
     lines = ["| case: what it times | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
-    notes, comps = set(), []
+    notes, comps = {}, []
     for case in summary.cases:
         cells = []
         for kind, n in cols:
@@ -396,7 +425,7 @@ def results_table(summary):
                 comps.append(c)
                 cells.append(ratio_cell(c))
                 if c and (note := input_note(summary, case, n)):
-                    notes.add(note)
+                    notes.setdefault(note, []).append(case.name)
         lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
     title_line = (f"**{summary.context.get('subject') or NO_DESCRIPTION}, `{reference(summary)}`: time per call "
                   f"in milliseconds, and {quoted(main)}'s time over each other's.** {tally_line(summary)}. A time is "
@@ -406,8 +435,25 @@ def results_table(summary):
     if line := significance_line(comps):
         out += "\n\n" + line
     if notes:
-        out += "\n\nNot like for like: " + "; ".join(sorted(notes)) + "."
-    return out
+        out += "\n\nNot like for like: " + "; ".join(note + where(names, [c.name for c in summary.cases]) for note, names in notes.items()) + "."
+    unread = sorted({n for case in summary.cases for n in case.comparisons if not both_checks(summary, case, n)})
+    if unread:
+        out += ("\n\nThis record does not say, for every case, whether Cinch and " + " or ".join(map(quoted, unread)) + " check the same "
+                "things of their input, so part of a difference may be work one of them does not do.")
+    return out + checks_lines(summary)
+
+
+def checks_lines(summary):
+    """What each implementation checks of its input, by case, and where in its source that was read."""
+    table = summary.context.get("checks") or {}
+    used = [record.checks_of(table, c.name) for c in summary.cases]
+    table = {k: v for k, v in table.items() if any(v is u for u in used)}   # a table may also hold another bench's rows
+    if not table:
+        return ""
+    return "\n\nWhat each checks of its input:\n\n" + "\n".join(
+        f"- {'every other case' if case == '*' and len(table) > 1 else 'every case' if case == '*' else f'`{case}`'}, {impl}: "
+        f"{', '.join(said['checks']) or 'nothing'} (read in the source, {said['read']})"
+        for case, impls in table.items() for impl, said in impls.items())
 
 
 def chart(summary, path):
@@ -491,9 +537,12 @@ def section(summary, record_name, svg, level="##", svg_dir="."):
             f"{results_table(summary)}{extra_lines(summary)}{patches_appendix(summary.context)}\n")
 
 
-def readme_section(summary, record_name, svg):
+def readme_section(summary, record_name, svg, bench):
+    begin, end = markers(bench)
+    if summary is None:
+        return (f"{begin}\n<!-- {header('the records in bench/results/ (by a bench run)')} -->\n\n"
+                f"**Not timed yet with Cinch as it is.** Every run so far was of Cinch with patches of ours that it does not have.\n{end}")
     ctx = summary.context
-    begin, end = markers(summary.bench)
     rounds = max(len(s) for c in summary.cases for s in c.samples.values())
     return (f"{begin}\n<!-- {header('the records in bench/results/ (by a bench run)')} -->\n\n"
             f"{label_line(ctx)}{title(ctx)}: {machine_line(ctx)}; {compiler_line(ctx)}. "
@@ -507,7 +556,7 @@ def readme_section(summary, record_name, svg):
 
 
 def check_copy(port_dir):
-    """Warn when the port's bench/record.py is not this record.py. A copy's first line names its
+    """Warn when the port's bench/record.py is not this record.py, and refuse one newer than this checkout. A copy's first line names its
     source and the commit it was copied at (`COPY_HEADER`); the rest must match."""
     copy = port_dir / "bench" / "record.py"
     source = HERE / "record.py"
@@ -521,6 +570,9 @@ def check_copy(port_dir):
         now = subprocess.run(["git", "-C", str(HERE), "log", "-1", "--format=%h", "--abbrev=9", "--", "record.py"],
                              capture_output=True, text=True, check=False).stdout.strip() or "unknown"
         was = named.group(1) if named else "an unnamed commit"
+        if named and now != "unknown" and subprocess.run(["git", "-C", str(HERE), "merge-base", "--is-ancestor", was, "HEAD"], capture_output=True, check=False).returncode:
+            sys.exit(f"{copy} was copied at {was}, which this checkout of the kit does not hold: a report made here would leave out "
+                     "what newer records say. Bring the checkout up to date and render again.")
         why = ("differs from it: it was edited here" if was == now
                else f"was copied at {was}, and the source has changed since (now {now})")
         print(f"warning: {copy} {why}. Copy {source} again, its first line being:\n"
@@ -530,9 +582,11 @@ def check_copy(port_dir):
 def records(port_dir):
     pj = port_dir / "port.json"
     doc = json.loads(pj.read_text()) if pj.is_file() else None
+    said = port_dir / "bench" / "checks.json"
     out = []
     for path in sorted((port_dir / "bench" / "results").glob("*.json")):
         out.append((path.name, an.words(an.summarise(an.load(path.read_text(), str(path))), doc)))
+    an.checks([s for _, s in out], said.read_text() if said.is_file() else None)
     out.sort(key=lambda r: r[1].context["date"], reverse=True)
     return out
 
@@ -574,14 +628,17 @@ def main():
     text = readme.read_text()
     newest = {}
     # Newest first, so the first of each bench is its newest; one built with `--scalar-imports` only where there is no other.
+    # The comparison is of Cinch as it is; one of a patched Cinch has a section of its own, `patched`.
     for name, summary in sorted(recs, key=lambda r: not as_users_build(r[1].context)):
-        newest.setdefault(summary.bench, (name, summary))
+        newest.setdefault(PATCHED if summary.bench == "compare" and patched(summary.context) else summary.bench, (name, summary))
+    if PATCHED in newest:
+        newest.setdefault("compare", (None, None))
     for bench, (name, summary) in newest.items():
         begin, end = markers(bench)
         if begin in text and end in text:
             head, rest = text.split(begin, 1)
             _, tail = rest.split(end, 1)
-            text = head + readme_section(summary, name, Path(name).with_suffix(".svg").name) + tail
+            text = head + readme_section(summary, name, name and Path(name).with_suffix(".svg").name, bench) + tail
             print(f"{readme}: {bench} section rewritten")
         else:
             print(f"{readme}: no {begin} ... {end} markers, {bench} left out", file=sys.stderr)

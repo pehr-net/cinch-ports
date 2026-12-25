@@ -31,7 +31,7 @@ languages exchange messages or data by. Each stands where its downloads put it.
 
 **[Port-Priority-List.csv](Port-Priority-List.csv)**, one row for each library, in order of rank.
 
-92 libraries: 49 in the standard library, 23 with a port started, 16 callable from Rust and Python, 0 with a port completed.
+91 libraries: 49 in the standard library, 22 with a port started, 19 callable from Rust and Python, 0 with a port completed.
 
 | Column | What it says |
 | --- | --- |
@@ -52,10 +52,11 @@ How much of its library each port has, in code, tests and proofs, is in the resu
 Notes:
 - **Rows that stand for several crates.** URL also covers `percent-encoding` (128) and
   `serde_urlencoded` (83), Base64 covers `data-encoding` (70), dates cover `time` (106) and `jiff`
-  (65), and AES covers `aes-gcm` (36). Arrow compute kernels cover `arrow-cast`, `arrow-ord`,
-  `arrow-arith`, `arrow-string` and `arrow-row` (12 to 13 each) beside `arrow-select`.
-- **Arrow has three rows**: the IPC format, Parquet and the compute kernels. Each is marked for its
-  own work alone.
+  (65), and AES covers `aes-gcm` (36).
+- **What is one library to its users is one row.** Arrow is ranked by `arrow`, the crate that brings
+  arrow-rs's others together: the file format (`arrow-ipc`, 12.6) and the calculations on columns
+  (`arrow-select`, 14.7, and five more) are parts of it, not rows. Parquet is a crate of its own, and
+  so is each compression format.
 - **NATS and Zenoh** are here for the bytes on the wire, read and written, without a networking
   client. Zenoh is ranked by the `zenoh` crate; its format is in `zenoh-protocol` and `zenoh-codec`.
   What can check each comes from the same project as the crate, in another language.

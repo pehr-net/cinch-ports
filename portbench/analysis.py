@@ -199,6 +199,30 @@ def words(summary, port_doc):
     return summary
 
 
+def listed(items):
+    """`items` as a sentence says them: a, b and c."""
+    return " and ".join(filter(None, [", ".join(items[:-1]), *items[-1:]]))
+
+
+def checks(summaries, text):
+    """Give a port's `summaries` its bench/checks.json (the text, or None), each case's row to the newest record that times
+    it, unless that one holds a table of its own: the file describes the newest program, and no older one's."""
+    table, newest = portbench_record.stated(json.loads(text)) if text else {}, {}
+    for s in summaries:
+        for c in s.cases:
+            held = newest.get((s.bench, c.name))
+            if held is None or s.context["date"] > held.context["date"]:
+                newest[s.bench, c.name] = s
+    for s in summaries:
+        rows = {}
+        for key, said in table.items():   # the file's own key where it stands for newest cases alone, else a row for each such case
+            of = [c.name for c in s.cases if portbench_record.checks_of(table, c.name) is said]
+            mine = [name for name in of if newest[s.bench, name] is s]
+            rows |= {key: said} if mine and mine == of else dict.fromkeys(mine, said)
+        s.context["checks"] = s.context.get("checks") or rows
+    return summaries
+
+
 def summarise(record):
     cases = {}
     for b in record["benchmarks"]:

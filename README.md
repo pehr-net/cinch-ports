@@ -270,9 +270,22 @@ route in the record, never the competitor itself, and the README says what it st
 Every case prints one line per call (case, implementation, nanoseconds, answer), and the rounds
 interleave the implementations, so a disturbance on the machine reaches all of them. Run 21
 rounds and drop the first as warm-up: with 20 measured, the median's 95% interval is narrower
-than the range. Say for each case whether each implementation reads its input verified (checked
-first, or proved in bounds, as Cinch's readers are) or trusted (read as known good); where they
-differ the comparison is not like for like, and the report says so.
+than the range.
+
+**Both sides check the same things of their input, or the report says what differs.** One word, such as
+"validates", hides the difference: two readers can both check offsets while only one counts the nulls.
+
+- e7. Read in each library's source, at the version you measure, what the calls you time check: lengths and
+  offsets, text encoding, checksums, null counts, required fields, limits. Its documentation is not enough, and
+  nor is a default you assume; look for the option that turns a check off. Read the route's side too: a crate's
+  `&str` parameter makes the route check the bytes for UTF-8 on every call, which the crate's own users don't pay.
+- e8. Write it in `bench/checks.json`, for each case and each implementation, with where you read it and at
+  which version. The record takes a copy, and the reports name the differences from it, in either direction
+  (portbench's README, "What each side checks").
+- e9. Make them equal where you can: call the checked form of both, or the unchecked form of both. Where neither
+  library can be made to match, the difference stays in the report.
+- e10. A difference found after a record was made goes in `bench/checks.json` and the README the same day; the next
+  record is made equal.
 
 Python competitors come as wheels: a fetch step downloads them (`pip download --only-binary=:all:
 --no-deps -d "$PORT_SRC/wheels" NAME==VERSION`), a build step makes a venv in `$PORT_CACHE` from
@@ -326,6 +339,15 @@ driven by the record: `context.review` is absent until a review writes who, when
 covered, and an unreviewed record renders with "Preliminary" at the top of the report, the
 speed section and every chart. A port drops the label by a reviewed record, never by editing a
 report.
+
+**A port's headline is Cinch as it is, without patches.** That is what someone who installs Cinch will get.
+
+- e11. The README's speed section, its chart, and every sentence about the port's speed come from a record of
+  Cinch without patches. They name the options of the driver that built it (`--opt 2`, and any other).
+- e12. Figures of a Cinch with patches of ours go in a section of their own, between `<!-- portbench:begin patched -->`
+  and `<!-- portbench:end patched -->`, after the headline. The results page leaves them out.
+- e13. Until there is a record without patches, the speed section says that the port has not been timed yet with
+  Cinch as it is. If a trial shows it slower there, the README says so, and that it was a trial.
 
 Done: one committed record, its report, and the README's speed section rendered from it.
 
@@ -507,8 +529,9 @@ a function a more exact type, the other wraps it.
   follows. Agreement with the library a port was translated from shows a faithful translation, not
   that both are right; where no independent judge is known, the README says that;
 - g3. `compare` calls all three through the routes (or names each gap), a record is committed,
-  and the README's speed section is rendered from it, labelled Preliminary until
-  the record is reviewed (m7);
+  of Cinch without patches (e11), and the README's speed section is rendered from it, labelled Preliminary until
+  the record is reviewed (m7); `bench/checks.json` says what each side checks of its input, and the record is
+  made with both sides checking the same things, or the README says why they can't (e7 to e10);
 - g4. friction items are filed with numbers, and the README cites them;
 - g5. README, NOTICE and LICENSE are as m9 says;
 - g6. it can be called from Rust and Python (m11): `package` builds a wheel and a crate, both
@@ -613,6 +636,17 @@ as bytes`, n10). Code moves with upstream's codemod, `cinch fix
     if 0 <= i && i <= lim then whole b l lim (wrapping-add-i64 i 8) (step st (bytes/load-le64-at b i))
     else st
   ```
+- n11. **Name what the last call of a loop is given, before the call.** A record written in place, a `let` inside an
+  argument, or a call whose result must meet a condition goes in a `let` around the call: `let next = step (d - 1) n in
+  loop d (k - 1) next`, not `loop d (k - 1) (step (d - 1) n)`. Then try the loop on an input of 16 MB with a 2 MiB
+  stack ("m11", x2), `CINCH_STACK_SIZE=2M` (`ulimit -s` doesn't set it), built by Stage 3: the seed compiles these forms differently, so its test says nothing here.
+- n12. **A small result that costs no object.** A function called for every byte or field can give back two values
+  in registers when: the result's type has at most two constructors of at most two fields each (one constructor: three);
+  the function doesn't call itself; the caller matches on the result at once; and both are in one module. A record goes
+  in a `let` before it goes into a constructor: `let v = Version { ... } in Ok v`. In cinch-dwarf and cinch-semver this
+  took away 5 to 21% of the instructions run. Don't hand each item to a function the caller gives: in cinch-dwarf a
+  reader built so ran 25% more instructions than one that returns a list. Give the caller one item a call and let it
+  loop: that ran 25% fewer than the list.
 
 ## portlib
 
@@ -708,7 +742,8 @@ work is needed. Each entry holds identity and status only: `name` (the repositor
 `REPO/PART` for one of several libraries in one repository), `repo`, `part` and `cases` (the case
 prefix a part owns in the repository's records, so each part is its own row with its own
 mean), `library`, `competitors` (`rust` crate, `python` package), `url` (null while the port is
-private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `status`
+private), `note` (optional: how a competitor is reached or what it lacks, or what the port leaves out), `lists`
+(optional: the parts one library is counted in, each `{"name", "part", "proof_kinds"}`; "Feature coverage", c9), `status`
 (`planned`, `started`, `conformant`, or `complete` once m10's checklist, g1 to g7, holds) and
 `proof_kinds` (the proof-set templates its proofs are counted against: `parser`, `crypto`,
 `kernel`, and `effects`, which every port answers to beside its kind; "Proofs"). `python3 -m portkit.registry ports.json` checks it.
@@ -728,6 +763,10 @@ checked out is the tally user's own, in a local file given to the tally, `{name:
 "ref"}}`; it never goes in the registry. A part's conformance is `conformance/PART/result.json`,
 and its speed is the cases under its prefix in the newest record holding any. An entry with no part, in a
 repository that has parts too, counts only what no part owns, so neither row gains by the other.
+
+What is one library to its users is one entry, even where its crate brings several others together, as
+`arrow` does: a part with a row of its own would pass for the whole. Libraries that people install one by one, as
+the compression formats, are entries of their own, in one repository or in several.
 
 ```bash
 uv run portbench/tally.py --local LOCAL.json .                  # results.md and results.svg here
@@ -1159,6 +1198,10 @@ one types a percentage. A repository that holds several ports has `coverage/PART
   in a section of its result, `{"skipped": 945}`; the results page then gives the passes out of the whole set.
 - c8. **A low number holds nothing back.** It is no condition for landing, listing or publishing a port;
   only "complete" asks that the planned functions are all written (g7).
+- c9. **A library too large for one list has several**: `coverage.json` and `coverage/PART.json` beside it, named in
+  the registry entry's `lists`. The entry's figures are of all of them together, with a line under it for each, and
+  "complete" needs them all. While one is missing, or has a fault, the entry is "not counted". The block of `coverage.json` in the
+  port's README opens with the figure of them all. A part's claims and conformance result are named for it, as a part's always are.
 
 ```bash
 python3 portkit/coverage.py ../cinch-semver          # its figures, or what is wrong with its list
