@@ -18,7 +18,8 @@ PROOF_KINDS = ('parser', 'crypto', 'kernel', 'effects')
 # Optional: how a competitor is reached or what it lacks, or what the port leaves out, where the
 # names alone mislead.
 OPTIONAL = {'note'}
-# A port's conformance/result.json (README, "The registry"); `sections` is the suite's own breakdown.
+# A port's conformance/result.json (README, "The registry"); `sections` is the suite's own
+# breakdown, and `port_commit` the $PORT_COMMIT the cases ran on.
 CONFORMANCE = {'suite', 'passed', 'total', 'date'}
 NAME = re.compile(r'[a-z][a-z0-9-]*(/[a-z0-9-]+)?')
 
@@ -58,8 +59,11 @@ def faults(doc):
 
 def conformance_fault(doc):
     """What is wrong with a conformance result, or None."""
-    if not isinstance(doc, dict) or set(doc) - {'sections'} != CONFORMANCE:
-        return 'is not {suite, passed, total, date}, with or without sections'
+    if not isinstance(doc, dict) or set(doc) - {'sections', 'port_commit'} != CONFORMANCE:
+        return 'is not {suite, passed, total, date}, with or without sections and port_commit'
+    commit = doc.get('port_commit', '0000000')
+    if not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{7,40}(-dirty)?', commit):
+        return 'has a port_commit that is not a commit, `-dirty` or not'
     passed, total = doc['passed'], doc['total']
     if type(passed) is not int or type(total) is not int or not 0 <= passed <= total or not total:
         return 'must count cases: passed no more than total, total above 0'
