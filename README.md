@@ -27,7 +27,7 @@ not affiliated with or endorsed by the Cinch project or the authors of any libra
 | `portlib/` | Cinch modules every port needs, shipped with a port as a source ("portlib") |
 | `portbench/` | The bench record a port's compare step writes, its schema, and the scripts that render a port's report and the tally ([portbench/README.md](portbench/README.md)) |
 | `ports.json` | The registry: every port, what it ports and how far it has got ("The registry") |
-| `Port-Priority-List.md` | The libraries to port, by popularity: what qualifies, the list, and what is left out ([Port-Priority-List.md](Port-Priority-List.md)) |
+| `Port-Priority-List.csv`, `Port-Priority-List.md` | The libraries to port, by popularity, with licences and how far each port is ([the list](Port-Priority-List.csv)); what qualifies and what is left out ([Port-Priority-List.md](Port-Priority-List.md)) |
 | `results.md`, `results.svg` | The tally, generated from the registry and each port's committed files ("The registry") |
 | `port.json`, `steps/` | The kit's own checks, run the way a port's are (`python3 run.py lib-check`) |
 | `tests/` | The kit's own tests, standard library only: `python3 -m unittest discover -s tests`, or `python3 -m pytest` (pyproject.toml points it at `tests/`, so a copy of the kit under `scratch/` is never collected) |
@@ -54,7 +54,7 @@ lettered so a step can be cited (m4, c2).
 
 ### m1. Choose what to port
 
-Take the first library in [Port-Priority-List.md](Port-Priority-List.md) that has no port and is
+Take the first library in [Port-Priority-List.csv](Port-Priority-List.csv) that has no port and is
 not in Cinch's standard library. The list holds the libraries that qualify, by popularity. A good
 candidate:
 

@@ -1,5 +1,5 @@
 """portkit/registry.py: the registry as committed, and a port's conformance result."""
-import re
+import csv
 import sys
 import unittest
 from pathlib import Path
@@ -25,29 +25,31 @@ class Registry(unittest.TestCase):
             self.assertIsNotNone(registry.conformance_fault(bad), bad)
 
     def test_the_priority_list_marks_what_the_registry_says(self):
-        text = (KIT / 'Port-Priority-List.md').read_text()
-        rows = [[c.strip() for c in line.strip('|').split('|')] for line in text.splitlines()
-                if re.match(r'\| \d+ \|', line)]
-        self.assertEqual([r[0] for r in rows], [str(n) for n in range(1, len(rows) + 1)])
+        with (KIT / 'Port-Priority-List.csv').open(newline='') as f:
+            rows = list(csv.DictReader(f, strict=True))
+        self.assertEqual([r['rank'] for r in rows], [str(n) for n in range(1, len(rows) + 1)])
+        downloads = [float(r['rust_downloads_m']) for r in rows]
+        self.assertEqual(downloads, sorted(downloads, reverse=True))
         # A port by its repository and Rust crate.
         ports = {(p['repo'], p['competitors']['rust']): p['status']
                  for p in strictjson.load(KIT / 'ports.json')['ports']}
         crates = {'arrow-ipc': 'arrow-rs'}
-        marks = {'started': 'no', 'conformant': "no; passes its format's tests", 'complete': 'yes'}
+        marks = {'started': ('yes', 'no', 'no'), 'conformant': ('yes', 'yes', 'no'), 'complete': ('yes', 'yes', 'yes')}
         listed = set()
-        for row in rows:
-            name, crate, started, completed = row[1], row[2].strip('`'), row[7], row[8]
-            self.assertIn(row[6], ('yes', 'no'), name)
-            if started == 'no':
-                self.assertEqual(completed, 'no', name)
+        for r in rows:
+            self.assertTrue(all(r[k] for k in r if k not in ('port', 'python_downloads_m')), r)
+            self.assertIn(r['in_stdlib'], ('yes', 'no'), r['library'])
+            mark = (r['started'], r['passes_format_tests'], r['completed'])
+            if not r['port']:
+                self.assertEqual(mark, ('no', 'no', 'no'), r['library'])
                 continue
-            key = (started.removeprefix('yes: '), crates.get(crate, crate))
-            self.assertEqual(completed, marks[ports[key]], name)
+            key = (r['port'], crates.get(r['rust_crate'], r['rust_crate']))
+            self.assertEqual(mark, marks[ports[key]], r['library'])
             listed.add(key)
         self.assertEqual(listed, set(ports))
-        count = [sum(r[i].startswith('yes') for r in rows) for i in (6, 7, 8)]
+        count = [sum(r[k] == 'yes' for r in rows) for k in ('in_stdlib', 'started', 'completed')]
         self.assertIn(f'{len(rows)} libraries: {count[0]} in the standard library, {count[1]} with a port '
-                      f'started, {count[2]} with a port completed.', text)
+                      f'started, {count[2]} with a port completed.', (KIT / 'Port-Priority-List.md').read_text())
 
 
 if __name__ == '__main__':
