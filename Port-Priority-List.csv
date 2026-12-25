@@ -5,7 +5,7 @@ rank,library,rust_crate,rust_version,rust_licence,rust_downloads_m,python_packag
 4,Shell word splitting,shlex,2.0.1,MIT OR Apache-2.0,165.3,shlex (standard library),Python,,"Python's shlex, and a POSIX shell itself",yes,,no,no,no,no
 5,Regular expressions,regex,1.13.2,MIT OR Apache-2.0,141,regex,C,453,Python's regex,yes,,no,no,no,no
 6,TOML,toml,1.2.3+spec-1.1.0,MIT OR Apache-2.0,136,tomli,Python,263,toml-test,yes,,no,no,no,no
-7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,cinch-semver,yes,yes,no,no
+7,SemVer,semver,1.0.28,MIT OR Apache-2.0,127,semver,Python,91,the Python version,no,cinch-semver,yes,yes,yes,no
 8,X.509 certificate paths,rustls-webpki,0.103.17,ISC,120.0,cryptography,"its path checks are Rust, another code base",1506,"x509-limbo, a suite of certificate chains; OpenSSL",yes,,no,no,no,no
 9,IDNA (international host names),idna,1.1.0,MIT OR Apache-2.0,119.6,idna,Python,1870,Unicode's IdnaTestV2.txt,no,,no,no,no,no
 10,URL,url,2.5.9,MIT OR Apache-2.0,119,ada-url,C++,1.5,the web platform tests for the URL standard,yes,,no,no,no,no
