@@ -110,16 +110,17 @@ class Queue(unittest.TestCase):
 class Unanswered(unittest.TestCase):
     """`run.py --stop` when a machine does not answer."""
 
-    def stop(self, answers, *args):
+    def stop(self, answers, *args, which=('all',)):
         r = SystemdSsh(machines={t: {'machine': t, 'ssh': [t]} for t in answers}, default=next(iter(answers)),
                        home='/h', user='u', cinch={'CINCH': '/c'})
-        r.stop = lambda target, *_: answers[target]
+        self.asked = []
+        r.stop = lambda target, *a: self.asked.append(a[-1]) or answers[target]
         r.holds = lambda *_: False
         said = io.StringIO()
         with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stderr(said), \
                 mock.patch.object(run.runners, 'load', return_value=r), \
                 mock.patch.object(run, 'Port', return_value=mock.Mock()), \
-                mock.patch.object(sys, 'argv', ['run.py', '-C', tmp, '--stop', *args]):
+                mock.patch.object(sys, 'argv', ['run.py', '-C', tmp, '--stop', *which, *args]):
             return run.main(), said.getvalue()
 
     def test_a_machine_named_must_answer(self):
@@ -136,6 +137,16 @@ class Unanswered(unittest.TestCase):
 
     def test_none_answering_is_a_failure(self):
         self.assertEqual(self.stop({'a': (255, ''), 'b': (255, '')})[0], 255)
+
+    def test_one_run_by_its_id_every_run_only_by_all_and_nothing_without_either(self):
+        self.stop({'a': (0, 'stopped x')}, which=('80157',))
+        self.assertEqual(self.asked, ['80157'])
+        self.stop({'a': (0, 'stopped x')})
+        self.assertEqual(self.asked, [None])
+        with self.assertRaisesRegex(SystemExit, 'or `all`'):
+            self.stop({'a': (0, 'stopped x')}, '--target', 'a', which=())
+        self.assertEqual(self.asked, [])
+
 
 if __name__ == '__main__':
     unittest.main()

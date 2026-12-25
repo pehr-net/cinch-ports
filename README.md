@@ -626,8 +626,8 @@ single step that runs longer than a day would lose its tree.
 
 The driver prints the run id as it starts (`cincha: run 80157... (run.py --stop 80157... stops
 it)`). `run.py --stop RUN` stops that run's step on the machine, running or still waiting for a
-build slot, and `run.py --stop` stops every run of this checkout's lane; neither touches
-another checkout's runs or anyone else's. Ctrl-C, SIGTERM and SIGHUP to the driver stop its
+build slot, and `run.py --stop all` stops every run of this checkout, those another person or
+session started from it too; neither touches another checkout's runs. Ctrl-C, SIGTERM and SIGHUP to the driver stop its
 run's step the same way before it exits, so a session that ends its own driver leaves nothing
 running on the machine.
 
@@ -1099,7 +1099,7 @@ object with the methods of `portkit.runner.Runner`, named by `--runner PATH` or
   naming what each lacks; a machine that does not answer is skipped. `--target` names one,
   and a build step is refused there too, before anything ships or waits, when it lacks the
   compilers or does not answer (a `--sh` line that names neither `$CINCH...` nor a `steps/` script always goes); a site's runner may set `absent` to add what
-  the machine has and the command that makes the rest. `run.py --stop` with no target asks every
+  the machine has and the command that makes the rest. `run.py --stop RUN` with no target asks every
   machine and names each that does not answer; it fails when the one `--target` names, or every one, is silent. The runner sees only the compilers it is configured with, so a run whose own script
   reads another tree by path names its `--target`. A shared queue across hosts would replace this;
 - h2. **places**: absolute paths on the machine for `PORT_TREE`, `PORT_OUT`, `PORT_CACHE`,
