@@ -175,7 +175,8 @@ Computed by scipy, never by our own code:
   error bar beside every round's value as a faint dot. Significance is one line under each
   ratio table: "Every difference is significant at p < 0.001" (or p < 0.05 where some p lies
   between) "except those marked ≈", the mark standing before a ratio where no difference was
-  shown; with none so marked, the "except" is left out. The interval and the p of every
+  shown; with none so marked, the "except" is left out. A port's README holds the times alone, without the ratio
+  columns, and names such cases in words; the ratios stand in its `bench/report/`. The interval and the p of every
   comparison are computed afresh from the record each time a report is rendered.
 - **the tally**: per port, the geometric mean of its cases' ratios (`scipy.stats.gmean`).
   Overall, the geometric mean of the ports' means, so a port with many cases counts once.
@@ -214,7 +215,8 @@ reads nothing else. So those carry the chart alone, and everything else goes bel
   short name after in brackets.
 - c4. **Below the chart, never needed to read it**: how to read the marks, the machine and its
   load, the compiler and its patches, the method, the tables.
-- c5. **A table holds one number per cell**: a time and its ratio are two columns, a range is a
+- c5. **A table holds one number per cell**: a time and its ratio are two columns (in the report; the README's
+  table has the times), a range is a
   low and a high column, a median's interval stays in the chart and the record. Each table opens
   with a title line saying what it measures, its reference and its unit; every numeric header
   names its unit ("cinch-arrow, ms per call"), and every ratio header its direction ("Cinch /

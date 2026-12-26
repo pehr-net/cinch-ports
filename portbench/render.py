@@ -367,8 +367,9 @@ def ratio_cell(c):
     return f"{SAME} {an.fmt_ratio(c.ratio.median)}" if same else an.fmt_ratio(c.ratio.median)
 
 
-def significance_line(comparisons):
-    """The one line under a ratio table saying how far its differences are significant."""
+def significance_line(comparisons, unshown=None):
+    """The one line under a table saying how far its differences are significant. The exceptions are
+    those the table marks SAME, or `unshown` in words where it has no ratio to mark."""
     comparisons = [c for c in comparisons if c]
     if not comparisons:
         return ""
@@ -380,7 +381,7 @@ def significance_line(comparisons):
         return f"Every difference is significant at p < {level} ({test})."
     if not shown:
         return f"No difference is shown at p < {an.ALPHA:g} ({test})."
-    return f"Every difference is significant at p < {level} ({test}) except those marked {SAME}."
+    return f"Every difference is significant at p < {level} ({test}) except {unshown or f'those marked {SAME}'}."
 
 
 
@@ -411,22 +412,22 @@ def tally_line(summary):
     return f"{quoted(main)} is " + "; ".join(parts) if parts else f"{quoted(main)} alone"
 
 
-def results_table(summary):
+def results_table(summary, ratios=True):
     """One table, one number per cell: each implementation's median time per call in
-    milliseconds, and beside every other implementation's the main one's time over it. A
-    one-line title states the finding and the units; the significance line and any input read
-    differently follow it."""
+    milliseconds and, with `ratios`, beside every other implementation's the main one's time
+    over it. A one-line title states the finding and the units; the significance line and any
+    input read differently follow it. The report has the ratios, a port's README the times alone."""
     main = "Cinch" if summary.bench == "compare" else summary.cinch()
     names = list(summary.implementations)
     heads, cols = [], []
     for n in names:
         heads.append(f"{quoted(n)}, ms per call")
         cols.append(("time", n))
-        if n != summary.cinch() and summary.built(n):
+        if ratios and n != summary.cinch() and summary.built(n):
             heads.append(f"{quoted(main)} / {quoted(n)}, time ratio, below 1 = {quoted(main)} faster")
             cols.append(("ratio", n))
     lines = ["| case: what it times | " + " | ".join(heads) + " |", "|---" * (len(heads) + 1) + "|"]
-    notes, comps = {}, []
+    notes, comps, unshown = {}, [], {}
     for case in summary.cases:
         cells = []
         for kind, n in cols:
@@ -434,18 +435,23 @@ def results_table(summary):
                 cells.append(an.fmt(case.times[n].median) if case.times.get(n)
                              else "" if summary.built(n) else "does not build")
             else:
-                c = case.comparisons.get(n)
-                comps.append(c)
-                cells.append(ratio_cell(c))
-                if c and (note := input_note(summary, case, n)):
-                    notes.setdefault(note, []).append(case.name)
+                cells.append(ratio_cell(case.comparisons.get(n)))
+        for n in names:
+            if not (c := case.comparisons.get(n)):
+                continue
+            comps.append(c)
+            if c.verdict not in ("Cinch faster", "Cinch slower"):
+                unshown.setdefault(n, []).append(f"`{case.name}`")
+            if note := input_note(summary, case, n):
+                notes.setdefault(note, []).append(case.name)
         lines.append(f"| {case_label(summary, case)} | " + " | ".join(cells) + " |")
+    over, unit = unit_words(summary)
+    each = f", and {quoted(main)}'s time over each other's" if ratios else ""
     title_line = (f"**{summary.context.get('subject') or NO_DESCRIPTION}, `{reference(summary)}`: time per call "
-                  f"in milliseconds, and {quoted(main)}'s time over each other's.** {tally_line(summary)}. A time is "
-                  f"the {unit_words(summary)[0]}; a ratio is {unit_words(summary)[1]}, and below 1 {quoted(main)} is "
-                  f"faster.")
+                  f"in milliseconds{each}.** {tally_line(summary)}. A time is the {over}"
+                  + (f"; a ratio is {unit}, and below 1 {quoted(main)} is faster." if ratios else "."))
     out = title_line + "\n\n" + "\n".join(lines)
-    if line := significance_line(comps):
+    if line := significance_line(comps, None if ratios else "; ".join(f"{', '.join(cs)} against {quoted(n)}" for n, cs in unshown.items())):
         out += "\n\n" + line
     if notes:
         out += "\n\nNot like for like: " + "; ".join(note + where(names, [c.name for c in summary.cases]) for note, names in notes.items()) + "."
@@ -611,8 +617,8 @@ def readme_section(summary, record_name, svg, bench):
             + (f"Milliseconds, the {unit_words(summary)[0]} after a warm-up" if summary.launches > 1
                else f"Median of {rounds} rounds after a warm-up, milliseconds")
             + f"; the chart shows every round and each median's 95% interval. Every implementation gave the same answer. "
-            f"The full report, with every run so far: [bench/report/](bench/report/README.md).\n\n"
-            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}{cpu_note(summary)}\n\n{results_table(summary)}{extra_lines(summary)}"
+            f"The full report, with the ratios and every run so far: [bench/report/](bench/report/README.md).\n\n"
+            f"![{full_title(summary)}](bench/report/{svg})\n\n{READING}{cpu_note(summary)}\n\n{results_table(summary, ratios=False)}{extra_lines(summary)}"
             f"{patches_appendix(ctx)}\n"
             f"{end}")
 
