@@ -116,6 +116,27 @@ class Reports(unittest.TestCase):
             self.assertIn('does not say', render.results_table(self.summary(table)))
         self.assertNotIn('does not say', render.results_table(self.summary({'*': {'cinch-x': OURS, 'x-rs': OURS}})))
 
+    def test_the_readme_has_the_times_and_the_report_the_ratios_too(self):
+        s = self.summary({'*': {'cinch-x': OURS, 'x-rs': THEIRS}})
+        full, times = render.results_table(s), render.results_table(s, ratios=False)
+        self.assertIn('time ratio, below 1', full)
+        self.assertNotIn('ratio, below 1', times)
+        self.assertNotIn('a ratio is', times)
+        head, rule, *rows = [x for x in times.splitlines() if x.startswith('|')]
+        self.assertEqual(head.count('ms per call'), len(s.implementations))
+        self.assertTrue(rows and all(r.count('|') == head.count('|') == rule.count('|') for r in rows))
+        self.assertIn('Not like for like', times)    # what stands under the table stays
+
+    def test_the_readme_names_the_cases_without_a_difference(self):
+        s = self.summary({})
+        case, n = next((c, n) for c in s.cases for n in c.comparisons)
+        said = render.significance_line([case.comparisons[n]] * 2)
+        with mock.patch.object(analysis.Comparison, 'verdict', 'no difference shown'):
+            self.assertIn('No difference is shown', render.results_table(s, ratios=False))
+        shown = mock.Mock(verdict='Cinch slower', p=0.0001)
+        self.assertIn('except `a` against x-rs.', render.significance_line([shown, mock.Mock(verdict='', p=1)], '`a` against x-rs'))
+        self.assertNotIn(render.SAME, said)
+
     def test_a_record_that_holds_its_checks_keeps_them(self):
         s = self.summary({'*': {'cinch-x': OURS, 'x-rs': THEIRS}})
         old, only = self.summary(None, date='2026-12-24'), self.summary(None, case='write', date='2026-12-23')
